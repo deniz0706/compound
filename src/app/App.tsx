@@ -149,7 +149,10 @@ function App() {
     event.preventDefault()
     setError('')
     try {
-      const category: FinancialCategory = { ...newRecordMetadata(), name: categoryName.trim(), kind: categoryKind }
+      const name = categoryName.trim()
+      const builtIns = categoryKind === 'expense' ? expenseCategories : ['Maaş', 'Serbest gelir', 'Yatırım getirisi', 'Diğer']
+      if (builtIns.some(item => item.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) throw new Error('Bu isim zaten hazır kategoriler arasında bulunuyor.')
+      const category: FinancialCategory = { ...newRecordMetadata(), name, kind: categoryKind }
       await categoryRepo.save(category)
       setCategoryName('')
       setShowCategoryForm(false)
