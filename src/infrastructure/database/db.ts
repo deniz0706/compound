@@ -5,6 +5,7 @@ import type { CategoryBudget } from '../../domain/budget'
 import type { FinancialCategory } from '../../domain/category'
 import type { FinancialObligation } from '../../domain/obligation'
 import type { AllocationRule } from '../../domain/allocation'
+import type { CapitalGoal } from '../../domain/capital-goal'
 
 interface CompoundDB extends DBSchema {
   transactions: {
@@ -27,6 +28,11 @@ interface CompoundDB extends DBSchema {
     value: FinancialCategory
     indexes: { 'by-updated-at': string }
   }
+  capitalGoals: {
+    key: string
+    value: CapitalGoal
+    indexes: { 'by-updated-at': string }
+  }
   allocationRules: {
     key: string
     value: AllocationRule
@@ -40,7 +46,7 @@ interface CompoundDB extends DBSchema {
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 6
+const DATABASE_VERSION = 7
 
 let databasePromise: Promise<IDBPDatabase<CompoundDB>> | undefined
 
@@ -63,6 +69,10 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
         if (oldVersion < 4) {
           const categories = database.createObjectStore('categories', { keyPath: 'id' })
           categories.createIndex('by-updated-at', 'updated_at')
+        }
+        if (oldVersion < 7) {
+          const capitalGoals = database.createObjectStore('capitalGoals', { keyPath: 'id' })
+          capitalGoals.createIndex('by-updated-at', 'updated_at')
         }
         if (oldVersion < 6) {
           const allocationRules = database.createObjectStore('allocationRules', { keyPath: 'id' })
