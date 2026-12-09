@@ -1,0 +1,31 @@
+import 'fake-indexeddb/auto'
+import { afterAll, describe, expect, it } from 'vitest'
+import { newRecordMetadata } from '../../domain/record'
+import type { CategoryBudget } from '../../domain/budget'
+import { closeDatabaseForTests } from './db'
+import { IndexedDbBudgetRepository } from './budget-repository'
+
+const budget: CategoryBudget = {
+  ...newRecordMetadata(new Date('2026-12-01T00:00:00.000Z')),
+  id: 'f12f4c9e-6e70-4f72-99bb-123456789abc',
+  categoryId: 'Market',
+  amount: { minorUnits: 150000, currency: 'TRY' },
+  period: 'monthly',
+  startsOn: '2026-12-01'
+}
+
+afterAll(async () => closeDatabaseForTests())
+
+describe('IndexedDbBudgetRepository', () => {
+  it('persists and lists active budgets', async () => {
+    const repository = new IndexedDbBudgetRepository()
+    await repository.save(budget)
+    expect(await repository.findActive()).toContainEqual(budget)
+  })
+
+  it('soft deletes a budget without removing its record', async () => {
+    const repository = new IndexedDbBudgetRepository()
+    await repository.softDelete(budget.id, new Date('2026-12-02T00:00:00.000Z'))
+    expect(await repository.findActive()).toHaveLength(0)
+  })
+})
