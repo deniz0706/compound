@@ -51,3 +51,58 @@ export function calculateRequiredMonthlyContribution(goal: CapitalGoal, currentM
   const monthly = Number((BigInt(remaining) + BigInt(monthsRemaining) - 1n) / BigInt(monthsRemaining))
   return { minorUnits: monthly, monthsRemaining }
 }
+
+
+export interface CapitalGoalHistoryPoint {
+  month: string
+  balanceMinorUnits: number
+  netChangeMinorUnits: number
+  contributionsMinorUnits: number
+  withdrawalsMinorUnits: number
+}
+
+/** Builds a monthly balance history from movements on the dedicated linked account. */
+export function calculateCapitalGoalHistory(
+  goal: CapitalGoal,
+  account: FinancialAccount,
+  transactions: import('./transaction').FinancialTransaction[],
+  referenceDate = new Date()
+): CapitalGoalHistoryPoint[] {
+  validateCapitalGoal(goal, [account])
+  const monthlyChanges = new Map<string, { net: number; contributions: number; withdrawals: number }>()
+  for (const transaction of transactions) {
+    if (transaction.deleted_at !== null || transaction.amount.currency !== goal.target.currency) continue
+    const isSource = transaction.accountId === account.id
+    const isDestination = transaction.kind === 'transfer' && transaction.destinationAccountId === account.id
+    if (!isSource && !isDestination) continue
+    let change = 0
+    if (transaction.kind === 'transfer') change = isSource ? -transaction.amount.minorUnits : transaction.amount.minorUnits
+    else if (isSource) change = transaction.kind === 'income' ? transaction.amount.minorUnits : -transaction.amount.minorUnits
+    const month = transaction.occurredAt.slice(0, 7)
+    if (!/^\\d{4}-\\d{2}$/.test(month)) continue
+    const item = monthlyChanges.get(month) ?? { net: 0, contributions: 0, withdrawals: 0 }
+    item.net += change
+    if (change > 0) item.contributions += change
+    if (change < 0) item.withdrawals += -change
+    if (![item.net, item.contributions, item.withdrawals].every(Number.isSafeInteger)) throw new RangeError('Monthly capital movement exceeds the safe integer range.')
+    monthlyChanges.set(month, item)
+  }
+  const currentMonth = referenceDate.getFullYear() + '-' + String(referenceDate.getMonth() + 1).padStart(2, '0')
+  const months = [...monthlyChanges.keys()].sort()
+  const startMonth = months[0] ?? currentMonth
+  const [startYear, startNumber] = startMonth.split('-').map(Number)
+  const [endYear, endNumber] = currentMonth.split('-').map(Number)
+  const totalMonths = Math.max(1, (endYear - startYear) * 12 + endNumber - startNumber + 1)
+  if (totalMonths > 240) throw new RangeError('Capital history exceeds the 20-year display limit.')
+  let balance = account.openingBalance.minorUnits
+  const history: CapitalGoalHistoryPoint[] = []
+  for (let offset = 0; offset < totalMonths; offset++) {
+    const date = new Date(startYear, startNumber - 1 + offset, 1)
+    const month = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
+    const movement = monthlyChanges.get(month) ?? { net: 0, contributions: 0, withdrawals: 0 }
+    balance += movement.net
+    if (!Number.isSafeInteger(balance)) throw new RangeError('Capital history balance exceeds the safe integer range.')
+    history.push({ month, balanceMinorUnits: Math.max(0, balance), netChangeMinorUnits: movement.net, contributionsMinorUnits: movement.contributions, withdrawalsMinorUnits: movement.withdrawals })
+  }
+  return history
+}
