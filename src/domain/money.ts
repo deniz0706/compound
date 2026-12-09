@@ -6,12 +6,12 @@ export interface Money {
   currency: CurrencyCode
 }
 
-const fractionDigits: Record<string, number> = {
-  TRY: 2,
-  USD: 2,
-  EUR: 2,
-  JPY: 0,
-  KWD: 3
+export function getCurrencyFractionDigits(currency: CurrencyCode): number {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
+  } catch {
+    throw new TypeError('Unsupported ISO 4217 currency code.')
+  }
 }
 
 export function createMoney(minorUnits: number, currency: CurrencyCode): Money {
@@ -32,7 +32,7 @@ export function addMoney(left: Money, right: Money): Money {
 }
 
 export function formatMoney(value: Money, locale = 'tr-TR'): string {
-  const digits = fractionDigits[value.currency] ?? 2
+  const digits = getCurrencyFractionDigits(value.currency)
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: value.currency,
