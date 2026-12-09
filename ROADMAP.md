@@ -31,7 +31,7 @@
 
 ### Goals and liabilities
 - [ ] Dedicated emergency reserve account/pool with target and contribution history.
-- [x] Emergency reserve and investable-capital goals with target amounts, optional target dates, dedicated linked accounts, and live balance progress.
+- [x] Emergency reserve and investable-capital goals with target amounts, optional target dates, dedicated linked accounts, live balance progress, and required monthly contribution estimates.
 - [ ] Contribution history and allocation execution/reconciliation.
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
