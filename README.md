@@ -14,11 +14,11 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Record income, expenses, and same-currency transfers.
 - Edit and soft-delete transactions.
 - Search transactions and filter by type or account.
-- Store monthly category-budget definitions locally (budget UI is still in progress).
+- Create, edit, and delete monthly TRY category budgets; compare limits with categorized spending.
 - View TRY account balances, monthly income/expenses, and recent activity.
 - Store data locally in IndexedDB; no account or cloud service is required.
 
-The UI and workflows are an early prototype. Budget tracking UI, goal planning, asset valuation, multi-currency aggregation with FX rates, export/restore, and cloud sync are not implemented yet. Do not treat the current overview as a complete net-worth statement: it currently totals TRY accounts only.
+The UI and workflows are an early prototype. Goal planning, asset valuation, multi-currency aggregation with FX rates, export/restore, and cloud sync are not implemented yet. Budgets currently support TRY and the current calendar month only. Do not treat the current overview as a complete net-worth statement: it currently totals TRY accounts only.
 
 ## Development
 - `npm install`
