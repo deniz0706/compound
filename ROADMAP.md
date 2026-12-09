@@ -98,3 +98,16 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [ ] Generate and securely back up the private release keystore before the first signed release APK.
 
 The source scaffold is committed, but it has not yet been installed, built, or device-tested. Do not treat the checklist items above as a verified release.
+
+
+## Implementation checkpoint — local finance flows
+
+- [x] Add account domain model and versioned IndexedDB accounts store (database v2 migration preserves v1 transactions).
+- [x] Add account repository with soft deletion.
+- [x] Add account creation form with opening balance and TRY/USD/EUR selection.
+- [x] Add income/expense entry form backed by IndexedDB.
+- [x] Show persisted account balances, monthly income/expense, and recent transaction history.
+- [x] Prevent deleting an account that still has linked transactions.
+- [x] Add a single GitHub Actions verification workflow for tests and production build.
+- [ ] Confirm CI results; workflow execution is not yet visible through the connected GitHub status endpoint.
+- [ ] Run the app on a physical Android device and validate browser/PWA persistence.
