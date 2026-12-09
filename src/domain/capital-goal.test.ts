@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateCapitalGoalProgress, validateCapitalGoal, type CapitalGoal } from './capital-goal'
+import { calculateCapitalGoalProgress, calculateRequiredMonthlyContribution, validateCapitalGoal, type CapitalGoal } from './capital-goal'
 import type { FinancialAccount } from './account'
 
 const account: FinancialAccount = { id:'a',created_at:'',updated_at:'',deleted_at:null,owner_id:null,name:'Birikim',type:'savings',openingBalance:{minorUnits:50000,currency:'TRY'},institution:null }
@@ -17,7 +17,7 @@ describe('capital goals',()=>{
   expect(()=>validateCapitalGoal(goal,[{...account,type:'credit'}])).toThrow()
   expect(()=>validateCapitalGoal({...goal,target:{minorUnits:1,currency:'USD'}},[account])).toThrow()
  })
- it('rejects invalid target dates and non-positive targets',()=>{
+ it('calculates the monthly contribution needed by the target month',()=>{\n  const dated={...goal,targetDate:'2027-03-15'}\n  expect(calculateRequiredMonthlyContribution(dated,50000,new Date('2027-01-10T12:00:00'))).toEqual({minorUnits:50000,monthsRemaining:3})\n  expect(calculateRequiredMonthlyContribution(goal,50000)).toBeNull()\n })\n it('rejects invalid target dates and non-positive targets',()=>{
   expect(()=>validateCapitalGoal({...goal,targetDate:'2026-02-30'})).toThrow()
   expect(()=>validateCapitalGoal({...goal,target:{minorUnits:0,currency:'TRY'}})).toThrow()
  })
