@@ -46,8 +46,8 @@ export function formatMoney(value: Money, locale = 'tr-TR'): string {
 /** Parses Turkish-style or international decimal input into exact minor units. */
 export function parseMoneyInput(input: string, currency: CurrencyCode): Money {
   const fractionDigits = getCurrencyFractionDigits(currency)
-  const value = input.trim().replace(/\\s/g, '')
-  if (!value || !/^\\d[\\d.,]*$/.test(value)) {
+  const value = input.trim().replace(/\s/g, '')
+  if (!value || !/^\d[\d.,]*$/.test(value)) {
     throw new TypeError('Tutarı geçerli bir sayı olarak gir.')
   }
 
@@ -74,7 +74,7 @@ export function parseMoneyInput(input: string, currency: CurrencyCode): Money {
   }
 
   const integerDigits = wholePart.replace(/[.,]/g, '')
-  if (!/^\\d+$/.test(integerDigits) || (fractionalPart && !/^\\d+$/.test(fractionalPart))) {
+  if (!/^\d+$/.test(integerDigits) || (fractionalPart && !/^\d+$/.test(fractionalPart))) {
     throw new TypeError('Tutarı geçerli bir sayı olarak gir.')
   }
   if (fractionalPart.length > fractionDigits) {
