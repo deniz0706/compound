@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMoney, createMoney, formatMoney } from './money'
+import { addMoney, createMoney, formatMoney, getCurrencyFractionDigits } from './money'
 
 describe('money', () => {
   it('stores TRY 12.50 as 1250 kuruş', () => {
@@ -16,6 +16,12 @@ describe('money', () => {
 
   it('rejects non-integer amounts', () => {
     expect(() => createMoney(12.5, 'TRY')).toThrow()
+  })
+
+  it('uses ISO currency precision metadata', () => {
+    expect(getCurrencyFractionDigits('TRY')).toBe(2)
+    expect(getCurrencyFractionDigits('JPY')).toBe(0)
+    expect(getCurrencyFractionDigits('KWD')).toBe(3)
   })
 
   it('formats TRY using Turkish locale', () => {
