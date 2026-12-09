@@ -32,7 +32,8 @@
 ### Goals and liabilities
 - [ ] Separate emergency reserve.
 - [ ] Investable-capital pool with target and contribution history.
-- [ ] Debts and credit-card liabilities.
+- [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
+- [ ] Other debts and credit-card statement cycles / minimum payments.
 - [ ] Installments, recurring bills, and subscriptions.
 - [ ] Payment calendar and configurable reminders.
 
@@ -147,3 +148,14 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [ ] Validate obligations and balance figures on the Android target device.
 
 **Important behavior:** marking an obligation paid releases its reservation. The user must also record the actual outgoing transaction; the app does not silently change an account balance.
+
+
+## Implementation checkpoint — credit-card liabilities
+
+- [x] Expose credit-card account type in account creation.
+- [x] Treat card purchases as increases in outstanding debt and refunds as decreases.
+- [x] Treat transfers into a card account as repayments that reduce debt.
+- [x] Exclude credit-card balances from assets and spendable cash; subtract card debt when displaying TRY net worth.
+- [x] Add unit tests for purchases, repayments, refunds, soft-deleted movements, and currency isolation.
+- [ ] Verify this checkpoint in CI and on the Android device.
+- [ ] Add statement periods, due dates, minimum payments, and installment schedules in a later step.
