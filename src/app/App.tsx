@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
+import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
 import type { FinancialCategory, CategoryKind } from '../domain/category'
 import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
@@ -13,8 +14,9 @@ import { IndexedDbTransactionRepository } from '../infrastructure/database/trans
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { IndexedDbCategoryRepository } from '../infrastructure/database/category-repository'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
+import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'allocation'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -22,7 +24,8 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Hesaplar', icon: Wallet },
   { id: 'budgets', label: 'Bütçe', icon: CreditCard },
-  { id: 'obligations', label: 'Ödemeler', icon: CreditCard }
+  { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
+  { id: 'allocation', label: 'Para dağılımı', icon: Percent }
 ]
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -38,6 +41,7 @@ const transactionRepo = new IndexedDbTransactionRepository()
 const budgetRepo = new IndexedDbBudgetRepository()
 const categoryRepo = new IndexedDbCategoryRepository()
 const obligationRepo = new IndexedDbObligationRepository()
+const allocationRepo = new IndexedDbAllocationRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
@@ -48,6 +52,10 @@ function App() {
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
   const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
   const [obligations, setObligations] = useState<FinancialObligation[]>([])
+  const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
+  const [spendingPercent, setSpendingPercent] = useState('50')
+  const [emergencyPercent, setEmergencyPercent] = useState('20')
+  const [investmentPercent, setInvestmentPercent] = useState('30')
   const [showObligationForm, setShowObligationForm] = useState(false)
   const [obligationTitle, setObligationTitle] = useState('')
   const [obligationAmount, setObligationAmount] = useState('')
@@ -89,18 +97,22 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
         budgetRepo.findActive(),
         categoryRepo.findActive(),
-        obligationRepo.findActive()
+        obligationRepo.findActive(),
+        allocationRepo.findActive()
       ])
       setAccounts(nextAccounts)
       setTransactions(nextTransactions)
       setBudgets(nextBudgets)
       setCustomCategories(nextCategories)
       setObligations(nextObligations)
+      const tryRule = nextAllocationRules.find(item => item.currency === 'TRY') ?? null
+      setAllocationRule(tryRule)
+      if (tryRule) { setSpendingPercent((tryRule.spendingBasisPoints / 100).toString()); setEmergencyPercent((tryRule.emergencyBasisPoints / 100).toString()); setInvestmentPercent((tryRule.investmentBasisPoints / 100).toString()) }
     } catch {
       setError('Yerel veriler okunamadı. Tarayıcı depolama iznini kontrol et.')
     } finally {
@@ -184,6 +196,26 @@ function App() {
     }
     await categoryRepo.softDelete(id)
     await reload()
+  }
+
+
+  async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const spending = Math.round(Number(spendingPercent) * 100)
+      const emergency = Math.round(Number(emergencyPercent) * 100)
+      const investment = Math.round(Number(investmentPercent) * 100)
+      if (![spending, emergency, investment].every(Number.isInteger) || spending < 0 || emergency < 0 || investment < 0 || spending + emergency + investment !== 10000) throw new Error('Yüzdelerin toplamı tam olarak %100 olmalı.')
+      const now = new Date()
+      const rule: AllocationRule = {
+        ...(allocationRule ?? { ...newRecordMetadata(now), id: 'default-try-allocation' }),
+        currency: 'TRY', spendingBasisPoints: spending, emergencyBasisPoints: emergency, investmentBasisPoints: investment,
+        updated_at: now.toISOString(), deleted_at: null
+      }
+      await allocationRepo.save(rule)
+      setAllocationRule(rule)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dağılım kuralı kaydedilemedi.') }
   }
 
   async function saveBudget(event: FormEvent<HTMLFormElement>) {
@@ -496,6 +528,35 @@ function App() {
               </>
             })()}
           </>}
+
+          {tab === 'allocation' && !loading && (() => {
+            const dueThisMonth = obligations.filter(item => item.status === 'pending' && item.amount.currency === 'TRY' && item.dueOn.slice(0, 7) === monthPrefix)
+            const preview = calculateIncomeAllocation({ minorUnits: monthIncome, currency: 'TRY' }, dueThisMonth.map(item => item.amount), allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
+            const totalPercent = Number(spendingPercent) + Number(emergencyPercent) + Number(investmentPercent)
+            return <>
+              <div className="section-heading section-heading-top"><div><h2>Geliri bilinçli dağıt</h2><p>Önce yaklaşan zorunlu ödemeleri ayır, kalan geliri hedeflerine böl.</p></div></div>
+              <div className="budget-note">Bu ekran bir planlama hesabıdır; bankalar arasında otomatik para transferi yapmaz. Şimdilik TRY ve bu ay kaydedilmiş gelirler üzerinden çalışır.</div>
+              <form className="entry-form allocation-form" onSubmit={saveAllocationRule}>
+                <div className="form-heading"><div><h3>Dağılım kuralları</h3><p>Yüzdeler, zorunlu ödemeler ayrıldıktan sonra kalan tutara uygulanır.</p></div></div>
+                <div className="allocation-fields">
+                  <label>Günlük harcama (%)<input type="number" min="0" max="100" step="0.01" value={spendingPercent} onChange={event => setSpendingPercent(event.target.value)} required /></label>
+                  <label>Acil durum rezervi (%)<input type="number" min="0" max="100" step="0.01" value={emergencyPercent} onChange={event => setEmergencyPercent(event.target.value)} required /></label>
+                  <label>Yatırım sermayesi (%)<input type="number" min="0" max="100" step="0.01" value={investmentPercent} onChange={event => setInvestmentPercent(event.target.value)} required /></label>
+                </div>
+                <div className={Math.abs(totalPercent - 100) < 0.000001 ? 'allocation-total valid' : 'allocation-total'}>Toplam: %{Number.isFinite(totalPercent) ? totalPercent.toFixed(2).replace('.', ',') : '—'} · Tam %100 olmalı</div>
+                <button className="primary-button" type="submit">Dağılımı kaydet</button>
+              </form>
+              <div className="section-heading"><div><h2>Bu ayın dağılım simülasyonu</h2><p>{formatMoney(createMoney(monthIncome, 'TRY'))} kaydedilmiş gelir · {dueThisMonth.length} bekleyen zorunlu ödeme</p></div></div>
+              <div className="allocation-results">
+                <article className="allocation-result"><span>Önce ayrılan ödemeler</span><b>{formatMoney(preview.obligationsReserved)}</b><small>Bu ay vadesi gelen TRY yükümlülükleri</small></article>
+                <article className="allocation-result"><span>Günlük harcama</span><b>{formatMoney(preview.spending)}</b><small>Kalan tutarın %{(preview.spendingBasisPoints ?? allocationRule?.spendingBasisPoints ?? 5000) / 100}</small></article>
+                <article className="allocation-result"><span>Acil durum rezervi</span><b>{formatMoney(preview.emergency)}</b><small>Beklenmedik giderler için ayrı havuz</small></article>
+                <article className="allocation-result"><span>Yatırım sermayesi</span><b>{formatMoney(preview.investment)}</b><small>Uzun vadeli büyüme için</small></article>
+              </div>
+              {preview.obligationShortfall.minorUnits > 0 && <div className="error-banner">Zorunlu ödemeler gelirini {formatMoney(preview.obligationShortfall)} aşıyor. Bu ay dağıtılabilir tutar kalmadı.</div>}
+              <div className="budget-note">Bu simülasyon geçmiş ay işlemlerini geriye dönük bölüştürmez. Gerçek para ayırdığında ilgili hesaplar arasında transfer kaydı oluşturman gerekir.</div>
+            </>
+          })()}
           <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
       </section>
