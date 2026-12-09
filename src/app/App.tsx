@@ -476,7 +476,7 @@ function App() {
             <div className="budget-note">Bütçeler şu an TRY ve takvim ayı bazında çalışır. Harcamalar, işlemlerde seçtiğin kategoriye göre hesaplanır.</div>
             {showBudgetForm && <form className="entry-form" onSubmit={saveBudget}>
               <div className="form-heading"><div><h3>{editingBudgetId ? 'Bütçeyi düzenle' : 'Yeni aylık bütçe'}</h3><p>Bu ay için kategori harcama limiti belirle.</p></div><button type="button" className="icon-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}><X size={17} /></button></div>
-              <label>Kategori<select value={budgetCategory} onChange={event => setBudgetCategory(event.target.value)}>{expenseCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+              <label>Kategori<select value={budgetCategory} onChange={event => setBudgetCategory(event.target.value)}>{[...expenseCategories, ...customCategories.filter(item => item.kind === 'expense').map(item => item.name)].map(category => <option key={category} value={category}>{category}</option>)}</select></label>
               <label>Aylık limit (TRY)<input inputMode="decimal" value={budgetAmount} onChange={event => setBudgetAmount(event.target.value)} placeholder="Örn. 5.000,00" required /></label>
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}>Vazgeç</button><button className="primary-button" type="submit">{editingBudgetId ? 'Değişiklikleri kaydet' : 'Bütçeyi kaydet'}</button></div>
             </form>}
