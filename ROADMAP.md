@@ -123,4 +123,6 @@ The source scaffold is committed, but it has not yet been installed, built, or d
 - [x] Add tests for currency precision and transfer validation.
 - [ ] Confirm GitHub Actions test/build result and resolve any failures.
 - [x] Add transaction search by title/category/account and filters by type/account.
-- [ ] Add category management and budgets.
+- [x] Add monthly category-budget domain model, validation, IndexedDB v3 migration, and repository.
+- [ ] Build budget creation, editing, and actual-vs-limit UI.
+- [ ] Add category management.
