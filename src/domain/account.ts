@@ -26,6 +26,15 @@ export function validateAccount(account: FinancialAccount): void {
   }
 }
 
+export function getNextCardPaymentDate(paymentDueDay: number, referenceDate = new Date()): string {
+  if (!Number.isInteger(paymentDueDay) || paymentDueDay < 1 || paymentDueDay > 28) throw new RangeError('Payment due day must be between 1 and 28.')
+  const year = referenceDate.getFullYear()
+  const month = referenceDate.getMonth()
+  const day = referenceDate.getDate()
+  const target = new Date(year, month + (day > paymentDueDay ? 1 : 0), paymentDueDay, 12)
+  return target.getFullYear() + '-' + String(target.getMonth() + 1).padStart(2, '0') + '-' + String(target.getDate()).padStart(2, '0')
+}
+
 export function estimateMinimumCardPayment(outstandingMinorUnits: number, percentage: number | null | undefined): number | null {
   if (!Number.isSafeInteger(outstandingMinorUnits) || outstandingMinorUnits < 0) throw new RangeError('Outstanding card balance must be a non-negative safe integer.')
   if (percentage === null || percentage === undefined) return null
