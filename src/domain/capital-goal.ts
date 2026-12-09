@@ -37,3 +37,17 @@ export function calculateCapitalGoalProgress(goal: CapitalGoal, account: Financi
   const progressPercent = Math.min(100, currentMinorUnits / goal.target.minorUnits * 100)
   return { currentMinorUnits, remainingMinorUnits, progressPercent }
 }
+
+
+/** Equal monthly contribution needed from the current month through the target month; excludes interest and returns null without a future target month. */
+export function calculateRequiredMonthlyContribution(goal: CapitalGoal, currentMinorUnits: number, referenceDate = new Date()): { minorUnits: number; monthsRemaining: number } | null {
+  if (!Number.isSafeInteger(currentMinorUnits)) throw new RangeError('Current capital must be a safe integer.')
+  if (!goal.targetDate) return null
+  const target = new Date(goal.targetDate + 'T12:00:00')
+  if (Number.isNaN(target.getTime()) || target.toISOString().slice(0, 10) !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
+  const monthsRemaining = (target.getFullYear() - referenceDate.getFullYear()) * 12 + target.getMonth() - referenceDate.getMonth() + 1
+  if (monthsRemaining <= 0) return null
+  const remaining = Math.max(0, goal.target.minorUnits - Math.max(0, currentMinorUnits))
+  const monthly = Number((BigInt(remaining) + BigInt(monthsRemaining) - 1n) / BigInt(monthsRemaining))
+  return { minorUnits: monthly, monthsRemaining }
+}
