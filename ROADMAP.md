@@ -94,7 +94,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Add IndexedDB schema and transaction repository with soft-delete support.
 - [ ] Install dependencies and run typecheck, tests, and production build.
 - [ ] Generate the Android project, build and install a debug APK on the target device.
-- [ ] Implement actual account and transaction screens/forms backed by IndexedDB.
+- [x] Implement actual account and transaction screens/forms backed by IndexedDB.
 - [ ] Generate and securely back up the private release keystore before the first signed release APK.
 
 The source scaffold is committed, but it has not yet been installed, built, or device-tested. Do not treat the checklist items above as a verified release.
@@ -126,3 +126,11 @@ The source scaffold is committed, but it has not yet been installed, built, or d
 - [x] Add monthly category-budget domain model, validation, IndexedDB v3 migration, and repository.
 - [x] Build monthly TRY budget creation, editing, deletion, and actual-vs-limit UI.
 - [x] Add custom income/expense category management with duplicate validation and protected historical references.
+
+
+## Implementation checkpoint — first-use and amount-entry polish
+
+- [x] Parse Turkish and international decimal input into integer minor units without floating-point arithmetic.
+- [x] Respect each ISO currency's supported decimal precision during amount entry.
+- [x] Guide users to create their first account before opening a transaction form when no account exists.
+- [ ] Verify the latest parser and onboarding changes through GitHub Actions.
