@@ -16,10 +16,12 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Search transactions and filter by type or account.
 - Add custom income and expense categories; protect categories referenced by existing transactions or budgets from deletion.
 - Create, edit, and delete monthly TRY category budgets; compare limits with categorized spending.
+- Track dated payment obligations in TRY, USD, or EUR; mark them pending or paid.
+- Calculate spendable balances by currency after reserving all pending obligations; never combine currencies using an implicit exchange rate.
 - View TRY account balances, monthly income/expenses, and recent activity.
 - Store data locally in IndexedDB; no account or cloud service is required.
 
-The UI and workflows are an early prototype. Goal planning, asset valuation, multi-currency aggregation with FX rates, export/restore, and cloud sync are not implemented yet. Budgets currently support TRY and the current calendar month only. Do not treat the current overview as a complete net-worth statement: it currently totals TRY accounts only.
+The UI and workflows are an early prototype. Goal planning, recurring obligations, debt/card liabilities, asset valuation, multi-currency aggregation with FX rates, export/restore, and cloud sync are not implemented yet. The spendable-balance figure is a manual planning estimate based on recorded account balances and pending obligations, not a bank-verified available balance. Budgets currently support TRY and the current calendar month only. Do not treat the current overview as a complete net-worth statement: it currently totals TRY accounts only.
 
 ## Development
 - `npm install`
