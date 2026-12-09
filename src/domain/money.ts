@@ -8,7 +8,9 @@ export interface Money {
 
 export function getCurrencyFractionDigits(currency: CurrencyCode): number {
   try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
+    const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
+    if (digits === undefined) throw new TypeError('Currency precision is unavailable.')
+    return digits
   } catch {
     throw new TypeError('Unsupported ISO 4217 currency code.')
   }
