@@ -21,7 +21,7 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Create 2–36-part credit-card installment schedules with exact minor-unit allocation and month-end-safe due dates; track each planned installment without double-counting the purchase or automatically changing balances.
 - Calculate spendable balances by currency after reserving all pending obligations; never combine currencies using an implicit exchange rate.
 - Save percentage-based TRY income allocation rules for daily spending, emergency reserve, and investable capital; reserve obligations due this month before splitting the remainder.
-- Create emergency-reserve and investment-capital goals linked to dedicated non-credit accounts; calculate live progress, remaining amount, and optional target date from the linked account balance.
+- Create emergency-reserve and investment-capital goals linked to dedicated non-credit accounts; calculate live progress, remaining amount, and optional target date from the linked account balance; estimate the monthly contribution needed to reach a dated target (without assuming investment returns).
 - View TRY account balances, monthly income/expenses, and recent activity.
 - Store data locally in IndexedDB; no account or cloud service is required.
 
