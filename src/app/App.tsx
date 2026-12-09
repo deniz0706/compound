@@ -12,6 +12,7 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
 
 function App() {
   const [tab, setTab] = useState<Tab>('overview')
+  const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
 
   return (
     <main className="app-shell">
@@ -47,8 +48,8 @@ function App() {
 
         <div className="content">
           <div className="page-heading">
-            <div><p className="eyebrow">9 ARALIK 2026 · ÇARŞAMBA</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : nav.find(n => n.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
-            <button className="primary-button"><Plus size={17} /> Yeni işlem</button>
+            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : nav.find(n => n.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
+            <button className="primary-button" onClick={() => setTab('transactions')}><Plus size={17} /> Yeni işlem</button>
           </div>
 
           {tab === 'overview' ? (
