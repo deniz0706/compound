@@ -4,8 +4,10 @@ import { createMoney, formatMoney, getCurrencyFractionDigits, type CurrencyCode 
 import { newRecordMetadata } from '../domain/record'
 import type { FinancialAccount, AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
+import type { CategoryBudget } from '../domain/budget'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
+import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets'
 type EntryKind = TransactionKind
@@ -26,6 +28,9 @@ const accountTypes: { value: AccountType; label: string }[] = [
 
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
+const budgetRepo = new IndexedDbBudgetRepository()
+
+const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
 function accountBalance(account: FinancialAccount, transactions: FinancialTransaction[]) {
   return transactions.reduce((balance, transaction) => {
@@ -44,6 +49,11 @@ function App() {
   const [tab, setTab] = useState<Tab>('overview')
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
+  const [budgets, setBudgets] = useState<CategoryBudget[]>([])
+  const [showBudgetForm, setShowBudgetForm] = useState(false)
+  const [budgetCategory, setBudgetCategory] = useState(expenseCategories[0])
+  const [budgetAmount, setBudgetAmount] = useState('')
+  const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null)
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [showTransactionForm, setShowTransactionForm] = useState(false)
   const [entryKind, setEntryKind] = useState<EntryKind>('expense')
@@ -66,12 +76,14 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets] = await Promise.all([
         accountRepo.findActive(),
-        transactionRepo.findActive()
+        transactionRepo.findActive(),
+        budgetRepo.findActive()
       ])
       setAccounts(nextAccounts)
       setTransactions(nextTransactions)
+      setBudgets(nextBudgets)
     } catch {
       setError('Yerel veriler okunamadı. Tarayıcı depolama iznini kontrol et.')
     } finally {
@@ -122,6 +134,45 @@ function App() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Hesap kaydedilemedi.')
     }
+  }
+
+  async function saveBudget(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const parsed = Number(budgetAmount.replace(',', '.'))
+      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
+      const now = new Date()
+      const startsOn = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01'
+      const existing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
+      const budget: CategoryBudget = {
+        ...(existing ? { ...existing, updated_at: now.toISOString() } : newRecordMetadata(now)),
+        categoryId: budgetCategory,
+        amount: createMoney(Math.round(parsed * 100), 'TRY'),
+        period: 'monthly',
+        startsOn
+      }
+      await budgetRepo.save(budget)
+      setBudgetAmount('')
+      setEditingBudgetId(null)
+      setShowBudgetForm(false)
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Bütçe kaydedilemedi.')
+    }
+  }
+
+  function editBudget(budget: CategoryBudget) {
+    setEditingBudgetId(budget.id)
+    setBudgetCategory(budget.categoryId)
+    setBudgetAmount(String(budget.amount.minorUnits / 100).replace('.', ','))
+    setShowBudgetForm(true)
+    setError('')
+  }
+
+  async function deleteBudget(id: string) {
+    await budgetRepo.softDelete(id)
+    await reload()
   }
 
   async function saveTransaction(event: FormEvent<HTMLFormElement>) {
@@ -279,7 +330,7 @@ function App() {
               <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => setEntryKind('expense')}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => setEntryKind('income')}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => setEntryKind('transfer')}><ArrowLeftRight size={16} /> Transfer</button></div>
               <label>İşlem adı<input value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /></label>
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label><label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label></div>
-              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? ['Market','Ulaşım','Konut','Faturalar','Sağlık','Eğitim','Yeme içme','Eğlence','Diğer'] : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer']).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
+              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? expenseCategories : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer']).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
               {entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
               <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
@@ -296,7 +347,31 @@ function App() {
             </> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
           </>}
 
-          {tab === 'budgets' && <section className="panel-card"><EmptyState icon={<CreditCard size={21} />} title="Bütçe alanı sıradaki aşamada" detail="Harcama kategorileri, limitler ve dönem takibi burada yer alacak." /></section>}
+          {tab === 'budgets' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>Aylık bütçelerin</h2><p>Kategorilere limit koy; harcadığın ve kalan tutarı takip et.</p></div><button className="primary-button" onClick={() => { setEditingBudgetId(null); setBudgetAmount(''); setShowBudgetForm(value => !value) }}><Plus size={16} /> Bütçe ekle</button></div>
+            <div className="budget-note">Bütçeler şu an TRY ve takvim ayı bazında çalışır. Harcamalar, işlemlerde seçtiğin kategoriye göre hesaplanır.</div>
+            {showBudgetForm && <form className="entry-form" onSubmit={saveBudget}>
+              <div className="form-heading"><div><h3>{editingBudgetId ? 'Bütçeyi düzenle' : 'Yeni aylık bütçe'}</h3><p>Bu ay için kategori harcama limiti belirle.</p></div><button type="button" className="icon-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}><X size={17} /></button></div>
+              <label>Kategori<select value={budgetCategory} onChange={event => setBudgetCategory(event.target.value)}>{expenseCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+              <label>Aylık limit (TRY)<input inputMode="decimal" value={budgetAmount} onChange={event => setBudgetAmount(event.target.value)} placeholder="Örn. 5.000,00" required /></label>
+              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}>Vazgeç</button><button className="primary-button" type="submit">{editingBudgetId ? 'Değişiklikleri kaydet' : 'Bütçeyi kaydet'}</button></div>
+            </form>}
+            {(() => {
+              const monthBudgets = budgets.filter(item => item.startsOn.slice(0, 7) === monthPrefix && item.amount.currency === 'TRY')
+              const monthExpenses = transactions.filter(item => item.kind === 'expense' && item.occurredAt.slice(0, 7) === monthPrefix && item.amount.currency === 'TRY')
+              const totalLimit = monthBudgets.reduce((sum, item) => sum + item.amount.minorUnits, 0)
+              const totalSpent = monthBudgets.reduce((sum, item) => sum + monthExpenses.filter(expense => expense.categoryId === item.categoryId).reduce((subtotal, expense) => subtotal + expense.amount.minorUnits, 0), 0)
+              return <>
+                {monthBudgets.length > 0 && <div className="budget-summary"><div><span>Toplam limit</span><b>{formatMoney(createMoney(totalLimit, 'TRY'))}</b></div><div><span>Bu kategorilerde harcanan</span><b>{formatMoney(createMoney(totalSpent, 'TRY'))}</b></div><div><span>Kalan</span><b className={totalLimit - totalSpent < 0 ? 'amount-negative' : 'amount-positive'}>{formatMoney(createMoney(totalLimit - totalSpent, 'TRY'))}</b></div></div>}
+                {monthBudgets.length ? <div className="budget-list">{monthBudgets.map(budget => {
+                  const spent = monthExpenses.filter(item => item.categoryId === budget.categoryId).reduce((sum, item) => sum + item.amount.minorUnits, 0)
+                  const remaining = budget.amount.minorUnits - spent
+                  const percent = Math.round(spent / budget.amount.minorUnits * 100)
+                  return <article className="budget-item" key={budget.id}><div className="budget-item-top"><div><b>{budget.categoryId}</b><span>{formatMoney(createMoney(spent, 'TRY'))} / {formatMoney(budget.amount)}</span></div><strong className={remaining < 0 ? 'amount-negative' : 'amount-positive'}>{remaining < 0 ? 'Limit aşıldı' : formatMoney(createMoney(remaining, 'TRY')) + ' kaldı'}</strong></div><div className="budget-track"><span className={percent > 100 ? 'over' : ''} style={{ width: Math.min(percent, 100) + '%' }} /></div><div className="budget-item-bottom"><span>{percent}% kullanıldı</span><div><button className="delete-button" onClick={() => editBudget(budget)} aria-label={budget.categoryId + ' bütçesini düzenle'}><Pencil size={14} /></button><button className="delete-button" onClick={() => void deleteBudget(budget.id)} aria-label={budget.categoryId + ' bütçesini sil'}><Trash2 size={14} /></button></div></div></article>
+                })}</div> : <EmptyState icon={<CreditCard size={21} />} title="Bu ay için bütçe yok" detail="İlk kategori limitini belirle; harcamaların otomatik takip edilsin." />}
+              </>
+            })()}
+          </>}
           <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
       </section>
