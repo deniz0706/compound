@@ -72,3 +72,18 @@ Record material decisions and rationale here. Add entries rather than silently r
 **Status:** Accepted  
 **Decision:** Start with Supabase Free and a suitable free static-hosting tier. Do not enable paid subscriptions or usage billing without explicit user approval. Keep local-first operation and independent backup/export so the app remains usable if a free cloud project pauses or reaches a quota. Reassess current limits and pricing before any upgrade.  
 **Reason:** Early development and personal two-device use should not incur avoidable recurring costs. Reliability and backup requirements must still be respected.
+
+## D-015 — Local-only first release, sync-ready schema
+**Status:** Accepted  
+**Decision:** v1 starts with IndexedDB only and has no sign-in or cloud sync. Domain records nevertheless use client-generated UUID v4 IDs, UTC `created_at`/`updated_at`, nullable `deleted_at`, and a future nullable `owner_id` contract. Keep sync transport metadata separate from financial domain data.  
+**Reason:** Avoid the complexity of offline conflict resolution in the first release without making a later migration painful.
+
+## D-016 — Currency minor units
+**Status:** Accepted  
+**Decision:** Store monetary values as safe integers in the currency's minor unit, with an ISO 4217 currency code on every amount. Currency precision comes from metadata; do not assume two decimal places globally. TRY 12.50 is 1250 kuruş.  
+**Reason:** Deterministic calculations and multi-currency correctness.
+
+## D-017 — RLS before cloud data
+**Status:** Accepted  
+**Decision:** Before any user financial data is stored in Supabase, enable and test Row Level Security on every user-owned table. Policies must enforce authenticated ownership for reads and writes; client-side filters are not authorization.  
+**Reason:** Financial records must never be exposed across accounts.
