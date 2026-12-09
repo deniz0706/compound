@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
+import { calculateCapitalGoalProgress, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
 import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
 import type { FinancialCategory, CategoryKind } from '../domain/category'
 import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
@@ -15,8 +16,9 @@ import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-rep
 import { IndexedDbCategoryRepository } from '../infrastructure/database/category-repository'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
+import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'allocation'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'allocation' | 'goals'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -25,7 +27,8 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'accounts', label: 'Hesaplar', icon: Wallet },
   { id: 'budgets', label: 'Bütçe', icon: CreditCard },
   { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
-  { id: 'allocation', label: 'Para dağılımı', icon: Percent }
+  { id: 'allocation', label: 'Para dağılımı', icon: Percent },
+  { id: 'goals', label: 'Sermaye hedefleri', icon: Target }
 ]
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -42,6 +45,7 @@ const budgetRepo = new IndexedDbBudgetRepository()
 const categoryRepo = new IndexedDbCategoryRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
+const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
@@ -53,6 +57,14 @@ function App() {
   const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
   const [obligations, setObligations] = useState<FinancialObligation[]>([])
   const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
+  const [capitalGoals, setCapitalGoals] = useState<CapitalGoal[]>([])
+  const [showGoalForm, setShowGoalForm] = useState(false)
+  const [goalName, setGoalName] = useState('')
+  const [goalKind, setGoalKind] = useState<CapitalGoalKind>('emergency')
+  const [goalTarget, setGoalTarget] = useState('')
+  const [goalAccountId, setGoalAccountId] = useState('')
+  const [goalTargetDate, setGoalTargetDate] = useState('')
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null)
   const [spendingPercent, setSpendingPercent] = useState('50')
   const [emergencyPercent, setEmergencyPercent] = useState('20')
   const [investmentPercent, setInvestmentPercent] = useState('30')
@@ -97,19 +109,21 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules, nextCapitalGoals] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
         budgetRepo.findActive(),
         categoryRepo.findActive(),
         obligationRepo.findActive(),
-        allocationRepo.findActive()
+        allocationRepo.findActive(),
+        capitalGoalRepo.findActive()
       ])
       setAccounts(nextAccounts)
       setTransactions(nextTransactions)
       setBudgets(nextBudgets)
       setCustomCategories(nextCategories)
       setObligations(nextObligations)
+      setCapitalGoals(nextCapitalGoals)
       const tryRule = nextAllocationRules.find(item => item.currency === 'TRY') ?? null
       setAllocationRule(tryRule)
       if (tryRule) { setSpendingPercent((tryRule.spendingBasisPoints / 100).toString()); setEmergencyPercent((tryRule.emergencyBasisPoints / 100).toString()); setInvestmentPercent((tryRule.investmentBasisPoints / 100).toString()) }
@@ -198,6 +212,53 @@ function App() {
     await reload()
   }
 
+
+
+  function editCapitalGoal(goal: CapitalGoal) {
+    setEditingGoalId(goal.id)
+    setGoalName(goal.name)
+    setGoalKind(goal.kind)
+    setGoalTarget(formatMoney(goal.target).replace(/[^0-9,.]/g, '').trim())
+    setGoalAccountId(goal.accountId)
+    setGoalTargetDate(goal.targetDate ?? '')
+    setShowGoalForm(true)
+  }
+
+  async function saveCapitalGoal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const account = accounts.find(item => item.id === goalAccountId)
+      if (!account) throw new Error('Önce bir hedef hesabı seç.')
+      const existing = capitalGoals.find(item => item.id === editingGoalId)
+      const now = new Date()
+      const goal: CapitalGoal = {
+        ...(existing ?? newRecordMetadata(now)),
+        name: goalName.trim(),
+        kind: goalKind,
+        target: parseMoneyInput(goalTarget, account.openingBalance.currency),
+        accountId: account.id,
+        targetDate: goalTargetDate || null,
+        updated_at: now.toISOString(),
+        deleted_at: null
+      }
+      await capitalGoalRepo.save(goal, accounts)
+      setShowGoalForm(false)
+      setEditingGoalId(null)
+      setGoalName('')
+      setGoalTarget('')
+      setGoalTargetDate('')
+      setGoalAccountId('')
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Sermaye hedefi kaydedilemedi.')
+    }
+  }
+
+  async function deleteCapitalGoal(id: string) {
+    await capitalGoalRepo.softDelete(id)
+    await reload()
+  }
 
   async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -442,7 +503,7 @@ function App() {
                 <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
                 {recent.length ? <div className="mini-transactions">{recent.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} onEdit={editTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="Henüz bir hareket yok" detail="İlk gelir veya giderini ekleyerek başlayabilirsin." />}
               </section>
-              <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefi</h2><p>Yatırım için oluşturduğun ana havuz</p></div><span className="goal-indicator">—</span></div><div className="goal-visual"><div className="goal-ring"><div><b>₺0</b><small>hedef belirlenmedi</small></div></div></div><div className="goal-caption"><span>Hedefler sonraki aşamada</span><ChevronRight size={15} /></div></section>
+              <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefleri</h2><p>Acil durum rezervin ve yatırım havuzun</p></div><button className="subtle-button" onClick={() => setTab('goals')}>Tümünü gör <ChevronRight size={14} /></button></div>{capitalGoals.length ? <div className="goal-overview-list">{capitalGoals.slice(0,2).map(goal => { const account = accounts.find(item => item.id === goal.accountId); const progress = account ? calculateCapitalGoalProgress(goal, account, calculateAccountBalance(account, transactions)) : {currentMinorUnits:0,remainingMinorUnits:goal.target.minorUnits,progressPercent:0}; return <div className="goal-overview-item" key={goal.id}><div><b>{goal.name}</b><span>{formatMoney(createMoney(progress.currentMinorUnits,goal.target.currency))} / {formatMoney(goal.target)}</span></div><div className="budget-track"><span style={{width:progress.progressPercent+'%'}} /></div></div>})}</div> : <div className="goal-empty"><Target size={23}/><span>Henüz sermaye hedefi yok.</span><button className="subtle-button" onClick={() => setTab('goals')}>Hedef oluştur <ChevronRight size={14}/></button></div>}</section>
             </div>
           </>}
 
@@ -557,6 +618,31 @@ function App() {
               <div className="budget-note">Bu simülasyon geçmiş ay işlemlerini geriye dönük bölüştürmez. Gerçek para ayırdığında ilgili hesaplar arasında transfer kaydı oluşturman gerekir.</div>
             </>
           })()}
+
+          {tab === 'goals' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>Sermaye havuzların</h2><p>Acil durum güvenliği ve uzun vadeli yatırım sermayesini ayrı takip et.</p></div><button className="primary-button" onClick={() => { setEditingGoalId(null); setGoalName(''); setGoalTarget(''); setGoalAccountId(''); setGoalTargetDate(''); setShowGoalForm(value => !value) }}><Plus size={16}/> Hedef oluştur</button></div>
+            <div className="budget-note">Bir hedefe bağladığın hesabı o havuz için ayrı tut. Hedefin mevcut tutarı, o hesabın gerçek bakiyesinden hesaplanır; aynı hesap iki hedefte sayılmaz.</div>
+            {showGoalForm && <form className="entry-form goal-form" onSubmit={saveCapitalGoal}>
+              <div className="form-heading"><div><h3>{editingGoalId ? 'Hedefi düzenle' : 'Yeni sermaye hedefi'}</h3><p>Hedefi özel bir hesaba bağla; bakiye işlemlerden otomatik güncellensin.</p></div><button type="button" className="icon-button" onClick={() => {setShowGoalForm(false);setEditingGoalId(null)}} aria-label="Formu kapat"><X size={16}/></button></div>
+              <label>Hedef adı<input value={goalName} onChange={event=>setGoalName(event.target.value)} placeholder="Örn. 6 aylık acil durum fonu" required maxLength={60}/></label>
+              <div className="form-grid">
+                <label>Hedef türü<select value={goalKind} onChange={event=>setGoalKind(event.target.value as CapitalGoalKind)}><option value="emergency">Acil durum rezervi</option><option value="investment">Yatırım sermayesi</option></select></label>
+                <label>Bağlı hesap<select value={goalAccountId} onChange={event=>setGoalAccountId(event.target.value)} required><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit').map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
+              </div>
+              <div className="form-grid">
+                <label>Hedef tutar<input value={goalTarget} onChange={event=>setGoalTarget(event.target.value)} placeholder="Örn. 100000" inputMode="decimal" required/></label>
+                <label>Hedef tarihi (isteğe bağlı)<input type="date" value={goalTargetDate} onChange={event=>setGoalTargetDate(event.target.value)}/></label>
+              </div>
+              <button className="primary-button" type="submit">Hedefi kaydet</button>
+            </form>}
+            {capitalGoals.length ? <div className="capital-goal-list">{capitalGoals.map(goal=>{const account=accounts.find(item=>item.id===goal.accountId);const progress=account?calculateCapitalGoalProgress(goal,account,calculateAccountBalance(account,transactions)):{currentMinorUnits:0,remainingMinorUnits:goal.target.minorUnits,progressPercent:0};return <article className="capital-goal-card" key={goal.id}>
+              <div className="capital-goal-top"><div><span className="goal-kind-label">{goal.kind==='emergency'?'ACİL DURUM REZERVİ':'YATIRIM SERMAYESİ'}</span><h3>{goal.name}</h3><small>{account?.name??'Bağlı hesap bulunamadı'} · {goal.targetDate?new Intl.DateTimeFormat('tr-TR',{dateStyle:'medium'}).format(new Date(goal.targetDate+'T12:00:00')):'Hedef tarihi yok'}</small></div><div className="goal-actions"><button className="delete-button" onClick={()=>editCapitalGoal(goal)} aria-label="Hedefi düzenle"><Pencil size={14}/></button><button className="delete-button" onClick={()=>void deleteCapitalGoal(goal.id)} aria-label="Hedefi sil"><Trash2 size={14}/></button></div></div>
+              <div className="capital-goal-values"><strong>{formatMoney(createMoney(progress.currentMinorUnits,goal.target.currency))}</strong><span> / {formatMoney(goal.target)}</span></div>
+              <div className="budget-track"><span style={{width:progress.progressPercent+'%'}}/></div>
+              <div className="capital-goal-bottom"><span>%{progress.progressPercent.toFixed(1).replace('.',',')} tamamlandı</span><b>{progress.remainingMinorUnits===0?'Hedef tamamlandı':formatMoney(createMoney(progress.remainingMinorUnits,goal.target.currency))+' kaldı'}</b></div>
+            </article>})}</div> : <EmptyState icon={<Target size={21}/>} title="Henüz sermaye hedefin yok" detail="Acil durum fonu veya yatırım sermayesi için ilk hedefini oluştur."/>}
+          </>}
+
           <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
       </section>
