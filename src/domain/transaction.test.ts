@@ -26,6 +26,14 @@ describe('transaction validation', () => {
   it('rejects transfers to the same account', () => {
     expect(() => validateTransaction({ ...base, kind: 'transfer', destinationAccountId: base.accountId })).toThrow()
   })
+  it('accepts an installment plan whose parts equal the purchase amount', () => {
+    const installments = [3334, 3333, 3333].map((amountMinorUnits, index) => ({ dueOn: `2027-0${index + 1}-10`, amountMinorUnits, status: 'pending' as const, paidAt: null }))
+    expect(() => validateTransaction({ ...base, amount: createMoney(10000, 'TRY'), installmentPlan: { count: 3, firstDueOn: '2027-01-10', installments } })).not.toThrow()
+  })
+  it('rejects installment plans on non-expense transactions', () => {
+    const installments = [5000, 5000].map((amountMinorUnits, index) => ({ dueOn: `2027-0${index + 1}-10`, amountMinorUnits, status: 'pending' as const, paidAt: null }))
+    expect(() => validateTransaction({ ...base, kind: 'income', amount: createMoney(10000, 'TRY'), installmentPlan: { count: 2, firstDueOn: '2027-01-10', installments } })).toThrow()
+  })
   it('rejects zero and negative amounts', () => {
     expect(() => validateTransaction({ ...base, amount: createMoney(0, 'TRY') })).toThrow()
   })
