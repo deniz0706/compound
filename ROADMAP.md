@@ -33,7 +33,8 @@
 - [ ] Separate emergency reserve.
 - [ ] Investable-capital pool with target and contribution history.
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
-- [ ] Other debts and credit-card statement cycles / minimum payments.
+- [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
+- [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
 - [ ] Installments, recurring bills, and subscriptions.
 - [ ] Payment calendar and configurable reminders.
 
@@ -158,4 +159,5 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Exclude credit-card balances from assets and spendable cash; subtract card debt when displaying TRY net worth.
 - [x] Add unit tests for purchases, repayments, refunds, soft-deleted movements, and currency isolation.
 - [ ] Verify this checkpoint in CI and on the Android device.
-- [ ] Add statement periods, due dates, minimum payments, and installment schedules in a later step.
+- [x] Add configurable card statement closing/due days and estimated minimum payment settings.
+- [ ] Generate statement-period obligations from actual card movements and support installment schedules.
