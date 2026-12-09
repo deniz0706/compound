@@ -15,7 +15,7 @@ const account = (type: FinancialAccount['type'], id: string): FinancialAccount =
 })
 
 const tx = (kind: FinancialTransaction['kind'], accountId: string, destinationAccountId: string | null, amount: number): FinancialTransaction => ({
-  id: crypto.randomUUID(),
+  id: kind + '-' + accountId + '-' + amount,
   created_at: '2026-12-09T10:00:00.000Z',
   updated_at: '2026-12-09T10:00:00.000Z',
   deleted_at: null,
