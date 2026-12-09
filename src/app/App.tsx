@@ -181,6 +181,9 @@ function App() {
   }
 
   function openNewTransaction() {
+    setEditingTransactionId(null)
+    setEntryKind('expense')
+    setEntryCategory('')
     setError('')
     setShowTransactionForm(true)
     setShowAccountForm(false)
@@ -292,7 +295,7 @@ function TransactionRow({ item, accounts, onDelete, onEdit }: { item: FinancialT
   const destination = accounts.find(candidate => candidate.id === item.destinationAccountId)
   return <div className="transaction-row">
     <div className={'transaction-symbol ' + (transfer ? 'transfer' : income ? 'income' : 'expense')}>{transfer ? <ArrowLeftRight size={17} /> : income ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</div>
-    <div className="transaction-info"><b>{item.title}</b><span>{transfer ? (account?.name ?? 'Hesap') + ' → ' + (destination?.name ?? 'Hedef hesap') : (account?.name ?? 'Hesap')} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
+    <div className="transaction-info"><b>{item.title}</b><span>{transfer ? (account?.name ?? 'Hesap') + ' → ' + (destination?.name ?? 'Hedef hesap') : (account?.name ?? 'Hesap')}{item.categoryId ? ' · ' + item.categoryId : ''} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
     <strong className={transfer ? 'amount-transfer' : income ? 'amount-positive' : 'amount-negative'}>{transfer ? '' : income ? '+' : '−'}{formatMoney(item.amount)}</strong>
     <button className="delete-button" onClick={() => onEdit(item)} aria-label={item.title + ' işlemini düzenle'}><Pencil size={14} /></button>
     <button className="delete-button" onClick={() => onDelete(item.id)} aria-label={item.title + ' işlemini sil'}><Trash2 size={15} /></button>
