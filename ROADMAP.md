@@ -27,11 +27,11 @@
 - [x] Monthly category budgets (current-month TRY implementation).
 - [x] Manually recorded dated obligations and reserved amounts (TRY/USD/EUR).
 - [x] Explainable spendable-money calculation by currency; pending obligations reduce spendable balance.
-- [ ] Percentage-based allocation rules.
+- [x] Saved percentage-based allocation rules for spending, emergency reserve, and investable capital; obligations due this month are reserved first (TRY planning preview only).
 
 ### Goals and liabilities
-- [ ] Separate emergency reserve.
-- [ ] Investable-capital pool with target and contribution history.
+- [ ] Dedicated emergency reserve account/pool with target and contribution history.
+- [ ] Investable-capital pool with target and contribution history and allocation execution/reconciliation.
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
 - [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
