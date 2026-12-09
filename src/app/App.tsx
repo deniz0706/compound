@@ -1,7 +1,14 @@
-import { useState } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2 } from 'lucide-react'
+import { createMoney, formatMoney, type CurrencyCode } from '../domain/money'
+import { newRecordMetadata } from '../domain/record'
+import type { FinancialAccount, AccountType } from '../domain/account'
+import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
+import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
+import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets'
+type EntryKind = 'income' | 'expense'
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
@@ -10,77 +17,255 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'budgets', label: 'Bütçe', icon: CreditCard }
 ]
 
+const accountTypes: { value: AccountType; label: string }[] = [
+  { value: 'cash', label: 'Nakit' },
+  { value: 'bank', label: 'Banka hesabı' },
+  { value: 'savings', label: 'Birikim' },
+  { value: 'investment', label: 'Yatırım' }
+]
+
+const accountRepo = new IndexedDbAccountRepository()
+const transactionRepo = new IndexedDbTransactionRepository()
+
+function accountBalance(account: FinancialAccount, transactions: FinancialTransaction[]) {
+  return transactions.reduce((balance, transaction) => {
+    if (transaction.amount.currency !== account.openingBalance.currency) return balance
+    if (transaction.kind === 'transfer') {
+      if (transaction.accountId === account.id) return balance - transaction.amount.minorUnits
+      if (transaction.destinationAccountId === account.id) return balance + transaction.amount.minorUnits
+      return balance
+    }
+    if (transaction.accountId !== account.id) return balance
+    return balance + (transaction.kind === 'income' ? transaction.amount.minorUnits : -transaction.amount.minorUnits)
+  }, account.openingBalance.minorUnits)
+}
+
 function App() {
   const [tab, setTab] = useState<Tab>('overview')
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([])
+  const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
+  const [showAccountForm, setShowAccountForm] = useState(false)
+  const [showTransactionForm, setShowTransactionForm] = useState(false)
+  const [entryKind, setEntryKind] = useState<EntryKind>('expense')
+  const [accountName, setAccountName] = useState('')
+  const [accountType, setAccountType] = useState<AccountType>('bank')
+  const [accountOpening, setAccountOpening] = useState('0')
+  const [accountCurrency, setAccountCurrency] = useState<CurrencyCode>('TRY')
+  const [entryTitle, setEntryTitle] = useState('')
+  const [entryAmount, setEntryAmount] = useState('')
+  const [entryAccount, setEntryAccount] = useState('')
+  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  const reload = useCallback(async () => {
+    try {
+      const [nextAccounts, nextTransactions] = await Promise.all([
+        accountRepo.findActive(),
+        transactionRepo.findActive()
+      ])
+      setAccounts(nextAccounts)
+      setTransactions(nextTransactions)
+    } catch {
+      setError('Yerel veriler okunamadı. Tarayıcı depolama iznini kontrol et.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void reload() }, [reload])
+
+  const tryAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY')
+  const totalAssets = tryAccounts.reduce((sum, account) => sum + accountBalance(account, transactions), 0)
+  const monthPrefix = new Date().toISOString().slice(0, 7)
+  const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
+  const monthIncome = monthTransactions.filter(item => item.kind === 'income').reduce((sum, item) => sum + item.amount.minorUnits, 0)
+  const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
+  const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
+
+  async function saveAccount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const parsed = Number(accountOpening.replace(',', '.'))
+      if (!Number.isFinite(parsed) || parsed < 0) throw new Error('Açılış bakiyesi geçerli bir sayı olmalı.')
+      const digits = accountCurrency === 'JPY' ? 0 : accountCurrency === 'KWD' ? 3 : 2
+      const minorUnits = Math.round(parsed * (10 ** digits))
+      const account: FinancialAccount = {
+        ...newRecordMetadata(),
+        name: accountName.trim(),
+        type: accountType,
+        openingBalance: createMoney(minorUnits, accountCurrency),
+        institution: null
+      }
+      await accountRepo.save(account)
+      setAccountName('')
+      setAccountOpening('0')
+      setShowAccountForm(false)
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Hesap kaydedilemedi.')
+    }
+  }
+
+  async function saveTransaction(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const selected = accounts.find(account => account.id === entryAccount)
+      if (!selected) throw new Error('Önce bir hesap seçmelisin.')
+      const parsed = Number(entryAmount.replace(',', '.'))
+      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
+      const digits = selected.openingBalance.currency === 'JPY' ? 0 : selected.openingBalance.currency === 'KWD' ? 3 : 2
+      const transaction: FinancialTransaction = {
+        ...newRecordMetadata(),
+        kind: entryKind as TransactionKind,
+        amount: createMoney(Math.round(parsed * (10 ** digits)), selected.openingBalance.currency),
+        title: entryTitle.trim(),
+        categoryId: null,
+        accountId: selected.id,
+        destinationAccountId: null,
+        occurredAt: new Date(entryDate + 'T12:00:00').toISOString(),
+        note: null
+      }
+      await transactionRepo.save(transaction)
+      setEntryTitle('')
+      setEntryAmount('')
+      setShowTransactionForm(false)
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'İşlem kaydedilemedi.')
+    }
+  }
+
+  async function deleteTransaction(id: string) {
+    await transactionRepo.softDelete(id)
+    await reload()
+  }
+
+  async function deleteAccount(id: string) {
+    const hasTransactions = transactions.some(item => item.accountId === id || item.destinationAccountId === id)
+    if (hasTransactions) {
+      setError('Bu hesapta işlem bulunduğu için silinemez. Önce işlemleri dışa aktarmalı veya düzeltmelisin.')
+      return
+    }
+    await accountRepo.softDelete(id)
+    await reload()
+  }
+
+  function openNewTransaction() {
+    setError('')
+    setShowTransactionForm(true)
+    setShowAccountForm(false)
+    if (!entryAccount && accounts[0]) setEntryAccount(accounts[0].id)
+    setTab('transactions')
+  }
 
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#" aria-label="COMPOUND ana sayfa">
-          <span className="brand-mark">C</span>
-          <span>COMPOUND</span>
+        <a className="brand" href="#" onClick={event => { event.preventDefault(); setTab('overview') }} aria-label="COMPOUND ana sayfa">
+          <span className="brand-mark">C</span><span>COMPOUND</span>
         </a>
         <div className="side-label">MENÜ</div>
         <nav className="side-nav">
           {nav.map(item => {
             const Icon = item.icon
-            return (
-              <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setTab(item.id)}>
-                <Icon size={18} strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </button>
-            )
+            return <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError('') }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
           })}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-item"><Settings2 size={18} /> <span>Ayarlar</span></button>
-          <div className="profile-chip"><span className="avatar">D</span><span><b>Yerel profil</b><small>Bu cihazda saklanır</small></span></div>
+          <button className="nav-item"><Settings2 size={18} /><span>Ayarlar</span></button>
+          <div className="profile-chip"><span className="avatar">L</span><span><b>Yerel profil</b><small>Bu cihazda saklanır</small></span></div>
         </div>
       </aside>
 
       <section className="main-panel">
         <header className="topbar">
           <div className="mobile-brand"><span className="brand-mark">C</span> COMPOUND</div>
-          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /> <b>{nav.find(n => n.id === tab)?.label}</b></div>
-          <div className="top-actions"><button className="icon-button" aria-label="Yardım"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Bildirimler"><Bell size={18} /></button><span className="avatar">D</span></div>
+          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{nav.find(item => item.id === tab)?.label}</b></div>
+          <div className="top-actions"><button className="icon-button" aria-label="Yardım"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Bildirimler"><Bell size={18} /></button><span className="avatar">L</span></div>
         </header>
 
         <div className="content">
           <div className="page-heading">
-            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : nav.find(n => n.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
-            <button className="primary-button" onClick={() => setTab('transactions')}><Plus size={17} /> Yeni işlem</button>
+            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : nav.find(item => item.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
+            <button className="primary-button" onClick={openNewTransaction}><Plus size={17} /> Yeni işlem</button>
           </div>
 
-          {tab === 'overview' ? (
-            <>
-              <section className="balance-card">
-                <div className="balance-top"><span>TOPLAM VARLIK</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
-                <div className="balance-value">₺0<span>,00</span></div>
-                <div className="balance-foot"><span className="balance-dot" /> Henüz hesap eklenmedi</div>
-                <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
+          {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={15} /></button></div>}
+          {loading ? <div className="panel-card loading-panel">Yerel finans verileri yükleniyor…</div> : null}
+
+          {tab === 'overview' && !loading && <>
+            <section className="balance-card">
+              <div className="balance-top"><span>TOPLAM VARLIK · TRY HESAPLARI</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
+              <div className="balance-value">{formatMoney(createMoney(totalAssets, 'TRY'))}</div>
+              <div className="balance-foot"><span className="balance-dot" /> {accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi'}</div>
+              <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
+            </section>
+            <div className="section-heading"><div><h2>Özet</h2><p>Bu ayki finansal hareketlerin</p></div><span className="text-button">Bu ay</span></div>
+            <div className="stat-grid">
+              <article className="stat-card"><div className="stat-icon income"><ArrowDownLeft size={18} /></div><span>Gelir</span><strong>{formatMoney(createMoney(monthIncome, 'TRY'))}</strong><small>Bu ay</small></article>
+              <article className="stat-card"><div className="stat-icon expense"><ArrowUpRight size={18} /></div><span>Gider</span><strong>{formatMoney(createMoney(monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
+              <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Net nakit akışı</span><strong>{formatMoney(createMoney(monthIncome - monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
+            </div>
+            <div className="lower-grid">
+              <section className="panel-card activity-card">
+                <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
+                {recent.length ? <div className="mini-transactions">{recent.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="Henüz bir hareket yok" detail="İlk gelir veya giderini ekleyerek başlayabilirsin." />}
               </section>
+              <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefi</h2><p>Yatırım için oluşturduğun ana havuz</p></div><span className="goal-indicator">—</span></div><div className="goal-visual"><div className="goal-ring"><div><b>₺0</b><small>hedef belirlenmedi</small></div></div></div><div className="goal-caption"><span>Hedefler sonraki aşamada</span><ChevronRight size={15} /></div></section>
+            </div>
+          </>}
 
-              <div className="section-heading"><div><h2>Özet</h2><p>Finansal durumunun kısa görünümü</p></div><button className="text-button">Bu ay <ChevronRight size={14} /></button></div>
-              <div className="stat-grid">
-                <article className="stat-card"><div className="stat-icon income"><ArrowDownLeft size={18} /></div><span>Gelir</span><strong>₺0,00</strong><small>Bu ay</small></article>
-                <article className="stat-card"><div className="stat-icon expense"><ArrowUpRight size={18} /></div><span>Gider</span><strong>₺0,00</strong><small>Bu ay</small></article>
-                <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Birikim</span><strong>₺0,00</strong><small>Toplam hedef katkısı</small></article>
-              </div>
+          {tab === 'accounts' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>Hesapların</h2><p>Nakit, banka ve birikim hesaplarını tek yerde takip et.</p></div><button className="primary-button" onClick={() => { setShowAccountForm(value => !value); setShowTransactionForm(false) }}><Plus size={16} /> Hesap ekle</button></div>
+            {showAccountForm && <form className="entry-form" onSubmit={saveAccount}>
+              <div className="form-heading"><div><h3>Yeni hesap</h3><p>Hesabın başlangıç bakiyesini gir.</p></div><button type="button" className="icon-button" onClick={() => setShowAccountForm(false)}><X size={17} /></button></div>
+              <label>Hesap adı<input value={accountName} onChange={event => setAccountName(event.target.value)} placeholder="Örn. Ana banka hesabım" required maxLength={50} /></label>
+              <div className="form-row"><label>Hesap türü<select value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{accountTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label><label>Para birimi<select value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)}><option value="TRY">TRY · Türk lirası</option><option value="USD">USD · Amerikan doları</option><option value="EUR">EUR · Euro</option></select></label></div>
+              <label>Açılış bakiyesi<input inputMode="decimal" value={accountOpening} onChange={event => setAccountOpening(event.target.value)} placeholder="0,00" required /></label>
+              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAccountForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Hesabı kaydet</button></div>
+            </form>}
+            {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label} · Açılış {formatMoney(account.openingBalance)}</span></div><strong>{formatMoney(createMoney(accountBalance(account, transactions), account.openingBalance.currency))}</strong><button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını sil'}><Trash2 size={16} /></button></article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
+          </>}
 
-              <div className="lower-grid">
-                <section className="panel-card activity-card"><div className="panel-title"><div><h2>Son işlemler</h2><p>Hesap hareketlerin burada görünecek</p></div><button className="subtle-button">Tümünü gör <ChevronRight size={14} /></button></div><div className="empty-state"><div className="empty-icon"><ArrowLeftRight size={21} /></div><b>Henüz bir hareket yok</b><span>İlk gelir veya giderini ekleyerek başlayabilirsin.</span></div></section>
-                <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefi</h2><p>Yatırım için oluşturduğun ana havuz</p></div><span className="goal-indicator">0%</span></div><div className="goal-visual"><div className="goal-ring"><div><b>₺0</b><small>birikmiş</small></div></div></div><div className="goal-caption"><span>Hedef belirlenmedi</span><ChevronRight size={15} /></div></section>
-              </div>
-            </>
-          ) : (
-            <section className="panel-card placeholder-panel"><div className="empty-state"><div className="empty-icon"><Wallet size={21} /></div><b>{nav.find(n => n.id === tab)?.label} alanı hazırlanıyor</b><span>Bu bölüm finans motoru ve yerel veritabanı eklendikçe çalışır hâle gelecek.</span></div></section>
-          )}
+          {tab === 'transactions' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={() => { setShowTransactionForm(value => !value); setShowAccountForm(false) }}><Plus size={16} /> İşlem ekle</button></div>
+            {showTransactionForm && <form className="entry-form" onSubmit={saveTransaction}>
+              <div className="form-heading"><div><h3>Yeni işlem</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
+              <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => setEntryKind('expense')}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => setEntryKind('income')}><ArrowDownLeft size={16} /> Gelir</button></div>
+              <label>İşlem adı<input value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : 'Örn. Maaş'} required maxLength={70} /></label>
+              <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label><label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label></div>
+              <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>
+              {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
+              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>İşlemi kaydet</button></div>
+            </form>}
+            {transactions.length ? <div className="panel-card transaction-list">{transactions.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
+          </>}
+
+          {tab === 'budgets' && <section className="panel-card"><EmptyState icon={<CreditCard size={21} />} title="Bütçe alanı sıradaki aşamada" detail="Harcama kategorileri, limitler ve dönem takibi burada yer alacak." /></section>}
           <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
       </section>
     </main>
   )
+}
+
+function EmptyState({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }) {
+  return <div className="empty-state"><div className="empty-icon">{icon}</div><b>{title}</b><span>{detail}</span></div>
+}
+
+function TransactionRow({ item, accounts, onDelete }: { item: FinancialTransaction; accounts: FinancialAccount[]; onDelete: (id: string) => void }) {
+  const income = item.kind === 'income'
+  const account = accounts.find(candidate => candidate.id === item.accountId)
+  return <div className="transaction-row">
+    <div className={'transaction-symbol ' + (income ? 'income' : 'expense')}>{income ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</div>
+    <div className="transaction-info"><b>{item.title}</b><span>{account?.name ?? 'Hesap'} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
+    <strong className={income ? 'amount-positive' : 'amount-negative'}>{income ? '+' : '−'}{formatMoney(item.amount)}</strong>
+    <button className="delete-button" onClick={() => onDelete(item.id)} aria-label={item.title + ' işlemini sil'}><Trash2 size={15} /></button>
+  </div>
 }
 
 export default App
