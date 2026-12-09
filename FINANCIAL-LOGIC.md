@@ -90,3 +90,19 @@ Assets may include cash, bank balances, FX, gold, equities, funds, crypto, and u
 
 ## 10. Rounding
 Keep full supported precision internally. Apply currency-specific rounding at defined boundaries. Never repeatedly round intermediate values. Display rounding must not alter stored values or reconciliation totals.
+
+## 11. Canonical record metadata
+Every persisted domain record uses:
+- `id`: client-generated UUID v4.
+- `created_at`: UTC ISO-8601 creation timestamp.
+- `updated_at`: UTC ISO-8601 last modification timestamp.
+- `deleted_at`: nullable UTC ISO-8601 tombstone timestamp.
+- `owner_id`: nullable until authenticated multi-device accounts are introduced; local-only v1 must not fabricate an authenticated user.
+
+Use soft deletion for user-initiated deletes so future sync can propagate tombstones. Physical cleanup is deferred until retention and backup rules exist.
+
+## 12. Currency-safe integer representation
+Represent each amount as an integer count of that currency's minor unit and store its ISO 4217 currency code alongside it. Do not assume all currencies use two decimal places: consult currency metadata. For TRY, 12.50 TL is 1250 kuruş. Validate safe integer bounds at input and persistence boundaries. Never add or compare amounts of different currencies without an explicit conversion. Persist the conversion rate, source, and timestamp when a conversion is part of a transaction or report.
+
+## 13. First-release boundary
+The first release uses IndexedDB only. No sign-in, cloud sync, or Supabase dependency is required to use core features. Repositories and record metadata must remain compatible with later authenticated sync. Sync conflict handling must preserve competing financial edits rather than silently overwriting them; transaction-specific correction/history semantics take priority over generic last-write-wins.
