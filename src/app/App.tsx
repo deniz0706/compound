@@ -131,7 +131,7 @@ function App() {
   const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
     const monthPrefix = new Date().toISOString().slice(0, 7)
   const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
-  const monthIncome = monthTransactions.filter(item => item.kind === 'income').reduce((sum, item) => sum + item.amount.minorUnits, 0)
+  const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const filteredTransactions = useMemo(() => {
