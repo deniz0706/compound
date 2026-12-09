@@ -39,8 +39,9 @@ export function calculateIncomeAllocation(income: Money, obligations: Money[], r
   }, 0)
   const obligationsReserved = Math.min(income.minorUnits, reserved)
   const distributable = income.minorUnits - obligationsReserved
-  const spending = Math.floor(distributable * rule.spendingBasisPoints / 10000)
-  const emergency = Math.floor(distributable * rule.emergencyBasisPoints / 10000)
+  const total = BigInt(distributable)
+  const spending = Number(total * BigInt(rule.spendingBasisPoints) / 10000n)
+  const emergency = Number(total * BigInt(rule.emergencyBasisPoints) / 10000n)
   const investment = distributable - spending - emergency
   return {
     income,
