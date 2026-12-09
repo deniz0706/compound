@@ -122,4 +122,5 @@ The source scaffold is committed, but it has not yet been installed, built, or d
 - [x] Derive currency fraction digits from the runtime's ISO currency metadata instead of hardcoding TRY/USD/EUR/JPY/KWD.
 - [x] Add tests for currency precision and transfer validation.
 - [ ] Confirm GitHub Actions test/build result and resolve any failures.
-- [ ] Add category management, budgets, and transaction search/filtering.
+- [x] Add transaction search by title/category/account and filters by type/account.
+- [ ] Add category management and budgets.
