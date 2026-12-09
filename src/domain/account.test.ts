@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateAccountBalance, validateAccount, type FinancialAccount } from './account'
+import { calculateAccountBalance, estimateMinimumCardPayment, validateAccount, type FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 
 const account = (type: FinancialAccount['type'], id: string): FinancialAccount => ({
@@ -38,6 +38,14 @@ describe('credit card settings', () => {
     expect(() => validateAccount({ ...account('credit', 'card'), statementClosingDay: 29 })).toThrow()
     expect(() => validateAccount({ ...account('credit', 'card'), paymentDueDay: 0 })).toThrow()
     expect(() => validateAccount({ ...account('credit', 'card'), minimumPaymentPercent: 101 })).toThrow()
+  })
+})
+
+describe('minimum payment estimate', () => {
+  it('rounds up to the next minor unit and handles zero debt', () => {
+    expect(estimateMinimumCardPayment(10001, 20)).toBe(2001)
+    expect(estimateMinimumCardPayment(0, 20)).toBe(0)
+    expect(estimateMinimumCardPayment(10000, null)).toBeNull()
   })
 })
 
