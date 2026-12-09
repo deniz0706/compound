@@ -26,6 +26,15 @@ export function validateAccount(account: FinancialAccount): void {
   }
 }
 
+export function estimateMinimumCardPayment(outstandingMinorUnits: number, percentage: number | null | undefined): number | null {
+  if (!Number.isSafeInteger(outstandingMinorUnits) || outstandingMinorUnits < 0) throw new RangeError('Outstanding card balance must be a non-negative safe integer.')
+  if (percentage === null || percentage === undefined) return null
+  if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100) throw new RangeError('Minimum payment percentage must be greater than 0 and at most 100.')
+  const estimate = Math.ceil(outstandingMinorUnits * percentage / 100)
+  if (!Number.isSafeInteger(estimate)) throw new RangeError('Estimated minimum payment exceeds the safe integer range.')
+  return estimate
+}
+
 /**
  * Account balances use a positive-liability convention for credit accounts:
  * card purchases increase the balance owed; repayments decrease it.
