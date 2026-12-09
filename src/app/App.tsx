@@ -144,7 +144,10 @@ function App() {
       if (!Number.isFinite(parsed) || parsed <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
       const now = new Date()
       const startsOn = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01'
-      const existing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
+      const editing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
+      const duplicate = budgets.find(item => item.startsOn.slice(0, 7) === monthPrefix && item.categoryId === budgetCategory && item.id !== editingBudgetId)
+      if (duplicate && editing) throw new Error('Bu kategori için zaten bir bütçe var. Önce mevcut bütçeyi düzenle.')
+      const existing = editing ?? duplicate
       const budget: CategoryBudget = {
         ...(existing ? { ...existing, updated_at: now.toISOString() } : newRecordMetadata(now)),
         categoryId: budgetCategory,
