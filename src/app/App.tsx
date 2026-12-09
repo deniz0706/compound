@@ -56,6 +56,9 @@ function App() {
   const [entryAccount, setEntryAccount] = useState('')
   const [entryDestination, setEntryDestination] = useState('')
   const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
+  const [transactionSearch, setTransactionSearch] = useState('')
+  const [transactionKindFilter, setTransactionKindFilter] = useState<'all' | TransactionKind>('all')
+  const [transactionAccountFilter, setTransactionAccountFilter] = useState('all')
   const [entryCategory, setEntryCategory] = useState('')
   const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
   const [error, setError] = useState('')
@@ -85,6 +88,15 @@ function App() {
   const monthIncome = monthTransactions.filter(item => item.kind === 'income').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
+  const filteredTransactions = useMemo(() => {
+    const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
+    return transactions.filter(item => {
+      const matchesSearch = !query || item.title.toLocaleLowerCase('tr-TR').includes(query) || (item.categoryId ?? '').toLocaleLowerCase('tr-TR').includes(query) || (accounts.find(account => account.id === item.accountId)?.name ?? '').toLocaleLowerCase('tr-TR').includes(query)
+      const matchesKind = transactionKindFilter === 'all' || item.kind === transactionKindFilter
+      const matchesAccount = transactionAccountFilter === 'all' || item.accountId === transactionAccountFilter || item.destinationAccountId === transactionAccountFilter
+      return matchesSearch && matchesKind && matchesAccount
+    })
+  }, [transactions, accounts, transactionSearch, transactionKindFilter, transactionAccountFilter])
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
 
   async function saveAccount(event: FormEvent<HTMLFormElement>) {
@@ -273,7 +285,15 @@ function App() {
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingTransactionId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
             </form>}
-            {transactions.length ? <div className="panel-card transaction-list">{transactions.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
+            {transactions.length ? <>
+              <div className="transaction-filters">
+                <label className="search-field"><span>İşlem ara</span><input type="search" value={transactionSearch} onChange={event => setTransactionSearch(event.target.value)} placeholder="İsim, kategori veya hesap..." /></label>
+                <label><span>Tür</span><select value={transactionKindFilter} onChange={event => setTransactionKindFilter(event.target.value as 'all' | TransactionKind)}><option value="all">Tüm işlemler</option><option value="income">Gelir</option><option value="expense">Gider</option><option value="transfer">Transfer</option></select></label>
+                <label><span>Hesap</span><select value={transactionAccountFilter} onChange={event => setTransactionAccountFilter(event.target.value)}><option value="all">Tüm hesaplar</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+              </div>
+              <div className="panel-card transaction-list">{filteredTransactions.length ? filteredTransactions.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} onEdit={editTransaction} />) : <EmptyState icon={<ArrowLeftRight size={21} />} title="Eşleşen işlem bulunamadı" detail="Arama veya filtrelerini değiştirerek tekrar dene." />}</div>
+              <p className="result-count">{filteredTransactions.length} / {transactions.length} işlem gösteriliyor</p>
+            </> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
           </>}
 
           {tab === 'budgets' && <section className="panel-card"><EmptyState icon={<CreditCard size={21} />} title="Bütçe alanı sıradaki aşamada" detail="Harcama kategorileri, limitler ve dönem takibi burada yer alacak." /></section>}
