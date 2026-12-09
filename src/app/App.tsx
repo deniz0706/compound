@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil } from 'lucide-react'
-import { createMoney, formatMoney, getCurrencyFractionDigits, type CurrencyCode } from '../domain/money'
+import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import type { FinancialAccount, AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
@@ -124,15 +124,13 @@ function App() {
     event.preventDefault()
     setError('')
     try {
-      const parsed = Number(accountOpening.replace(',', '.'))
-      if (!Number.isFinite(parsed) || parsed < 0) throw new Error('Açılış bakiyesi geçerli bir sayı olmalı.')
-      const digits = getCurrencyFractionDigits(accountCurrency)
-      const minorUnits = Math.round(parsed * (10 ** digits))
+      const openingBalance = parseMoneyInput(accountOpening, accountCurrency)
+      if (openingBalance.minorUnits < 0) throw new Error('Açılış bakiyesi negatif olamaz.')
       const account: FinancialAccount = {
         ...newRecordMetadata(),
         name: accountName.trim(),
         type: accountType,
-        openingBalance: createMoney(minorUnits, accountCurrency),
+        openingBalance,
         institution: null
       }
       await accountRepo.save(account)
@@ -178,8 +176,8 @@ function App() {
     event.preventDefault()
     setError('')
     try {
-      const parsed = Number(budgetAmount.replace(',', '.'))
-      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
+      const parsed = parseMoneyInput(budgetAmount, 'TRY')
+      if (parsed.minorUnits <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
       const now = new Date()
       const startsOn = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01'
       const editing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
@@ -189,7 +187,7 @@ function App() {
       const budget: CategoryBudget = {
         ...(existing ? { ...existing, updated_at: now.toISOString() } : newRecordMetadata(now)),
         categoryId: budgetCategory,
-        amount: createMoney(Math.round(parsed * 100), 'TRY'),
+        amount: parsed,
         period: 'monthly',
         startsOn
       }
@@ -222,9 +220,8 @@ function App() {
     try {
       const selected = accounts.find(account => account.id === entryAccount)
       if (!selected) throw new Error('Önce bir hesap seçmelisin.')
-      const parsed = Number(entryAmount.replace(',', '.'))
-      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
-      const digits = getCurrencyFractionDigits(selected.openingBalance.currency)
+      const parsed = parseMoneyInput(entryAmount, selected.openingBalance.currency)
+      if (parsed.minorUnits <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
       const destination = entryKind === 'transfer' ? accounts.find(account => account.id === entryDestination) : null
       if (entryKind === 'transfer' && (!destination || destination.id === selected.id)) throw new Error('Farklı bir hedef hesap seçmelisin.')
       if (destination && destination.openingBalance.currency !== selected.openingBalance.currency) throw new Error('Şimdilik transferlerde iki hesap da aynı para biriminde olmalı.')
@@ -233,7 +230,7 @@ function App() {
       const transaction: FinancialTransaction = {
         ...metadata,
         kind: entryKind as TransactionKind,
-        amount: createMoney(Math.round(parsed * (10 ** digits)), selected.openingBalance.currency),
+        amount: parsed,
         title: entryTitle.trim(),
         categoryId: entryKind === 'transfer' ? null : entryCategory || null,
         accountId: selected.id,
@@ -285,6 +282,13 @@ function App() {
   }
 
   function openNewTransaction() {
+    if (!accounts.length) {
+      setTab('accounts')
+      setShowAccountForm(true)
+      setShowTransactionForm(false)
+      setError('İşlem eklemeden önce ilk hesabını oluştur. Açılış bakiyesi mevcut paranı temsil eder.')
+      return
+    }
     setEditingTransactionId(null)
     setEntryKind('expense')
     setEntryCategory('')
@@ -365,7 +369,7 @@ function App() {
           </>}
 
           {tab === 'transactions' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={() => { setEditingTransactionId(null); setEntryKind('expense'); setEntryCategory(''); setShowTransactionForm(value => !value); setShowAccountForm(false) }}><Plus size={16} /> İşlem ekle</button></div>
+            <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
             {showTransactionForm && <form className="entry-form" onSubmit={saveTransaction}>
               <div className="form-heading"><div><h3>{editingTransactionId ? 'İşlemi düzenle' : 'Yeni işlem'}</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
               <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => setEntryKind('expense')}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => setEntryKind('income')}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => setEntryKind('transfer')}><ArrowLeftRight size={16} /> Transfer</button></div>
