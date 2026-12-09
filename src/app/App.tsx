@@ -620,14 +620,14 @@ function App() {
           })()}
 
           {tab === 'goals' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>Sermaye havuzların</h2><p>Acil durum güvenliği ve uzun vadeli yatırım sermayesini ayrı takip et.</p></div><button className="primary-button" onClick={() => { setEditingGoalId(null); setGoalName(''); setGoalTarget(''); setGoalAccountId(''); setGoalTargetDate(''); setShowGoalForm(value => !value) }}><Plus size={16}/> Hedef oluştur</button></div>
+            <div className="section-heading section-heading-top"><div><h2>Sermaye havuzların</h2><p>Acil durum güvenliği ve uzun vadeli yatırım sermayesini ayrı takip et.</p></div><button className="primary-button" onClick={() => { setEditingGoalId(null); setGoalName(''); setGoalKind('emergency'); setGoalTarget(''); setGoalAccountId(''); setGoalTargetDate(''); setShowGoalForm(value => !value) }}><Plus size={16}/> Hedef oluştur</button></div>
             <div className="budget-note">Bir hedefe bağladığın hesabı o havuz için ayrı tut. Hedefin mevcut tutarı, o hesabın gerçek bakiyesinden hesaplanır; aynı hesap iki hedefte sayılmaz.</div>
             {showGoalForm && <form className="entry-form goal-form" onSubmit={saveCapitalGoal}>
               <div className="form-heading"><div><h3>{editingGoalId ? 'Hedefi düzenle' : 'Yeni sermaye hedefi'}</h3><p>Hedefi özel bir hesaba bağla; bakiye işlemlerden otomatik güncellensin.</p></div><button type="button" className="icon-button" onClick={() => {setShowGoalForm(false);setEditingGoalId(null)}} aria-label="Formu kapat"><X size={16}/></button></div>
               <label>Hedef adı<input value={goalName} onChange={event=>setGoalName(event.target.value)} placeholder="Örn. 6 aylık acil durum fonu" required maxLength={60}/></label>
               <div className="form-grid">
                 <label>Hedef türü<select value={goalKind} onChange={event=>setGoalKind(event.target.value as CapitalGoalKind)}><option value="emergency">Acil durum rezervi</option><option value="investment">Yatırım sermayesi</option></select></label>
-                <label>Bağlı hesap<select value={goalAccountId} onChange={event=>setGoalAccountId(event.target.value)} required><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit').map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
+                <label>Bağlı hesap<select value={goalAccountId} onChange={event=>setGoalAccountId(event.target.value)} required><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit' && !capitalGoals.some(goal=>goal.accountId===item.id && goal.id!==editingGoalId)).map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
               </div>
               <div className="form-grid">
                 <label>Hedef tutar<input value={goalTarget} onChange={event=>setGoalTarget(event.target.value)} placeholder="Örn. 100000" inputMode="decimal" required/></label>
