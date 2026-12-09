@@ -35,7 +35,9 @@
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
 - [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
-- [ ] Installments, recurring bills, and subscriptions.
+- [x] Manual credit-card installment schedules with per-part due dates and paid status; purchase amount is booked once.
+- [ ] Recurring bills and subscriptions.
+- [ ] Automatic installment payment reconciliation against card repayment transfers.
 - [ ] Payment calendar and configurable reminders.
 
 ### Cross-device and platform support
