@@ -4,6 +4,7 @@ import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, t
 import { newRecordMetadata } from '../domain/record'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
+import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import type { FinancialCategory, CategoryKind } from '../domain/category'
 import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
@@ -80,6 +81,9 @@ function App() {
   const [transactionAccountFilter, setTransactionAccountFilter] = useState('all')
   const [entryCategory, setEntryCategory] = useState('')
   const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
+  const [installmentEnabled, setInstallmentEnabled] = useState(false)
+  const [installmentCount, setInstallmentCount] = useState('3')
+  const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(new Date().toISOString().slice(0, 10))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -274,13 +278,15 @@ function App() {
         accountId: selected.id,
         destinationAccountId: destination?.id ?? null,
         occurredAt: new Date(entryDate + 'T12:00:00').toISOString(),
-        note: null
+        note: null,
+        ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
       }
       await transactionRepo.save(transaction)
       setEntryTitle('')
       setEntryAmount('')
       setEntryDestination('')
       setEntryCategory('')
+      setInstallmentEnabled(false)
       setEditingTransactionId(null)
       setShowTransactionForm(false)
       await reload()
@@ -298,10 +304,20 @@ function App() {
     setEntryDestination(transaction.destinationAccountId ?? '')
     setEntryCategory(transaction.categoryId ?? '')
     setEntryDate(transaction.occurredAt.slice(0, 10))
+    setInstallmentEnabled(Boolean(transaction.installmentPlan))
+    if (transaction.installmentPlan) { setInstallmentCount(String(transaction.installmentPlan.count)); setInstallmentFirstDueOn(transaction.installmentPlan.firstDueOn) }
     setShowTransactionForm(true)
     setShowAccountForm(false)
     setTab('transactions')
     setError('')
+  }
+
+
+  async function updateInstallmentStatus(transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') {
+    if (!transaction.installmentPlan) return
+    const installments = transaction.installmentPlan.installments.map((item, itemIndex) => itemIndex === index ? { ...item, status, paidAt: status === 'paid' ? new Date().toISOString() : null } : item)
+    await transactionRepo.save({ ...transaction, installmentPlan: { ...transaction.installmentPlan, installments }, updated_at: new Date().toISOString() })
+    await reload()
   }
 
   async function deleteTransaction(id: string) {
@@ -330,6 +346,9 @@ function App() {
     setEditingTransactionId(null)
     setEntryKind('expense')
     setEntryCategory('')
+    setInstallmentEnabled(false)
+    setInstallmentCount('3')
+    setInstallmentFirstDueOn(new Date().toISOString().slice(0, 10))
     setError('')
     setShowTransactionForm(true)
     setShowAccountForm(false)
@@ -416,6 +435,7 @@ function App() {
               <label>İşlem adı<input value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /></label>
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label><label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label></div>
               {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? [...expenseCategories, ...customCategories.filter(item => item.kind === 'expense').map(item => item.name)] : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer', ...customCategories.filter(item => item.kind === 'income').map(item => item.name)]).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
+              {entryKind === 'expense' && accounts.find(account => account.id === entryAccount)?.type === 'credit' && <div className="installment-entry"><label className="check-label"><input type="checkbox" checked={installmentEnabled || Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} disabled={Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} onChange={event => setInstallmentEnabled(event.target.checked)} /> Taksitli alışveriş</label>{installmentEnabled && !editingTransactionId && <div className="form-row"><label>Taksit sayısı<select value={installmentCount} onChange={event => setInstallmentCount(event.target.value)}>{Array.from({ length: 35 }, (_, index) => index + 2).map(count => <option key={count} value={count}>{count} taksit</option>)}</select></label><label>İlk taksit tarihi<input type="date" value={installmentFirstDueOn} onChange={event => setInstallmentFirstDueOn(event.target.value)} required /></label></div>}{editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan && <p className="field-hint">Bu alışverişin taksit planı mevcut. Planı ödeme takviminden takip et.</p>}<p className="field-hint">Alışverişin tamamı kart borcuna bir kez eklenir. Kart ödemesini ayrıca banka → kart transferi olarak kaydet.</p></div>}
               {entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
               <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
@@ -447,6 +467,7 @@ function App() {
               <div className="form-row"><label>Son ödeme tarihi<input type="date" value={obligationDueOn} onChange={event => setObligationDueOn(event.target.value)} required /></label><label>İlgili hesap<select value={obligationAccount} onChange={event => setObligationAccount(event.target.value)}><option value="">Belirtilmedi</option>{accounts.filter(account => account.openingBalance.currency === obligationCurrency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label></div>
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowObligationForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Ödemeyi kaydet</button></div>
             </form>}
+            {transactions.some(item => item.installmentPlan) && <><div className="section-heading"><div><h2>Taksit takvimi</h2><p>Kart alışverişlerinin gelecek ödeme parçaları.</p></div></div><div className="budget-note">Satın alma tutarı kart borcuna zaten tam olarak yansıtılmıştır. Ödemeyi yaptığında banka hesabından karta transfer kaydet.</div><div className="panel-card obligation-list">{transactions.filter(item => item.installmentPlan).flatMap(transaction => transaction.installmentPlan!.installments.map((part, index) => ({ transaction, part, index }))).sort((a, b) => a.part.dueOn.localeCompare(b.part.dueOn)).map(({ transaction, part, index }) => <article className="obligation-row" key={transaction.id + '-' + index}><div className="obligation-date"><b>{index + 1}</b><small>/{transaction.installmentPlan!.count}</small></div><div className="obligation-info"><b>{transaction.title}</b><span>{part.dueOn} · {part.status === 'paid' ? 'Ödendi' : 'Bekliyor'}</span></div><strong>{formatMoney(createMoney(part.amountMinorUnits, transaction.amount.currency))}</strong><button className="delete-button" onClick={() => void updateInstallmentStatus(transaction, index, part.status === 'paid' ? 'pending' : 'paid')} aria-label={part.status === 'paid' ? 'Bekliyor işaretle' : 'Ödendi işaretle'} title={part.status === 'paid' ? 'Bekliyor' : 'Ödendi'}>{part.status === 'paid' ? '↶' : '✓'}</button></article>)}</div></>}
             {obligations.length ? <div className="panel-card obligation-list">{obligations.map(item => <article className="obligation-row" key={item.id}><div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(item.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(item.dueOn + 'T12:00:00'))}</small></div><div className="obligation-info"><b>{item.title}</b><span>{item.status === 'pending' ? 'Bekliyor' : item.status === 'paid' ? 'Ödendi' : 'İptal edildi'} · {item.dueOn}</span></div><strong>{formatMoney(item.amount)}</strong>{item.status === 'pending' && <button className="delete-button" onClick={() => void updateObligationStatus(item, 'paid')} aria-label={item.title + ' ödendi işaretle'} title="Ödendi">✓</button>}{item.status === 'paid' && <button className="delete-button" onClick={() => void updateObligationStatus(item, 'pending')} aria-label={item.title + ' bekliyor işaretle'} title="Bekliyor">↶</button>}<button className="delete-button" onClick={() => void deleteObligation(item.id)} aria-label={item.title + ' kaydını sil'}><Trash2 size={15} /></button></article>)}</div> : <EmptyState icon={<CreditCard size={21} />} title="Yaklaşan ödeme yok" detail="Kira, fatura veya taksitlerini ekleyerek ne kadar paranı ayırman gerektiğini gör." />}
           </>}
 
