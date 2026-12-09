@@ -8,10 +8,19 @@ export interface FinancialAccount extends RecordMetadata {
   type: AccountType
   openingBalance: Money
   institution: string | null
+  statementClosingDay?: number | null
+  paymentDueDay?: number | null
+  minimumPaymentPercent?: number | null
 }
 
 export function validateAccount(account: FinancialAccount): void {
   if (!account.name.trim()) throw new TypeError('Account name is required.')
+  if (account.type === 'credit') {
+    for (const [label, day] of [['Statement closing day', account.statementClosingDay], ['Payment due day', account.paymentDueDay]] as const) {
+      if (day !== undefined && day !== null && (!Number.isInteger(day) || day < 1 || day > 28)) throw new RangeError(`${label} must be between 1 and 28.`)
+    }
+    if (account.minimumPaymentPercent !== undefined && account.minimumPaymentPercent !== null && (!Number.isFinite(account.minimumPaymentPercent) || account.minimumPaymentPercent <= 0 || account.minimumPaymentPercent > 100)) throw new RangeError('Minimum payment percentage must be greater than 0 and at most 100.')
+  }
   if (!Number.isSafeInteger(account.openingBalance.minorUnits)) {
     throw new RangeError('Account opening balance must use integer minor units.')
   }
