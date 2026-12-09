@@ -79,7 +79,7 @@ export function calculateCapitalGoalHistory(
     if (transaction.kind === 'transfer') change = isSource ? -transaction.amount.minorUnits : transaction.amount.minorUnits
     else if (isSource) change = transaction.kind === 'income' ? transaction.amount.minorUnits : -transaction.amount.minorUnits
     const month = transaction.occurredAt.slice(0, 7)
-    if (!/^\\d{4}-\\d{2}$/.test(month)) continue
+    if (!/^\d{4}-\d{2}$/.test(month)) continue
     const item = monthlyChanges.get(month) ?? { net: 0, contributions: 0, withdrawals: 0 }
     item.net += change
     if (change > 0) item.contributions += change
