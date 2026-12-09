@@ -67,6 +67,9 @@ function App() {
   const [accountType, setAccountType] = useState<AccountType>('bank')
   const [accountOpening, setAccountOpening] = useState('0')
   const [accountCurrency, setAccountCurrency] = useState<CurrencyCode>('TRY')
+  const [cardClosingDay, setCardClosingDay] = useState('15')
+  const [cardDueDay, setCardDueDay] = useState('25')
+  const [cardMinimumPercent, setCardMinimumPercent] = useState('20')
   const [entryTitle, setEntryTitle] = useState('')
   const [entryAmount, setEntryAmount] = useState('')
   const [entryAccount, setEntryAccount] = useState('')
@@ -137,7 +140,8 @@ function App() {
         name: accountName.trim(),
         type: accountType,
         openingBalance,
-        institution: null
+        institution: null,
+        ...(accountType === 'credit' ? { statementClosingDay: Number(cardClosingDay), paymentDueDay: Number(cardDueDay), minimumPaymentPercent: Number(cardMinimumPercent) } : {})
       }
       await accountRepo.save(account)
       setAccountName('')
@@ -398,9 +402,10 @@ function App() {
               <label>Hesap adı<input value={accountName} onChange={event => setAccountName(event.target.value)} placeholder="Örn. Ana banka hesabım" required maxLength={50} /></label>
               <div className="form-row"><label>Hesap türü<select value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{accountTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label><label>Para birimi<select value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)}><option value="TRY">TRY · Türk lirası</option><option value="USD">USD · Amerikan doları</option><option value="EUR">EUR · Euro</option></select></label></div>
               <label>{accountType === 'credit' ? 'Mevcut kart borcu' : 'Açılış bakiyesi'}<input inputMode="decimal" value={accountOpening} onChange={event => setAccountOpening(event.target.value)} placeholder="0,00" required /></label>
+              {accountType === 'credit' && <><div className="form-row"><label>Ekstre kesim günü (1–28)<input type="number" min="1" max="28" value={cardClosingDay} onChange={event => setCardClosingDay(event.target.value)} required /></label><label>Son ödeme günü (1–28)<input type="number" min="1" max="28" value={cardDueDay} onChange={event => setCardDueDay(event.target.value)} required /></label></div><label>Asgari ödeme oranı (%)<input type="number" min="0.01" max="100" step="0.01" value={cardMinimumPercent} onChange={event => setCardMinimumPercent(event.target.value)} required /></label><p className="field-hint">Bu oran tahmin içindir; bankanın ekstrede bildirdiği gerçek asgari tutar esas alınmalı.</p></>}
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAccountForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Hesabı kaydet</button></div>
             </form>}
-            {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label} · {account.type === 'credit' ? 'Başlangıç borcu' : 'Açılış'} {formatMoney(account.openingBalance)}</span></div><strong>{formatMoney(createMoney(Math.abs(calculateAccountBalance(account, transactions)), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{calculateAccountBalance(account, transactions) < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong><button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını sil'}><Trash2 size={16} /></button></article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
+            {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label} · {account.type === 'credit' ? `Kesim ${account.statementClosingDay ?? '—'} · Son ödeme ${account.paymentDueDay ?? '—'} · Asgari %${account.minimumPaymentPercent ?? '—'}` : 'Açılış'} {formatMoney(account.openingBalance)}</span></div><strong>{formatMoney(createMoney(Math.abs(calculateAccountBalance(account, transactions)), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{calculateAccountBalance(account, transactions) < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong><button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını sil'}><Trash2 size={16} /></button></article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
           </>}
 
           {tab === 'transactions' && !loading && <>
