@@ -14,7 +14,7 @@ export interface InstallmentPlan {
 export function createInstallmentPlan(totalMinorUnits: number, count: number, firstDueOn: string): InstallmentPlan {
   if (!Number.isSafeInteger(totalMinorUnits) || totalMinorUnits <= 0) throw new RangeError('Installment total must be a positive safe integer.')
   if (!Number.isInteger(count) || count < 2 || count > 36) throw new RangeError('Installment count must be between 2 and 36.')
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(firstDueOn)) throw new TypeError('First due date must be YYYY-MM-DD.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstDueOn)) throw new TypeError('First due date must be YYYY-MM-DD.')
   const [year, month, day] = firstDueOn.split('-').map(Number)
   const first = new Date(Date.UTC(year, month - 1, day))
   if (first.getUTCFullYear() !== year || first.getUTCMonth() !== month - 1 || first.getUTCDate() !== day) throw new TypeError('First due date must be a real calendar date.')
