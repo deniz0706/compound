@@ -11,17 +11,16 @@ COMPOUND will use one shared application codebase for Android and iPhone.
 - **iPhone (secondary platform):** installable PWA from Safari initially, without requiring a paid Apple Developer membership for personal use.
 - **Responsive web:** the same app can also run in a desktop browser.
 
-Android is the primary development and test target. iPhone support is also a requirement, but it must not delay or replace the Android APK deliverable. This is not an Android-only website: APK output is mandatory for every versioned release.
+Android is the primary development and test target. iPhone support is also a requirement, but it must not delay or replace the Android APK deliverable. APK output is mandatory for every versioned release.
 
 ### Proposed stack
 - Frontend: React + TypeScript.
 - Build tooling: Vite.
 - Android bridge/package: Capacitor.
-- PWA: web app manifest and service worker for browser/Home Screen use.
+- PWA: web app manifest and service worker.
 - Local persistence: IndexedDB behind a typed repository layer.
 - Cloud/backend: Supabase (PostgreSQL, Auth, Realtime where useful, optional Storage).
-- Charts: select a maintained library after dashboard prototypes.
-- Testing: domain unit tests, repository/sync integration tests, and browser/device-level tests.
+- Testing: Vitest for domain/unit tests plus repository, sync, and device-level tests.
 
 Validate offline behavior, sync, deployment, platform constraints, and costs before treating every vendor choice as final.
 
@@ -33,11 +32,11 @@ Validate offline behavior, sync, deployment, platform constraints, and costs bef
 4. Infrastructure: IndexedDB, cloud API, authentication, sync engine, import adapters, price providers, notifications.
 5. Platform adapters: Capacitor/native capabilities on Android and browser/PWA capabilities on iOS.
 
-Financial rules belong in domain/application layers, not UI components. Platform-specific code must stay behind adapters; do not fork the finance logic by platform.
+Financial rules belong in domain/application layers, not UI components. Platform-specific code must stay behind adapters; do not fork finance logic by platform.
 
 ## 3. Local-first data and cloud synchronization
 
-Both devices use the same signed-in account and synchronize through the cloud. IndexedDB is the local source for immediate reads/writes; the backend is the shared synchronization point.
+Both devices use the same signed-in account and synchronize through the cloud. IndexedDB is the local persistence layer for immediate reads/writes; Supabase is the shared synchronization point.
 
 ### Expected behavior
 - Core records can be created, viewed, and edited offline.
@@ -49,7 +48,7 @@ Both devices use the same signed-in account and synchronize through the cloud. I
 - Deletes use tombstones/soft-delete metadata until the server has acknowledged them, so they propagate to other devices.
 - Initial sign-in/device setup performs a controlled initial sync.
 - Conflict handling is designed per record type. Do not blindly apply last-write-wins to financial transactions or account balances. Prefer immutable ledger events where possible; conflicting edits should be detected and resolved without losing either version.
-- Supabase Row Level Security must isolate every user's data. Realtime may improve responsiveness, but correctness must not depend on a persistent socket; periodic/pull sync and retry remain available.
+- Supabase Row Level Security must isolate every user's data. Realtime may improve responsiveness, but correctness must not depend on a persistent socket; pull sync and retry remain available.
 - Backup/export remains available independently of cloud sync.
 
 ### Suggested sync flow
@@ -63,26 +62,37 @@ Both devices use the same signed-in account and synchronize through the cloud. I
 
 Never put Supabase service-role keys or other private secrets in the client bundle. Use authenticated user sessions and server-side policies.
 
-## 4. Android APK continuity and release rule
+## 4. Cost and hosting policy
 
-Every versioned COMPOUND app release must provide a signed APK. Internal development commits do not each need a distributable APK, but no release version is considered complete without its APK artifact.
+- Start with Supabase Free; do not subscribe to a paid cloud plan during initial development.
+- Keep the app usable offline even when cloud synchronization is temporarily unavailable.
+- Track database size, bandwidth/egress, storage, and project activity against the free quotas.
+- Free-tier inactivity pausing and lack of automatic database backups are known limitations. Maintain independent export/backup capability and test restore.
+- Move to Supabase Pro only when the free-tier limitations materially affect reliability or usage, and review the current price/quotas before upgrading.
+- Use a free static-hosting tier for the PWA during personal development where its terms fit the use case. Hosting choice is replaceable and must not be coupled to domain logic.
+- APK builds should be reproducible locally; distributing release APK artifacts should not require a paid mobile-app store account.
+
+Pricing and quotas change; verify them before enabling billing. Do not enable paid usage or add a payment method without explicit approval.
+
+## 5. Android APK continuity and release rule
+
+Every versioned COMPOUND app release must provide a signed APK. Internal development commits do not each need a distributable APK, but no release version is complete without its APK artifact.
 
 - Keep the Android application ID/package ID stable after the first distributed build.
 - Keep the release signing key/keystore stable and securely backed up; never commit it to Git.
-- Increment versionCode for every distributed APK; update the human-readable versionName.
+- Increment versionCode for every distributed APK; update versionName.
 - Preserve database schema compatibility and use explicit, tested migrations.
 - Do not clear app data during upgrades.
 - Test upgrade installation from the previous release with existing local data before distributing a new APK.
 - Keep debug and release signing configurations separate. Never distribute a debug-signed build as the permanent upgrade path.
-- Publish or provide the APK artifact alongside the release notes, with a clear version number.
+- Provide the APK artifact alongside release notes, with a clear version number.
 
-Losing or changing the release signing key can prevent in-place upgrades; key custody is a release-critical concern.
+Losing or changing the release signing key can prevent in-place upgrades; key custody is release-critical.
 
-## 5. Design system
+## 6. Design system
 
 Use Monarch Money as a visual reference for clarity and premium personal-finance presentation, not as a UI to copy.
 
-Design principles:
 - Calm, polished, uncluttered dashboard.
 - Clear typography and strong information hierarchy.
 - Spacious layouts and restrained separators; avoid boxing every element into bordered cards.
@@ -94,17 +104,16 @@ Design principles:
 
 Build a COMPOUND identity rather than reproducing Monarch branding or screens.
 
-## 6. iOS/PWA constraints
+## 7. iOS/PWA constraints
 
 Install from Safari using Add to Home Screen. A PWA avoids the paid Apple Developer membership requirement for ordinary personal Home Screen installation.
 
-Design around iOS limitations:
 - Background execution is limited.
 - Push notifications depend on supported iOS versions, Home Screen installation, and user permission.
 - Continuous background bank sync cannot be assumed.
 - Platform storage can be evicted; backup and cloud sync are important.
 
-## 7. Security boundaries
+## 8. Security boundaries
 
 - Never collect bank login passwords.
 - Provider tokens/credentials belong only in a secure backend secret store.
@@ -116,7 +125,7 @@ Design around iOS limitations:
 - Provide session revocation and data export/deletion paths.
 - Protect signing keys, Supabase secrets, and deployment credentials outside the repository.
 
-## 8. Integrations
+## 9. Integrations
 
 ### Bank data
 Use an authorized open-banking provider or bank-supported authorization flow. Start read-only. Research provider coverage, regulatory status, consent duration, pricing, and capabilities before selection.
@@ -124,22 +133,12 @@ Use an authorized open-banking provider or bank-supported authorization flow. St
 ### Market data
 Use adapters per asset class/provider. Persist instrument/asset identifier, quoted currency, price, source, observation timestamp, and retrieval timestamp. Never overwrite historical transaction FX values with current rates.
 
-## 9. Suggested project structure
+## 10. Suggested project structure
 
 - src/app/
 - src/components/
-- src/features/accounts/
-- src/features/transactions/
-- src/features/budgets/
-- src/features/goals/
-- src/features/liabilities/
-- src/features/calendar/
-- src/features/assets/
-- src/features/analytics/
-- src/features/settings/
-- src/domain/money/
-- src/domain/ledger/
-- src/domain/calculations/
+- src/features/
+- src/domain/
 - src/application/
 - src/infrastructure/database/
 - src/infrastructure/sync/
@@ -148,10 +147,10 @@ Use adapters per asset class/provider. Persist instrument/asset identifier, quot
 - src/platform/capacitor/
 - src/styles/
 - src/tests/
-- android/ (generated/maintained Capacitor Android project as appropriate)
+- android/
 
 Keep modules purposeful; do not create a layer or folder for every tiny function.
 
-## 10. Decision process
+## 11. Decision process
 
 Record material decisions and rationale in DECISIONS.md. Revisit them when prototypes or provider constraints supply new evidence; do not silently change financial semantics.
