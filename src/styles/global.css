@@ -20,3 +20,5 @@
 .account-debt-label{display:block;text-align:right;font:500 8px Inter,sans-serif;color:#e2a99a;margin-top:3px}.account-item:has(.account-debt-label) .account-symbol{background:#3a2926;color:#dfa394}
 
 .field-hint { margin: -0.35rem 0 0; color: var(--muted, #9aa69f); font-size: 0.78rem; line-height: 1.45; }
+
+.installment-entry{display:grid;gap:10px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(166,215,169,.035)}.check-label{display:flex;align-items:center;gap:9px;font-size:11px;color:#d7e2d8}.check-label input{accent-color:#a6d7a9;width:15px;height:15px}.installment-entry .field-hint{margin:0}
