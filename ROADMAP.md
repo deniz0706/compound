@@ -10,6 +10,7 @@
 - [ ] Define stable Android application ID, release signing/key backup plan, and versioning before first distributed APK.
 - [ ] Define local/cloud data model, sync contract, currency precision, and date/time conventions.
 - [ ] Establish Monarch-inspired (not copied) design tokens and responsive navigation.
+- [ ] Start with free cloud/hosting tiers; verify current quotas, inactivity behavior, backups, and upgrade triggers.
 - [ ] Establish a small, useful test/build baseline.
 
 ## Phase 1 — MVP v1.0: reliable finance core
@@ -40,10 +41,10 @@
 - [ ] Account sign-in and secure per-user cloud data.
 - [ ] Two-way sync between Android and iPhone, including durable offline queue, retry, deduplication, deletion propagation, and conflict handling.
 - [ ] Visible sync status and useful failure messages.
-- [ ] Export and backup/restore.
+- [ ] Export and backup/restore independent of cloud sync.
 - [ ] Installable iPhone PWA.
 - [ ] Signed Android APK with stable package ID and release signing key.
-- [ ] Make a signed APK a required artifact for **every versioned app release**; no release is complete without it.
+- [ ] Make a signed APK a required artifact for every versioned app release.
 - [ ] Verify that each new APK updates the previous APK in place without losing local data.
 
 ### Reporting
