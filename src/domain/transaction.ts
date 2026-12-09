@@ -20,8 +20,11 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.kind === 'transfer' && !transaction.destinationAccountId) {
     throw new TypeError('A destination account is required for transfers.')
   }
+  if (transaction.kind === 'transfer' && transaction.destinationAccountId === transaction.accountId) {
+    throw new TypeError('A transfer must use two different accounts.')
+  }
   if (transaction.kind !== 'transfer' && transaction.destinationAccountId) {
     throw new TypeError('Only transfers can have a destination account.')
   }
-  if (transaction.amount.minorUnits <= 0) throw new RangeError('Transaction amount must be positive.')
+  if (!Number.isSafeInteger(transaction.amount.minorUnits) || transaction.amount.minorUnits <= 0) throw new RangeError('Transaction amount must be positive.')
 }
