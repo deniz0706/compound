@@ -154,3 +154,31 @@ Keep modules purposeful; do not create a layer or folder for every tiny function
 ## 11. Decision process
 
 Record material decisions and rationale in DECISIONS.md. Revisit them when prototypes or provider constraints supply new evidence; do not silently change financial semantics.
+
+## 12. First-release data model and local-only boundary
+
+The first release is local-only: no sign-in, user-facing account system, Supabase client, or cloud sync. The code and schema must nevertheless be sync-ready.
+
+### Record contract
+- Use UUID v4 identifiers generated on the client. Never use auto-incrementing IDs for domain records.
+- Persist `created_at` and `updated_at` as UTC ISO-8601 timestamps.
+- Include nullable `deleted_at` for soft deletion. A deletion is a tombstone, not immediate physical removal; permanent cleanup is a later retention/sync concern.
+- Include nullable `owner_id` in the future cloud-facing schema contract, but do not invent a local login or user identity in v1. The first local profile can be device-local metadata, not an authenticated account.
+- Keep sync metadata (such as sync state, remote revision/cursor, and outbox operation IDs) in infrastructure tables rather than mixing transport state into financial calculations.
+
+### Money contract
+- Store money as integer minor units plus an ISO 4217 currency code on every amount.
+- Do not assume every currency has two decimal places; use currency metadata to determine minor-unit precision. TRY 12.50 is 1250 kuruş.
+- Use safe-integer validation and reject values outside the supported range. Never serialize monetary values through binary floating-point calculations.
+- A multi-currency sum requires an explicit conversion with a stored rate, source, and observation time.
+
+### Local persistence contract
+- IndexedDB is the source of truth in v1. All core workflows must work without a network connection.
+- Put database access behind a small typed repository interface so the UI and domain do not depend on IndexedDB APIs.
+- Schema changes require numbered migrations. Never clear the database as a migration strategy.
+- Export/restore must be designed independently of cloud sync.
+
+### Future sync contract
+- Supabase is not initialized in v1. When introduced, every user-owned table must have RLS enabled and policies for select/insert/update/delete that bind rows to the authenticated user (for example, `auth.uid() = owner_id`). Test policies with two distinct users; UI filtering is not a security boundary.
+- Resolve conflicts by record semantics. Do not apply blanket last-write-wins to financial transactions or balances. Preserve competing edits for review or use auditable correction events where appropriate.
+- A cloud backup is not a substitute for versioned exports or tested restore.
