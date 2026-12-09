@@ -5,7 +5,7 @@ interface CompoundDB extends DBSchema {
   transactions: {
     key: string
     value: FinancialTransaction
-    indexes: { 'by-updated-at': string; 'by-deleted-at': string | null }
+    indexes: { 'by-updated-at': string }
   }
 }
 
@@ -20,7 +20,6 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
       upgrade(database) {
         const transactions = database.createObjectStore('transactions', { keyPath: 'id' })
         transactions.createIndex('by-updated-at', 'updated_at')
-        transactions.createIndex('by-deleted-at', 'deleted_at')
       }
     })
   }
