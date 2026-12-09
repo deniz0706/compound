@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2 } from 'lucide-react'
-import { createMoney, formatMoney, type CurrencyCode } from '../domain/money'
+import { createMoney, formatMoney, getCurrencyFractionDigits, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import type { FinancialAccount, AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
@@ -91,7 +91,7 @@ function App() {
     try {
       const parsed = Number(accountOpening.replace(',', '.'))
       if (!Number.isFinite(parsed) || parsed < 0) throw new Error('Açılış bakiyesi geçerli bir sayı olmalı.')
-      const digits = accountCurrency === 'JPY' ? 0 : accountCurrency === 'KWD' ? 3 : 2
+      const digits = getCurrencyFractionDigits(accountCurrency)
       const minorUnits = Math.round(parsed * (10 ** digits))
       const account: FinancialAccount = {
         ...newRecordMetadata(),
@@ -110,7 +110,7 @@ function App() {
     }
   }
 
-  async function saveTransaction(event: React.FormEvent<HTMLFormElement>) {
+  async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     try {
@@ -118,7 +118,7 @@ function App() {
       if (!selected) throw new Error('Önce bir hesap seçmelisin.')
       const parsed = Number(entryAmount.replace(',', '.'))
       if (!Number.isFinite(parsed) || parsed <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
-      const digits = selected.openingBalance.currency === 'JPY' ? 0 : selected.openingBalance.currency === 'KWD' ? 3 : 2
+      const digits = getCurrencyFractionDigits(selected.openingBalance.currency)
       const destination = entryKind === 'transfer' ? accounts.find(account => account.id === entryDestination) : null
       if (entryKind === 'transfer' && (!destination || destination.id === selected.id)) throw new Error('Farklı bir hedef hesap seçmelisin.')
       if (destination && destination.openingBalance.currency !== selected.openingBalance.currency) throw new Error('Şimdilik transferlerde iki hesap da aynı para biriminde olmalı.')
