@@ -111,3 +111,15 @@ The source scaffold is committed, but it has not yet been installed, built, or d
 - [x] Add a single GitHub Actions verification workflow for tests and production build.
 - [ ] Confirm CI results; workflow execution is not yet visible through the connected GitHub status endpoint.
 - [ ] Run the app on a physical Android device and validate browser/PWA persistence.
+
+
+## Implementation checkpoint — transaction workflows
+
+- [x] Add same-currency account transfers; source decreases and destination increases without changing total assets.
+- [x] Prevent self-transfers and require a distinct destination account.
+- [x] Add initial income and expense category choices.
+- [x] Add transaction editing while preserving the original record ID and creation timestamp.
+- [x] Derive currency fraction digits from the runtime's ISO currency metadata instead of hardcoding TRY/USD/EUR/JPY/KWD.
+- [x] Add tests for currency precision and transfer validation.
+- [ ] Confirm GitHub Actions test/build result and resolve any failures.
+- [ ] Add category management, budgets, and transaction search/filtering.
