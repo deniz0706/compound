@@ -14,6 +14,7 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Record income, expenses, and same-currency transfers.
 - Edit and soft-delete transactions.
 - Search transactions and filter by type or account.
+- Add custom income and expense categories; protect categories referenced by existing transactions or budgets from deletion.
 - Create, edit, and delete monthly TRY category budgets; compare limits with categorized spending.
 - View TRY account balances, monthly income/expenses, and recent activity.
 - Store data locally in IndexedDB; no account or cloud service is required.
