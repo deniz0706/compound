@@ -17,6 +17,7 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Add custom income and expense categories; protect categories referenced by existing transactions or budgets from deletion.
 - Create, edit, and delete monthly TRY category budgets; compare limits with categorized spending.
 - Track dated payment obligations in TRY, USD, or EUR; mark them pending or paid.
+- Configure credit-card statement closing day, payment due day, and a user-defined minimum-payment percentage; show an explicitly labelled estimate.
 - Calculate spendable balances by currency after reserving all pending obligations; never combine currencies using an implicit exchange rate.
 - View TRY account balances, monthly income/expenses, and recent activity.
 - Store data locally in IndexedDB; no account or cloud service is required.
