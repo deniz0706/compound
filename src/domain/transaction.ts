@@ -28,7 +28,7 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.kind !== 'transfer' && transaction.destinationAccountId) {
     throw new TypeError('Only transfers can have a destination account.')
   }
+  if (!Number.isSafeInteger(transaction.amount.minorUnits) || transaction.amount.minorUnits <= 0) throw new RangeError('Transaction amount must be positive.')
   if (transaction.kind !== 'expense' && transaction.installmentPlan) throw new TypeError('Only expense transactions can have installment plans.')
   if (transaction.installmentPlan) validateInstallmentPlan(transaction.installmentPlan, transaction.amount.minorUnits)
-  if (!Number.isSafeInteger(transaction.amount.minorUnits) || transaction.amount.minorUnits <= 0) throw new RangeError('Transaction amount must be positive.')
 }
