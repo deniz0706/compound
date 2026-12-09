@@ -1,6 +1,3 @@
-import type { Money } from './money'
-import type { RecordMetadata } from './record'
-
 export interface InstallmentItem {
   dueOn: string
   amountMinorUnits: number
