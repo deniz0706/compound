@@ -6,19 +6,22 @@ import type { FinancialAccount, AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import type { CategoryBudget } from '../domain/budget'
 import type { FinancialCategory, CategoryKind } from '../domain/category'
+import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { IndexedDbCategoryRepository } from '../infrastructure/database/category-repository'
+import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Hesaplar', icon: Wallet },
-  { id: 'budgets', label: 'Bütçe', icon: CreditCard }
+  { id: 'budgets', label: 'Bütçe', icon: CreditCard },
+  { id: 'obligations', label: 'Ödemeler', icon: CreditCard }
 ]
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -32,6 +35,7 @@ const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
 const budgetRepo = new IndexedDbBudgetRepository()
 const categoryRepo = new IndexedDbCategoryRepository()
+const obligationRepo = new IndexedDbObligationRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
@@ -54,6 +58,13 @@ function App() {
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
   const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
+  const [obligations, setObligations] = useState<FinancialObligation[]>([])
+  const [showObligationForm, setShowObligationForm] = useState(false)
+  const [obligationTitle, setObligationTitle] = useState('')
+  const [obligationAmount, setObligationAmount] = useState('')
+  const [obligationCurrency, setObligationCurrency] = useState<CurrencyCode>('TRY')
+  const [obligationDueOn, setObligationDueOn] = useState(new Date().toISOString().slice(0, 10))
+  const [obligationAccount, setObligationAccount] = useState('')
   const [showCategoryForm, setShowCategoryForm] = useState(false)
   const [categoryName, setCategoryName] = useState('')
   const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense')
@@ -83,16 +94,18 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextCategories] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
         budgetRepo.findActive(),
-        categoryRepo.findActive()
+        categoryRepo.findActive(),
+        obligationRepo.findActive()
       ])
       setAccounts(nextAccounts)
       setTransactions(nextTransactions)
       setBudgets(nextBudgets)
       setCustomCategories(nextCategories)
+      setObligations(nextObligations)
     } catch {
       setError('Yerel veriler okunamadı. Tarayıcı depolama iznini kontrol et.')
     } finally {
@@ -104,6 +117,9 @@ function App() {
 
   const tryAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY')
   const totalAssets = tryAccounts.reduce((sum, account) => sum + accountBalance(account, transactions), 0)
+  const spendablePositions = calculateSpendableByCurrency(accounts.map(account => ({ currency: account.openingBalance.currency, minorUnits: accountBalance(account, transactions) })), obligations)
+  const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
+  const pendingObligations = obligations.filter(item => item.status === 'pending')
   const monthPrefix = new Date().toISOString().slice(0, 7)
   const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
   const monthIncome = monthTransactions.filter(item => item.kind === 'income').reduce((sum, item) => sum + item.amount.minorUnits, 0)
@@ -211,6 +227,34 @@ function App() {
 
   async function deleteBudget(id: string) {
     await budgetRepo.softDelete(id)
+    await reload()
+  }
+
+  async function saveObligation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const parsed = parseMoneyInput(obligationAmount, obligationCurrency)
+      if (parsed.minorUnits <= 0) throw new Error('Ödeme tutarı sıfırdan büyük olmalı.')
+      const obligation: FinancialObligation = { ...newRecordMetadata(), title: obligationTitle.trim(), amount: parsed, dueOn: obligationDueOn, accountId: obligationAccount || null, status: 'pending', note: null }
+      await obligationRepo.save(obligation)
+      setObligationTitle('')
+      setObligationAmount('')
+      setObligationAccount('')
+      setShowObligationForm(false)
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Ödeme kaydedilemedi.')
+    }
+  }
+
+  async function updateObligationStatus(item: FinancialObligation, status: FinancialObligation['status']) {
+    await obligationRepo.save({ ...item, status, updated_at: new Date().toISOString() })
+    await reload()
+  }
+
+  async function deleteObligation(id: string) {
+    await obligationRepo.softDelete(id)
     await reload()
   }
 
@@ -347,6 +391,7 @@ function App() {
               <article className="stat-card"><div className="stat-icon expense"><ArrowUpRight size={18} /></div><span>Gider</span><strong>{formatMoney(createMoney(monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
               <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Net nakit akışı</span><strong>{formatMoney(createMoney(monthIncome - monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
             </div>
+            <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
             <div className="lower-grid">
               <section className="panel-card activity-card">
                 <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
@@ -395,6 +440,19 @@ function App() {
               <div className="panel-card transaction-list">{filteredTransactions.length ? filteredTransactions.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} onEdit={editTransaction} />) : <EmptyState icon={<ArrowLeftRight size={21} />} title="Eşleşen işlem bulunamadı" detail="Arama veya filtrelerini değiştirerek tekrar dene." />}</div>
               <p className="result-count">{filteredTransactions.length} / {transactions.length} işlem gösteriliyor</p>
             </> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
+          </>}
+
+          {tab === 'obligations' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>Yaklaşan ödemeler</h2><p>Ödemelerini kaydet; bu tutarlar serbest bakiyenden ayrılsın.</p></div><button className="primary-button" onClick={() => setShowObligationForm(value => !value)}><Plus size={16} /> Ödeme ekle</button></div>
+            <div className="budget-note">Bekleyen ödemeler para birimi bazında ayrılır. Ödeme yaptığında “Ödendi” olarak işaretle ve gerçek hesap hareketini ayrıca işlem olarak kaydet.</div>
+            {showObligationForm && <form className="entry-form" onSubmit={saveObligation}>
+              <div className="form-heading"><div><h3>Yeni ödeme</h3><p>Fatura, kira, taksit veya başka bir yükümlülük.</p></div><button type="button" className="icon-button" onClick={() => setShowObligationForm(false)}><X size={17} /></button></div>
+              <label>Ödeme adı<input value={obligationTitle} onChange={event => setObligationTitle(event.target.value)} placeholder="Örn. Aralık kira" maxLength={80} required /></label>
+              <div className="form-row"><label>Tutar<input inputMode="decimal" value={obligationAmount} onChange={event => setObligationAmount(event.target.value)} placeholder="Örn. 12.500,00" required /></label><label>Para birimi<select value={obligationCurrency} onChange={event => setObligationCurrency(event.target.value as CurrencyCode)}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label></div>
+              <div className="form-row"><label>Son ödeme tarihi<input type="date" value={obligationDueOn} onChange={event => setObligationDueOn(event.target.value)} required /></label><label>İlgili hesap<select value={obligationAccount} onChange={event => setObligationAccount(event.target.value)}><option value="">Belirtilmedi</option>{accounts.filter(account => account.openingBalance.currency === obligationCurrency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label></div>
+              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowObligationForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Ödemeyi kaydet</button></div>
+            </form>}
+            {obligations.length ? <div className="panel-card obligation-list">{obligations.map(item => <article className="obligation-row" key={item.id}><div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(item.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(item.dueOn + 'T12:00:00'))}</small></div><div className="obligation-info"><b>{item.title}</b><span>{item.status === 'pending' ? 'Bekliyor' : item.status === 'paid' ? 'Ödendi' : 'İptal edildi'} · {item.dueOn}</span></div><strong>{formatMoney(item.amount)}</strong>{item.status === 'pending' && <button className="delete-button" onClick={() => void updateObligationStatus(item, 'paid')} aria-label={item.title + ' ödendi işaretle'} title="Ödendi">✓</button>}{item.status === 'paid' && <button className="delete-button" onClick={() => void updateObligationStatus(item, 'pending')} aria-label={item.title + ' bekliyor işaretle'} title="Bekliyor">↶</button>}<button className="delete-button" onClick={() => void deleteObligation(item.id)} aria-label={item.title + ' kaydını sil'}><Trash2 size={15} /></button></article>)}</div> : <EmptyState icon={<CreditCard size={21} />} title="Yaklaşan ödeme yok" detail="Kira, fatura veya taksitlerini ekleyerek ne kadar paranı ayırman gerektiğini gör." />}
           </>}
 
           {tab === 'budgets' && !loading && <>
