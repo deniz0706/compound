@@ -82,3 +82,19 @@ Provider coverage and asset-price availability must be verified; do not promise 
 
 ## Deferred pending separate justification
 Payment initiation, brokerage/exchange trading, custody of funds, social features, and monetization/public multi-user launch requirements.
+
+## Implementation checkpoint — 2026-12-09
+
+- [x] Record local-only v1 boundary and sync-ready record contract (UUID, timestamps, soft-delete tombstone, future owner ID).
+- [x] Define currency minor-unit storage and RLS requirement before any cloud data is introduced.
+- [x] Commit React + TypeScript + Vite application scaffold and responsive COMPOUND dashboard shell.
+- [x] Add Capacitor configuration with stable Android application ID `com.compound.finance`.
+- [x] Add PWA manifest/service-worker setup for browser and iPhone Home Screen installation.
+- [x] Add integer-minor-unit money primitives and initial unit tests.
+- [x] Add IndexedDB schema and transaction repository with soft-delete support.
+- [ ] Install dependencies and run typecheck, tests, and production build.
+- [ ] Generate the Android project, build and install a debug APK on the target device.
+- [ ] Implement actual account and transaction screens/forms backed by IndexedDB.
+- [ ] Generate and securely back up the private release keystore before the first signed release APK.
+
+The source scaffold is committed, but it has not yet been installed, built, or device-tested. Do not treat the checklist items above as a verified release.
