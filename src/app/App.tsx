@@ -5,9 +5,11 @@ import { newRecordMetadata } from '../domain/record'
 import type { FinancialAccount, AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import type { CategoryBudget } from '../domain/budget'
+import type { FinancialCategory, CategoryKind } from '../domain/category'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
+import { IndexedDbCategoryRepository } from '../infrastructure/database/category-repository'
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets'
 type EntryKind = TransactionKind
@@ -29,6 +31,7 @@ const accountTypes: { value: AccountType; label: string }[] = [
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
 const budgetRepo = new IndexedDbBudgetRepository()
+const categoryRepo = new IndexedDbCategoryRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
@@ -50,6 +53,10 @@ function App() {
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
+  const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
+  const [showCategoryForm, setShowCategoryForm] = useState(false)
+  const [categoryName, setCategoryName] = useState('')
+  const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense')
   const [showBudgetForm, setShowBudgetForm] = useState(false)
   const [budgetCategory, setBudgetCategory] = useState(expenseCategories[0])
   const [budgetAmount, setBudgetAmount] = useState('')
@@ -76,14 +83,16 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextCategories] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
-        budgetRepo.findActive()
+        budgetRepo.findActive(),
+        categoryRepo.findActive()
       ])
       setAccounts(nextAccounts)
       setTransactions(nextTransactions)
       setBudgets(nextBudgets)
+      setCustomCategories(nextCategories)
     } catch {
       setError('Yerel veriler okunamadı. Tarayıcı depolama iznini kontrol et.')
     } finally {
@@ -134,6 +143,32 @@ function App() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Hesap kaydedilemedi.')
     }
+  }
+
+  async function saveCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const category: FinancialCategory = { ...newRecordMetadata(), name: categoryName.trim(), kind: categoryKind }
+      await categoryRepo.save(category)
+      setCategoryName('')
+      setShowCategoryForm(false)
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Kategori kaydedilemedi.')
+    }
+  }
+
+  async function deleteCategory(id: string) {
+    const category = customCategories.find(item => item.id === id)
+    if (!category) return
+    const inUse = transactions.some(item => item.categoryId === category.name) || budgets.some(item => item.categoryId === category.name)
+    if (inUse) {
+      setError('Bu kategori geçmiş işlemlerde veya bütçelerde kullanılıyor. Veri geçmişini korumak için silinemez.')
+      return
+    }
+    await categoryRepo.softDelete(id)
+    await reload()
   }
 
   async function saveBudget(event: FormEvent<HTMLFormElement>) {
@@ -333,12 +368,17 @@ function App() {
               <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => setEntryKind('expense')}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => setEntryKind('income')}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => setEntryKind('transfer')}><ArrowLeftRight size={16} /> Transfer</button></div>
               <label>İşlem adı<input value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /></label>
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label><label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label></div>
-              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? expenseCategories : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer']).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
+              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? [...expenseCategories, ...customCategories.filter(item => item.kind === 'expense').map(item => item.name)] : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer', ...customCategories.filter(item => item.kind === 'income').map(item => item.name)]).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
               {entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
               <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingTransactionId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
             </form>}
+            <section className="category-manager panel-card">
+              <div className="panel-title"><div><h2>Kategoriler</h2><p>İşlemlerinde kullanacağın özel kategorileri oluştur.</p></div><button className="subtle-button" onClick={() => setShowCategoryForm(value => !value)}><Plus size={14} /> Kategori ekle</button></div>
+              {showCategoryForm && <form className="category-form" onSubmit={saveCategory}><label>Kategori adı<input value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="Örn. Evcil hayvan" maxLength={32} minLength={2} required /></label><label>Tür<select value={categoryKind} onChange={event => setCategoryKind(event.target.value as CategoryKind)}><option value="expense">Gider</option><option value="income">Gelir</option></select></label><button className="primary-button" type="submit">Kaydet</button></form>}
+              {customCategories.length ? <div className="category-chips">{customCategories.map(category => <span className="category-chip" key={category.id}>{category.name}<small>{category.kind === 'expense' ? 'Gider' : 'Gelir'}</small><button className="delete-button" onClick={() => void deleteCategory(category.id)} aria-label={category.name + ' kategorisini sil'}><X size={13} /></button></span>)}</div> : <p className="category-empty">Henüz özel kategori eklemedin.</p>}
+            </section>
             {transactions.length ? <>
               <div className="transaction-filters">
                 <label className="search-field"><span>İşlem ara</span><input type="search" value={transactionSearch} onChange={event => setTransactionSearch(event.target.value)} placeholder="İsim, kategori veya hesap..." /></label>
