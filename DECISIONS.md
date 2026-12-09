@@ -24,7 +24,7 @@ Record material decisions and rationale here. Add entries rather than silently r
 
 ## D-005 — Shared cross-platform codebase
 **Status:** Accepted  
-**Decision:** Use one React + TypeScript application codebase. Package Android through Capacitor as a real signed APK; provide iPhone access through an installable PWA initially.  
+**Decision:** Use one React + TypeScript application codebase. Package Android through Capacitor as a real signed APK; provide iPhone access through an installable PWA initially. Android is the primary development and test target; iPhone support is also required.  
 **Reason:** This avoids maintaining separate finance implementations while supporting the user's Android APK and iPhone requirements. Revisit native iOS packaging only if App Store distribution or unavailable PWA capabilities justify it.
 
 ## D-006 — Local-first with cloud sync
@@ -32,10 +32,10 @@ Record material decisions and rationale here. Add entries rather than silently r
 **Decision:** Core account and transaction workflows work offline using local persistence, then synchronize two ways through an authenticated cloud backend (Supabase is the current candidate). The same account can be used on Android and iPhone.  
 **Reason:** The app must remain usable without internet while keeping the user's devices in sync. Sync must be idempotent, retryable, observable, and conflict-aware; financial records must not be silently overwritten.
 
-## D-007 — Android update continuity
+## D-007 — Android APK for every versioned release
 **Status:** Accepted  
-**Decision:** Keep Android application ID and release signing key stable; increment versionCode for each distributed APK; test in-place upgrades and database migrations before release.  
-**Reason:** New APKs must install over the previous COMPOUND app without creating a second app or erasing local data. Release signing keys must never be committed to the repository.
+**Decision:** Every versioned app release must include a signed, installable APK. Keep Android application ID and release signing key stable; increment versionCode for every APK; test in-place upgrades and database migrations before release.  
+**Reason:** Android is the primary test platform, and the user expects a fresh APK for each release that installs over the existing app without creating a second app or erasing local data. Release signing keys must never be committed to the repository.
 
 ## D-008 — Design direction
 **Status:** Accepted as visual reference  
