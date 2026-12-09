@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { FinancialAccount } from '../../domain/account'
+import type { CategoryBudget } from '../../domain/budget'
 
 interface CompoundDB extends DBSchema {
   transactions: {
@@ -13,10 +14,15 @@ interface CompoundDB extends DBSchema {
     value: FinancialAccount
     indexes: { 'by-updated-at': string }
   }
+  budgets: {
+    key: string
+    value: CategoryBudget
+    indexes: { 'by-updated-at': string }
+  }
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 2
+const DATABASE_VERSION = 3
 
 let databasePromise: Promise<IDBPDatabase<CompoundDB>> | undefined
 
@@ -31,6 +37,10 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
         if (oldVersion < 2) {
           const accounts = database.createObjectStore('accounts', { keyPath: 'id' })
           accounts.createIndex('by-updated-at', 'updated_at')
+        }
+        if (oldVersion < 3) {
+          const budgets = database.createObjectStore('budgets', { keyPath: 'id' })
+          budgets.createIndex('by-updated-at', 'updated_at')
         }
       }
     })
