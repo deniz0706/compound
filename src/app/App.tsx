@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2 } from 'lucide-react'
 import { createMoney, formatMoney, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
@@ -84,7 +84,7 @@ function App() {
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
 
-  async function saveAccount(event: React.FormEvent<HTMLFormElement>) {
+  async function saveAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     try {
@@ -253,7 +253,7 @@ function App() {
   )
 }
 
-function EmptyState({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }) {
+function EmptyState({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
   return <div className="empty-state"><div className="empty-icon">{icon}</div><b>{title}</b><span>{detail}</span></div>
 }
 
