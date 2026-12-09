@@ -16,7 +16,7 @@ export function validateCapitalGoal(goal: CapitalGoal, accounts?: FinancialAccou
   if (goal.kind !== 'emergency' && goal.kind !== 'investment') throw new TypeError('Unsupported capital goal kind.')
   if (!Number.isSafeInteger(goal.target.minorUnits) || goal.target.minorUnits <= 0) throw new RangeError('Goal target must be a positive safe integer.')
   if (!goal.accountId.trim()) throw new TypeError('A linked account is required.')
-  if (goal.targetDate !== null && !/^\\d{4}-\\d{2}-\\d{2}$/.test(goal.targetDate)) throw new TypeError('Target date must use YYYY-MM-DD.')
+  if (goal.targetDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(goal.targetDate)) throw new TypeError('Target date must use YYYY-MM-DD.')
   if (goal.targetDate !== null) {
     const date = new Date(goal.targetDate + 'T12:00:00')
     if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
