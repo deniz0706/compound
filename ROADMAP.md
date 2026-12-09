@@ -24,9 +24,9 @@
 
 ### Cash-flow planning
 - [ ] Irregular-income support.
-- [ ] Category budgets and budget periods.
-- [ ] Upcoming obligations and reserved amounts.
-- [ ] Explainable spendable-money calculation.
+- [x] Monthly category budgets (current-month TRY implementation).
+- [x] Manually recorded dated obligations and reserved amounts (TRY/USD/EUR).
+- [x] Explainable spendable-money calculation by currency; pending obligations reduce spendable balance.
 - [ ] Percentage-based allocation rules.
 
 ### Goals and liabilities
@@ -97,7 +97,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Implement actual account and transaction screens/forms backed by IndexedDB.
 - [ ] Generate and securely back up the private release keystore before the first signed release APK.
 
-The source scaffold is committed, but it has not yet been installed, built, or device-tested. Do not treat the checklist items above as a verified release.
+The source scaffold and local finance flows are committed. GitHub Actions has previously completed successful test/build runs for the baseline code, but the latest obligations changes still require CI confirmation and a fresh device test. Do not treat this as a verified release.
 
 
 ## Implementation checkpoint — local finance flows
@@ -134,3 +134,16 @@ The source scaffold is committed, but it has not yet been installed, built, or d
 - [x] Respect each ISO currency's supported decimal precision during amount entry.
 - [x] Guide users to create their first account before opening a transaction form when no account exists.
 - [ ] Verify the latest parser and onboarding changes through GitHub Actions.
+
+
+## Implementation checkpoint — obligations and spendable balance
+
+- [x] Add validated obligation records with due date, amount/currency, optional account association, and pending/paid/cancelled status.
+- [x] Add IndexedDB v5 migration and repository with soft deletion; prior stores remain intact.
+- [x] Add obligation creation, paid/pending status changes, and deletion UI.
+- [x] Calculate reserved and spendable balances independently for each currency, without implicit FX conversion.
+- [x] Surface the TRY spendable estimate on the overview dashboard.
+- [ ] Confirm GitHub Actions test/build on this checkpoint.
+- [ ] Validate obligations and balance figures on the Android target device.
+
+**Important behavior:** marking an obligation paid releases its reservation. The user must also record the actual outgoing transaction; the app does not silently change an account balance.
