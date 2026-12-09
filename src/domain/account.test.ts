@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateAccountBalance, estimateMinimumCardPayment, validateAccount, type FinancialAccount } from './account'
+import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, validateAccount, type FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 
 const account = (type: FinancialAccount['type'], id: string): FinancialAccount => ({
@@ -38,6 +38,13 @@ describe('credit card settings', () => {
     expect(() => validateAccount({ ...account('credit', 'card'), statementClosingDay: 29 })).toThrow()
     expect(() => validateAccount({ ...account('credit', 'card'), paymentDueDay: 0 })).toThrow()
     expect(() => validateAccount({ ...account('credit', 'card'), minimumPaymentPercent: 101 })).toThrow()
+  })
+})
+
+describe('next card payment date', () => {
+  it('uses this month before the due day and next month after it', () => {
+    expect(getNextCardPaymentDate(25, new Date(2026, 11, 9, 12))).toBe('2026-12-25')
+    expect(getNextCardPaymentDate(5, new Date(2026, 11, 9, 12))).toBe('2027-01-05')
   })
 })
 
