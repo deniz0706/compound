@@ -1,0 +1,27 @@
+import type { Money } from './money'
+import type { RecordMetadata } from './record'
+
+export type TransactionKind = 'income' | 'expense' | 'transfer'
+
+export interface FinancialTransaction extends RecordMetadata {
+  kind: TransactionKind
+  amount: Money
+  title: string
+  categoryId: string | null
+  accountId: string
+  destinationAccountId: string | null
+  occurredAt: string
+  note: string | null
+}
+
+export function validateTransaction(transaction: FinancialTransaction): void {
+  if (!transaction.title.trim()) throw new TypeError('Transaction title is required.')
+  if (!transaction.accountId) throw new TypeError('An account is required.')
+  if (transaction.kind === 'transfer' && !transaction.destinationAccountId) {
+    throw new TypeError('A destination account is required for transfers.')
+  }
+  if (transaction.kind !== 'transfer' && transaction.destinationAccountId) {
+    throw new TypeError('Only transfers can have a destination account.')
+  }
+  if (transaction.amount.minorUnits <= 0) throw new RangeError('Transaction amount must be positive.')
+}
