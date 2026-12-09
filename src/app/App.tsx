@@ -419,6 +419,10 @@ function App() {
   }
 
   async function deleteAccount(id: string) {
+    if (capitalGoals.some(goal => goal.accountId === id)) {
+      setError('Bu hesap bir sermaye hedefine bağlı. Önce ilgili hedefi sil veya başka hesaba taşı.')
+      return
+    }
     const hasTransactions = transactions.some(item => item.accountId === id || item.destinationAccountId === id)
     if (hasTransactions) {
       setError('Bu hesapta işlem bulunduğu için silinemez. Önce işlemleri dışa aktarmalı veya düzeltmelisin.')
