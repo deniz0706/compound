@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
-import type { FinancialAccount, AccountType } from '../domain/account'
+import { calculateAccountBalance, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import type { CategoryBudget } from '../domain/budget'
 import type { FinancialCategory, CategoryKind } from '../domain/category'
@@ -28,7 +28,8 @@ const accountTypes: { value: AccountType; label: string }[] = [
   { value: 'cash', label: 'Nakit' },
   { value: 'bank', label: 'Banka hesabı' },
   { value: 'savings', label: 'Birikim' },
-  { value: 'investment', label: 'Yatırım' }
+  { value: 'investment', label: 'Yatırım' },
+  { value: 'credit', label: 'Kredi kartı' }
 ]
 
 const accountRepo = new IndexedDbAccountRepository()
@@ -38,19 +39,6 @@ const categoryRepo = new IndexedDbCategoryRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
-
-function accountBalance(account: FinancialAccount, transactions: FinancialTransaction[]) {
-  return transactions.reduce((balance, transaction) => {
-    if (transaction.amount.currency !== account.openingBalance.currency) return balance
-    if (transaction.kind === 'transfer') {
-      if (transaction.accountId === account.id) return balance - transaction.amount.minorUnits
-      if (transaction.destinationAccountId === account.id) return balance + transaction.amount.minorUnits
-      return balance
-    }
-    if (transaction.accountId !== account.id) return balance
-    return balance + (transaction.kind === 'income' ? transaction.amount.minorUnits : -transaction.amount.minorUnits)
-  }, account.openingBalance.minorUnits)
-}
 
 function App() {
   const [tab, setTab] = useState<Tab>('overview')
@@ -115,9 +103,12 @@ function App() {
 
   useEffect(() => { void reload() }, [reload])
 
-  const tryAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY')
-  const totalAssets = tryAccounts.reduce((sum, account) => sum + accountBalance(account, transactions), 0)
-  const spendablePositions = calculateSpendableByCurrency(accounts.map(account => ({ currency: account.openingBalance.currency, minorUnits: accountBalance(account, transactions) })), obligations)
+  const tryAssetAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY' && account.type !== 'credit')
+  const tryCreditAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY' && account.type === 'credit')
+  const totalAssets = tryAssetAccounts.reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
+  const totalCardDebt = tryCreditAccounts.reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
+  const netWorth = totalAssets - totalCardDebt
+  const spendablePositions = calculateSpendableByCurrency(accounts.filter(account => account.type !== 'credit').map(account => ({ currency: account.openingBalance.currency, minorUnits: calculateAccountBalance(account, transactions) })), obligations)
   const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
     const monthPrefix = new Date().toISOString().slice(0, 7)
   const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
@@ -379,8 +370,8 @@ function App() {
 
           {tab === 'overview' && !loading && <>
             <section className="balance-card">
-              <div className="balance-top"><span>TOPLAM VARLIK · TRY HESAPLARI</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
-              <div className="balance-value">{formatMoney(createMoney(totalAssets, 'TRY'))}</div>
+              <div className="balance-top"><span>NET VARLIK · TRY HESAPLARI − KART BORÇLARI</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
+              <div className="balance-value">{formatMoney(createMoney(netWorth, 'TRY'))}</div>
               <div className="balance-foot"><span className="balance-dot" /> {accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi'}</div>
               <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
             </section>
@@ -390,7 +381,7 @@ function App() {
               <article className="stat-card"><div className="stat-icon expense"><ArrowUpRight size={18} /></div><span>Gider</span><strong>{formatMoney(createMoney(monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
               <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Net nakit akışı</span><strong>{formatMoney(createMoney(monthIncome - monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
             </div>
-            <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
+            <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı · Kart borcu {formatMoney(createMoney(totalCardDebt, 'TRY'))}</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
             <div className="lower-grid">
               <section className="panel-card activity-card">
                 <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
@@ -406,10 +397,10 @@ function App() {
               <div className="form-heading"><div><h3>Yeni hesap</h3><p>Hesabın başlangıç bakiyesini gir.</p></div><button type="button" className="icon-button" onClick={() => setShowAccountForm(false)}><X size={17} /></button></div>
               <label>Hesap adı<input value={accountName} onChange={event => setAccountName(event.target.value)} placeholder="Örn. Ana banka hesabım" required maxLength={50} /></label>
               <div className="form-row"><label>Hesap türü<select value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{accountTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label><label>Para birimi<select value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)}><option value="TRY">TRY · Türk lirası</option><option value="USD">USD · Amerikan doları</option><option value="EUR">EUR · Euro</option></select></label></div>
-              <label>Açılış bakiyesi<input inputMode="decimal" value={accountOpening} onChange={event => setAccountOpening(event.target.value)} placeholder="0,00" required /></label>
+              <label>{accountType === 'credit' ? 'Mevcut kart borcu' : 'Açılış bakiyesi'}<input inputMode="decimal" value={accountOpening} onChange={event => setAccountOpening(event.target.value)} placeholder="0,00" required /></label>
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAccountForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Hesabı kaydet</button></div>
             </form>}
-            {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label} · Açılış {formatMoney(account.openingBalance)}</span></div><strong>{formatMoney(createMoney(accountBalance(account, transactions), account.openingBalance.currency))}</strong><button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını sil'}><Trash2 size={16} /></button></article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
+            {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label} · {account.type === 'credit' ? 'Başlangıç borcu' : 'Açılış'} {formatMoney(account.openingBalance)}</span></div><strong>{formatMoney(createMoney(Math.abs(calculateAccountBalance(account, transactions)), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{calculateAccountBalance(account, transactions) < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong><button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını sil'}><Trash2 size={16} /></button></article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
           </>}
 
           {tab === 'transactions' && !loading && <>
