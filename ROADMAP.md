@@ -43,14 +43,15 @@
 - [ ] Export and backup/restore.
 - [ ] Installable iPhone PWA.
 - [ ] Signed Android APK with stable package ID and release signing key.
-- [ ] Verify that a new APK updates the previous APK in place without losing local data.
+- [ ] Make a signed APK a required artifact for **every versioned app release**; no release is complete without it.
+- [ ] Verify that each new APK updates the previous APK in place without losing local data.
 
 ### Reporting
 - [ ] Cash-flow and spending analytics.
 - [ ] Savings rate and goal progress.
 - [ ] TRY consolidated reporting and native-currency account views.
 
-**MVP exit criteria:** financial invariants pass automated tests; balances reconcile; card and transfer flows do not double-count; offline edits sync safely between two devices; backup restores successfully; iPhone PWA works on the target device; Android APK installs and upgrades over the previous signed release while preserving data.
+**MVP exit criteria:** financial invariants pass automated tests; balances reconcile; card and transfer flows do not double-count; offline edits sync safely between two devices; backup restores successfully; iPhone PWA works on the target device; Android APK installs and upgrades over the previous signed release while preserving data. Android is the primary test target.
 
 ## Phase 2 — v1.5: connected finance and assets
 - [ ] Evaluate Turkish open-banking provider coverage, costs, consent, and API terms.
