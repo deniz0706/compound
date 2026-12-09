@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateAccountBalance, type FinancialAccount } from './account'
+import { calculateAccountBalance, validateAccount, type FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 
 const account = (type: FinancialAccount['type'], id: string): FinancialAccount => ({
@@ -28,6 +28,17 @@ const tx = (kind: FinancialTransaction['kind'], accountId: string, destinationAc
   destinationAccountId,
   occurredAt: '2026-12-09T10:00:00.000Z',
   note: null
+})
+
+describe('credit card settings', () => {
+  it('accepts valid statement settings', () => {
+    expect(() => validateAccount({ ...account('credit', 'card'), statementClosingDay: 15, paymentDueDay: 25, minimumPaymentPercent: 20 })).not.toThrow()
+  })
+  it('rejects invalid statement days and minimum payment percentages', () => {
+    expect(() => validateAccount({ ...account('credit', 'card'), statementClosingDay: 29 })).toThrow()
+    expect(() => validateAccount({ ...account('credit', 'card'), paymentDueDay: 0 })).toThrow()
+    expect(() => validateAccount({ ...account('credit', 'card'), minimumPaymentPercent: 101 })).toThrow()
+  })
 })
 
 describe('account balance conventions', () => {
