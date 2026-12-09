@@ -16,3 +16,28 @@ export function validateAccount(account: FinancialAccount): void {
     throw new RangeError('Account opening balance must use integer minor units.')
   }
 }
+
+/**
+ * Account balances use a positive-liability convention for credit accounts:
+ * card purchases increase the balance owed; repayments decrease it.
+ * Transfers into a credit account are repayments, not deposits.
+ */
+export function calculateAccountBalance(
+  account: FinancialAccount,
+  transactions: import('./transaction').FinancialTransaction[]
+): number {
+  const result = transactions.reduce((balance, transaction) => {
+    if (transaction.deleted_at !== null || transaction.amount.currency !== account.openingBalance.currency) return balance
+    const amount = transaction.amount.minorUnits
+    if (transaction.kind === 'transfer') {
+      if (transaction.accountId === account.id) return balance + (account.type === 'credit' ? amount : -amount)
+      if (transaction.destinationAccountId === account.id) return balance + (account.type === 'credit' ? -amount : amount)
+      return balance
+    }
+    if (transaction.accountId !== account.id) return balance
+    if (account.type === 'credit') return balance + (transaction.kind === 'expense' ? amount : -amount)
+    return balance + (transaction.kind === 'income' ? amount : -amount)
+  }, account.openingBalance.minorUnits)
+  if (!Number.isSafeInteger(result)) throw new RangeError('Account balance exceeds the safe integer range.')
+  return result
+}
