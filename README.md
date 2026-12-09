@@ -7,7 +7,16 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Capacitor Android shell (application ID: `com.compound.finance`)
 - Installable PWA for iPhone Safari
 - IndexedDB local persistence (repository abstraction)
-- Vitest for financial-domain tests
+- Vitest for financial-domain and repository tests
+
+## Current prototype
+- Create cash, bank, savings, and investment accounts with opening balances.
+- Record income, expenses, and same-currency transfers.
+- Edit and soft-delete transactions.
+- View TRY account balances, monthly income/expenses, and recent activity.
+- Store data locally in IndexedDB; no account or cloud service is required.
+
+The UI and workflows are an early prototype. Budgets, goal planning, asset valuation, multi-currency aggregation with FX rates, export/restore, and cloud sync are not implemented yet. Do not treat the current overview as a complete net-worth statement: it currently totals TRY accounts only.
 
 ## Development
 - `npm install`
@@ -15,7 +24,7 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - `npm test`
 - `npm run build`
 
-The first implementation milestone is a local-only app shell and currency-safe domain foundation. There is no sign-in, Supabase integration, or cloud sync in v0.1. Records are designed for future sync using UUIDs and canonical timestamps.
+The first release is local-only: no sign-in, Supabase integration, or cloud sync. Records are designed for future sync using UUIDs and canonical timestamps.
 
 ## Android
 After dependencies are installed:
