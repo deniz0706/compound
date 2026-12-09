@@ -549,7 +549,7 @@ function App() {
               <div className="section-heading"><div><h2>Bu ayın dağılım simülasyonu</h2><p>{formatMoney(createMoney(monthIncome, 'TRY'))} kaydedilmiş gelir · {dueThisMonth.length} bekleyen zorunlu ödeme</p></div></div>
               <div className="allocation-results">
                 <article className="allocation-result"><span>Önce ayrılan ödemeler</span><b>{formatMoney(preview.obligationsReserved)}</b><small>Bu ay vadesi gelen TRY yükümlülükleri</small></article>
-                <article className="allocation-result"><span>Günlük harcama</span><b>{formatMoney(preview.spending)}</b><small>Kalan tutarın %{(preview.spendingBasisPoints ?? allocationRule?.spendingBasisPoints ?? 5000) / 100}</small></article>
+                <article className="allocation-result"><span>Günlük harcama</span><b>{formatMoney(preview.spending)}</b><small>Kalan tutarın %{(allocationRule?.spendingBasisPoints ?? 5000) / 100}</small></article>
                 <article className="allocation-result"><span>Acil durum rezervi</span><b>{formatMoney(preview.emergency)}</b><small>Beklenmedik giderler için ayrı havuz</small></article>
                 <article className="allocation-result"><span>Yatırım sermayesi</span><b>{formatMoney(preview.investment)}</b><small>Uzun vadeli büyüme için</small></article>
               </div>
