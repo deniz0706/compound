@@ -67,3 +67,8 @@ Record material decisions and rationale here. Add entries rather than silently r
 **Decision:** Use COMPOUND as the repository and working product name.  
 **Reason:** It communicates compounding and long-term capital growth.  
 **Caveat:** Brand, trademark, domain, and app-store availability have not been cleared.
+
+## D-014 — Free-first cloud and hosting
+**Status:** Accepted  
+**Decision:** Start with Supabase Free and a suitable free static-hosting tier. Do not enable paid subscriptions or usage billing without explicit user approval. Keep local-first operation and independent backup/export so the app remains usable if a free cloud project pauses or reaches a quota. Reassess current limits and pricing before any upgrade.  
+**Reason:** Early development and personal two-device use should not incur avoidable recurring costs. Reliability and backup requirements must still be respected.
