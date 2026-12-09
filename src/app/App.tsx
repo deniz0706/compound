@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import type { FinancialAccount, AccountType } from '../domain/account'
@@ -55,6 +55,8 @@ function App() {
   const [entryAmount, setEntryAmount] = useState('')
   const [entryAccount, setEntryAccount] = useState('')
   const [entryDestination, setEntryDestination] = useState('')
+  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
+  const [entryCategory, setEntryCategory] = useState('')
   const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -122,12 +124,14 @@ function App() {
       const destination = entryKind === 'transfer' ? accounts.find(account => account.id === entryDestination) : null
       if (entryKind === 'transfer' && (!destination || destination.id === selected.id)) throw new Error('Farklı bir hedef hesap seçmelisin.')
       if (destination && destination.openingBalance.currency !== selected.openingBalance.currency) throw new Error('Şimdilik transferlerde iki hesap da aynı para biriminde olmalı.')
+      const existing = editingTransactionId ? transactions.find(item => item.id === editingTransactionId) : undefined
+      const metadata = existing ? { ...existing, updated_at: new Date().toISOString() } : newRecordMetadata()
       const transaction: FinancialTransaction = {
-        ...newRecordMetadata(),
+        ...metadata,
         kind: entryKind as TransactionKind,
         amount: createMoney(Math.round(parsed * (10 ** digits)), selected.openingBalance.currency),
         title: entryTitle.trim(),
-        categoryId: null,
+        categoryId: entryKind === 'transfer' ? null : entryCategory || null,
         accountId: selected.id,
         destinationAccountId: destination?.id ?? null,
         occurredAt: new Date(entryDate + 'T12:00:00').toISOString(),
@@ -137,11 +141,28 @@ function App() {
       setEntryTitle('')
       setEntryAmount('')
       setEntryDestination('')
+      setEntryCategory('')
+      setEditingTransactionId(null)
       setShowTransactionForm(false)
       await reload()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'İşlem kaydedilemedi.')
     }
+  }
+
+  function editTransaction(transaction: FinancialTransaction) {
+    setEditingTransactionId(transaction.id)
+    setEntryKind(transaction.kind)
+    setEntryTitle(transaction.title)
+    setEntryAmount(String(transaction.amount.minorUnits / (10 ** getCurrencyFractionDigits(transaction.amount.currency))).replace('.', ','))
+    setEntryAccount(transaction.accountId)
+    setEntryDestination(transaction.destinationAccountId ?? '')
+    setEntryCategory(transaction.categoryId ?? '')
+    setEntryDate(transaction.occurredAt.slice(0, 10))
+    setShowTransactionForm(true)
+    setShowAccountForm(false)
+    setTab('transactions')
+    setError('')
   }
 
   async function deleteTransaction(id: string) {
@@ -218,7 +239,7 @@ function App() {
             <div className="lower-grid">
               <section className="panel-card activity-card">
                 <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
-                {recent.length ? <div className="mini-transactions">{recent.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="Henüz bir hareket yok" detail="İlk gelir veya giderini ekleyerek başlayabilirsin." />}
+                {recent.length ? <div className="mini-transactions">{recent.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} onEdit={editTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="Henüz bir hareket yok" detail="İlk gelir veya giderini ekleyerek başlayabilirsin." />}
               </section>
               <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefi</h2><p>Yatırım için oluşturduğun ana havuz</p></div><span className="goal-indicator">—</span></div><div className="goal-visual"><div className="goal-ring"><div><b>₺0</b><small>hedef belirlenmedi</small></div></div></div><div className="goal-caption"><span>Hedefler sonraki aşamada</span><ChevronRight size={15} /></div></section>
             </div>
@@ -237,16 +258,17 @@ function App() {
           </>}
 
           {tab === 'transactions' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={() => { setShowTransactionForm(value => !value); setShowAccountForm(false) }}><Plus size={16} /> İşlem ekle</button></div>
+            <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={() => { setEditingTransactionId(null); setEntryKind('expense'); setEntryCategory(''); setShowTransactionForm(value => !value); setShowAccountForm(false) }}><Plus size={16} /> İşlem ekle</button></div>
             {showTransactionForm && <form className="entry-form" onSubmit={saveTransaction}>
-              <div className="form-heading"><div><h3>Yeni işlem</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
+              <div className="form-heading"><div><h3>{editingTransactionId ? 'İşlemi düzenle' : 'Yeni işlem'}</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
               <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => setEntryKind('expense')}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => setEntryKind('income')}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => setEntryKind('transfer')}><ArrowLeftRight size={16} /> Transfer</button></div>
               <label>İşlem adı<input value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /></label>
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label><label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label></div>
+              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? ['Market','Ulaşım','Konut','Faturalar','Sağlık','Eğitim','Yeme içme','Eğlence','Diğer'] : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer']).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
               {entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
               <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
-              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>İşlemi kaydet</button></div>
+              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingTransactionId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
             </form>}
             {transactions.length ? <div className="panel-card transaction-list">{transactions.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
           </>}
@@ -263,7 +285,7 @@ function EmptyState({ icon, title, detail }: { icon: ReactNode; title: string; d
   return <div className="empty-state"><div className="empty-icon">{icon}</div><b>{title}</b><span>{detail}</span></div>
 }
 
-function TransactionRow({ item, accounts, onDelete }: { item: FinancialTransaction; accounts: FinancialAccount[]; onDelete: (id: string) => void }) {
+function TransactionRow({ item, accounts, onDelete, onEdit }: { item: FinancialTransaction; accounts: FinancialAccount[]; onDelete: (id: string) => void; onEdit: (transaction: FinancialTransaction) => void }) {
   const income = item.kind === 'income'
   const transfer = item.kind === 'transfer'
   const account = accounts.find(candidate => candidate.id === item.accountId)
@@ -272,6 +294,7 @@ function TransactionRow({ item, accounts, onDelete }: { item: FinancialTransacti
     <div className={'transaction-symbol ' + (transfer ? 'transfer' : income ? 'income' : 'expense')}>{transfer ? <ArrowLeftRight size={17} /> : income ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</div>
     <div className="transaction-info"><b>{item.title}</b><span>{transfer ? (account?.name ?? 'Hesap') + ' → ' + (destination?.name ?? 'Hedef hesap') : (account?.name ?? 'Hesap')} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
     <strong className={transfer ? 'amount-transfer' : income ? 'amount-positive' : 'amount-negative'}>{transfer ? '' : income ? '+' : '−'}{formatMoney(item.amount)}</strong>
+    <button className="delete-button" onClick={() => onEdit(item)} aria-label={item.title + ' işlemini düzenle'}><Pencil size={14} /></button>
     <button className="delete-button" onClick={() => onDelete(item.id)} aria-label={item.title + ' işlemini sil'}><Trash2 size={15} /></button>
   </div>
 }
