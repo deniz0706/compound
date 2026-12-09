@@ -7,11 +7,11 @@
 COMPOUND will use one shared application codebase for Android and iPhone.
 
 - **Shared app:** React + TypeScript.
-- **Android:** Capacitor native shell; produce a real, signed APK (and optionally AAB for store distribution).
-- **iPhone:** installable PWA from Safari initially, without requiring a paid Apple Developer membership for personal use.
+- **Android (primary test platform):** Capacitor native shell; every versioned app release must include a real, signed, installable APK.
+- **iPhone (secondary platform):** installable PWA from Safari initially, without requiring a paid Apple Developer membership for personal use.
 - **Responsive web:** the same app can also run in a desktop browser.
 
-This is not an Android-only website and APK output is an explicit product requirement. The exact iOS distribution route can be revisited if App Store distribution becomes a goal.
+Android is the primary development and test target. iPhone support is also a requirement, but it must not delay or replace the Android APK deliverable. This is not an Android-only website: APK output is mandatory for every versioned release.
 
 ### Proposed stack
 - Frontend: React + TypeScript.
@@ -63,17 +63,18 @@ Both devices use the same signed-in account and synchronize through the cloud. I
 
 Never put Supabase service-role keys or other private secrets in the client bundle. Use authenticated user sessions and server-side policies.
 
-## 4. Android APK continuity
+## 4. Android APK continuity and release rule
 
-Android releases must install as updates over the previous COMPOUND APK, not as separate apps.
+Every versioned COMPOUND app release must provide a signed APK. Internal development commits do not each need a distributable APK, but no release version is considered complete without its APK artifact.
 
-- Keep the Android application ID/package ID stable after the first public/test release.
-- Keep the signing key/keystore stable and securely backed up; never commit it to Git.
+- Keep the Android application ID/package ID stable after the first distributed build.
+- Keep the release signing key/keystore stable and securely backed up; never commit it to Git.
 - Increment versionCode for every distributed APK; update the human-readable versionName.
 - Preserve database schema compatibility and use explicit, tested migrations.
 - Do not clear app data during upgrades.
 - Test upgrade installation from the previous release with existing local data before distributing a new APK.
 - Keep debug and release signing configurations separate. Never distribute a debug-signed build as the permanent upgrade path.
+- Publish or provide the APK artifact alongside the release notes, with a clear version number.
 
 Losing or changing the release signing key can prevent in-place upgrades; key custody is a release-critical concern.
 
