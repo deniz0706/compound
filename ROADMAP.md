@@ -125,4 +125,4 @@ The source scaffold is committed, but it has not yet been installed, built, or d
 - [x] Add transaction search by title/category/account and filters by type/account.
 - [x] Add monthly category-budget domain model, validation, IndexedDB v3 migration, and repository.
 - [x] Build monthly TRY budget creation, editing, deletion, and actual-vs-limit UI.
-- [ ] Add category management.
+- [x] Add custom income/expense category management with duplicate validation and protected historical references.
