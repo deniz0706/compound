@@ -810,7 +810,33 @@ function App() {
                 <article className="allocation-result"><span>Yatırım sermayesi</span><b>{formatMoney(preview.investment)}</b><small>Uzun vadeli büyüme için</small></article>
               </div>
               {preview.obligationShortfall.minorUnits > 0 && <div className="error-banner">Zorunlu ödemeler gelirini {formatMoney(preview.obligationShortfall)} aşıyor. Bu ay dağıtılabilir tutar kalmadı.</div>}
-              <div className="budget-note">Bu simülasyon geçmiş ay işlemlerini geriye dönük bölüştürmez. Gerçek para ayırdığında ilgili hesaplar arasında transfer kaydı oluşturman gerekir.</div>
+              {(() => {
+                let executionPreview = null
+                try {
+                  const parsed = parseMoneyInput(allocationAmount, 'TRY')
+                  if (parsed.minorUnits > 0) executionPreview = calculateIncomeAllocation(parsed, [], allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
+                } catch { /* Keep the preview empty while the amount is incomplete. */ }
+                const source = accounts.find(item => item.id === allocationSourceAccount)
+                const emergencyTargets = capitalGoals.filter(goal => goal.kind === 'emergency' && accounts.some(account => account.id === goal.accountId && account.type !== 'credit' && account.openingBalance.currency === 'TRY'))
+                const investmentTargets = capitalGoals.filter(goal => goal.kind === 'investment' && accounts.some(account => account.id === goal.accountId && account.type !== 'credit' && account.openingBalance.currency === 'TRY'))
+                return <form className="entry-form allocation-form" onSubmit={executeAllocation}>
+                  <div className="form-heading"><div><h3>Gerçek para aktarımı</h3><p>Aktarılacak tutarı sen belirlersin; COMPOUND yalnızca onayladığında hesaplar arasında transfer kaydı oluşturur.</p></div></div>
+                  <label>Kaynak hesap<select value={allocationSourceAccount} onChange={event => setAllocationSourceAccount(event.target.value)} required><option value="">Kaynak hesabı seç</option>{accounts.filter(account => account.type !== 'credit' && account.openingBalance.currency === 'TRY').map(account => <option key={account.id} value={account.id}>{account.name} · {formatMoney(createMoney(calculateAccountBalance(account, transactions), 'TRY'))}</option>)}</select></label>
+                  <label>Dağıtılacak tutar (TRY)<input value={allocationAmount} onChange={event => setAllocationAmount(event.target.value)} inputMode="decimal" placeholder="Örn. 10.000" required /></label>
+                  <div className="allocation-fields">
+                    <label>Acil durum hedefi<select value={allocationEmergencyGoal} onChange={event => setAllocationEmergencyGoal(event.target.value)}><option value="">Hedef seç</option>{emergencyTargets.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>
+                    <label>Yatırım hedefi<select value={allocationInvestmentGoal} onChange={event => setAllocationInvestmentGoal(event.target.value)}><option value="">Hedef seç</option>{investmentTargets.map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>
+                  </div>
+                  {executionPreview && <div className="allocation-results">
+                    <article className="allocation-result"><span>Günlük harcama · kaynakta kalır</span><b>{formatMoney(executionPreview.spending)}</b></article>
+                    <article className="allocation-result"><span>Acil durum aktarımı</span><b>{formatMoney(executionPreview.emergency)}</b></article>
+                    <article className="allocation-result"><span>Yatırım aktarımı</span><b>{formatMoney(executionPreview.investment)}</b></article>
+                  </div>}
+                  <div className="budget-note">Bu tutar, zorunlu ödemeler ve diğer ihtiyaçlar ayrıldıktan sonra gerçekten aktarabileceğin para olmalı. Günlük harcama payı kaynak hesapta kalır. İşlem geçmişine iki ayrı transfer olarak kaydedilir; iki transfer birlikte veya hiç kaydedilir.</div>
+                  <button className="primary-button" type="submit" disabled={!allocationSourceAccount || !allocationAmount}>Dağılımı hesaplara aktar</button>
+                </form>
+              })()}
+              <div className="budget-note">Aylık simülasyon geçmiş gelirleri gösterir; gerçek aktarım formu ise senin girdiğin tutar üzerinden çalışır. Aynı aylık geliri otomatik olarak yeniden dağıtmaz.</div>
             </>
           })()}
 
