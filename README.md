@@ -22,7 +22,8 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 - Calculate spendable balances by currency after reserving all pending obligations; never combine currencies using an implicit exchange rate.
 - Save percentage-based TRY income allocation rules for daily spending, emergency reserve, and investable capital; reserve obligations due this month before splitting the remainder.
 - Create weekly, monthly, or yearly recurring income/expense templates; explicitly convert or skip each due occurrence, with duplicate-safe atomic schedule advancement.
-- Create emergency-reserve and investment-capital goals linked to dedicated non-credit accounts; calculate live progress, remaining amount, and optional target date from the linked account balance; estimate the monthly contribution needed to reach a dated target (without assuming investment returns), and derive monthly balance, contribution, and withdrawal history from linked-account transactions.
+- Create emergency-reserve and investment-capital goals linked to dedicated non-credit accounts;
+- Simulate compound growth from starting capital, monthly contributions, an assumed annual return, and duration, with an annual growth chart; simulation never changes real account balances; calculate live progress, remaining amount, and optional target date from the linked account balance; estimate the monthly contribution needed to reach a dated target (without assuming investment returns), and derive monthly balance, contribution, and withdrawal history from linked-account transactions.
 - View TRY account balances, monthly income/expenses, and recent activity.
 - Store data locally in IndexedDB; no account or cloud service is required.
 
