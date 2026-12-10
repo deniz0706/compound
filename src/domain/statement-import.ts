@@ -91,16 +91,25 @@ function findNamedCategory(categories: FinancialCategory[], name: string, kind: 
   return categories.find(category => category.kind === kind && category.archivedAt === null && category.deleted_at === null && normalizeTitle(category.name) === target)
 }
 
+function normalizeMerchantText(value: string): string {
+  return value.toLocaleLowerCase('tr-TR')
+    .replace(/[ş]/g, 's').replace(/[ç]/g, 'c').replace(/[ğ]/g, 'g')
+    .replace(/[ı]/g, 'i').replace(/[ö]/g, 'o').replace(/[ü]/g, 'u')
+    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim()
+}
+
 function suggestMerchantCategory(title: string, kind: 'income' | 'expense', categories: FinancialCategory[]) {
-  const normalizedTitle = normalizeTitle(title)
+  const normalizedTitle = normalizeMerchantText(title)
   if (!normalizedTitle) return null
-  const target = MERCHANT_CATEGORY_TARGETS.find(item => item.kind === kind && item.patterns.some(pattern => {
-    const normalizedPattern = normalizeTitle(pattern)
-    return normalizedPattern && normalizedTitle.includes(normalizedPattern)
-  }))
-  if (!target) return null
-  const category = findNamedCategory(categories, target.categoryName, kind)
-  return category ? { categoryId: category.id, confidence: 0.95, reason: 'Bilinen işyeri eşleşmesi: ' + target.patterns.find(pattern => normalizedTitle.includes(normalizeTitle(pattern))) } : null
+  const matchedPattern = MERCHANT_CATEGORY_TARGETS
+    .filter(item => item.kind === kind)
+    .flatMap(item => item.patterns.map(pattern => ({ item, pattern, normalizedPattern: normalizeMerchantText(pattern) })))
+    .filter(match => match.normalizedPattern.length >= 3 && normalizedTitle.includes(match.normalizedPattern))
+    .sort((a, b) => b.normalizedPattern.length - a.normalizedPattern.length)[0]
+  if (!matchedPattern) return null
+  const category = findNamedCategory(categories, matchedPattern.item.categoryName, kind)
+  return category ? { categoryId: category.id, confidence: 0.95, reason: 'Bilinen işyeri eşleşmesi: ' + matchedPattern.pattern } : null
 }
 
 export function previewStatementImport(
