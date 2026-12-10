@@ -4,6 +4,7 @@ import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup } f
 import { closeDatabaseForTests, getDatabase } from './database/db'
 import { newRecordMetadata } from '../domain/record'
 import { createMoney } from '../domain/money'
+import { createInstallmentPlan } from '../domain/installment-plan'
 import { persistLocalMutation } from './sync/indexeddb-sync-outbox'
 import { IndexedDbCardStatementRepository } from './database/card-statement-repository'
 import { IndexedDbAccountRepository } from './database/account-repository'
@@ -58,6 +59,20 @@ describe('compound backup', () => {
     await db.put('accounts', card)
     await db.put('accounts', bank)
     await db.put('transactions', transfer)
+    const installmentPurchase = {
+      ...newRecordMetadata(), id: 'backup-installment-purchase', kind: 'expense' as const,
+      amount: createMoney(9000, 'TRY'), title: 'Taksitli alışveriş', categoryId: null,
+      accountId: card.id, destinationAccountId: null,
+      occurredAt: '2026-10-02T10:00:00.000Z', note: null,
+      installmentPlan: createInstallmentPlan(9000, 3, '2026-11-01')
+    }
+    installmentPurchase.installmentPlan.installments[1] = {
+      ...installmentPurchase.installmentPlan.installments[1],
+      payments: [{ transactionId: transfer.id, amountMinorUnits: 5000, paidAt: transfer.occurredAt }],
+      status: 'pending',
+      paidAt: null
+    }
+    await db.put('transactions', installmentPurchase)
     const firstStatement = {
       ...newRecordMetadata(), id: 'backup-card-statement', accountId: card.id, currency: 'TRY' as const,
       closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
@@ -75,6 +90,12 @@ describe('compound backup', () => {
     await statementRepository.save(secondStatement)
     const backup = await createCompoundBackup()
     expect(validateCompoundBackup(backup).data.cardStatements).toEqual([firstStatement, secondStatement])
+    const savedPurchase = (validateCompoundBackup(backup).data.transactions as Array<{ id: string; installmentPlan?: { installments: Array<{ payments?: Array<{ transactionId: string; amountMinorUnits: number }> }> }> }>).find(row => row.id === installmentPurchase.id)!
+    expect(savedPurchase.installmentPlan?.installments[1].payments).toEqual([{ transactionId: transfer.id, amountMinorUnits: 5000, paidAt: transfer.occurredAt }])
+    const invalid = structuredClone(backup)
+    const invalidPurchase = invalid.data.transactions.find((row: { id: string }) => row.id === installmentPurchase.id) as typeof installmentPurchase
+    invalidPurchase.installmentPlan.installments[1].payments = [{ transactionId: transfer.id, amountMinorUnits: 25001, paidAt: transfer.occurredAt }]
+    expect(() => validateCompoundBackup(invalid)).toThrow('taksit eşleştirmeleri transfer tutarını aşıyor')
   })
 
 
