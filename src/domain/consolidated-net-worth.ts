@@ -26,7 +26,7 @@ export function findApplicableRate(
     .filter(rate => rate.deleted_at === null && rate.effectiveAt <= cutoff &&
       ((rate.baseCurrency === fromCurrency && rate.quoteCurrency === toCurrency) ||
        (rate.baseCurrency === toCurrency && rate.quoteCurrency === fromCurrency)))
-    .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
+    .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || (a.source === b.source ? 0 : a.source === 'manual' ? -1 : 1))[0]
 }
 
 /** Consolidates all active accounts; missing FX rates are reported rather than guessed. */
