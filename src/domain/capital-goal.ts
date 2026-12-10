@@ -19,7 +19,7 @@ export function validateCapitalGoal(goal: CapitalGoal, accounts?: FinancialAccou
   if (!goal.accountId.trim()) throw new TypeError('A linked account is required.')
   if (goal.targetDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(goal.targetDate)) throw new TypeError('Target date must use YYYY-MM-DD.')
   if (goal.targetDate !== null) {
-    const date = new Date(goal.targetDate + 'T12:00:00')
+    const date = new Date(goal.targetDate + 'T12:00:00.000Z')
     if (Number.isNaN(date.getTime()) || localDateString(date, 'UTC') !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
   }
   if (accounts) {
@@ -44,9 +44,11 @@ export function calculateCapitalGoalProgress(goal: CapitalGoal, account: Financi
 export function calculateRequiredMonthlyContribution(goal: CapitalGoal, currentMinorUnits: number, referenceDate = new Date()): { minorUnits: number; monthsRemaining: number } | null {
   if (!Number.isSafeInteger(currentMinorUnits)) throw new RangeError('Current capital must be a safe integer.')
   if (!goal.targetDate) return null
-  const target = new Date(goal.targetDate + 'T12:00:00')
+  const target = new Date(goal.targetDate + 'T12:00:00.000Z')
   if (Number.isNaN(target.getTime()) || localDateString(target, 'UTC') !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
-  const monthsRemaining = (target.getFullYear() - referenceDate.getFullYear()) * 12 + target.getMonth() - referenceDate.getMonth() + 1
+  const [targetYear, targetMonth] = goal.targetDate.split('-').slice(0, 2).map(Number)
+  const [currentYear, currentMonthNumber] = localMonthKey(referenceDate).split('-').map(Number)
+  const monthsRemaining = (targetYear - currentYear) * 12 + targetMonth - currentMonthNumber + 1
   if (monthsRemaining <= 0) return null
   const remaining = Math.max(0, goal.target.minorUnits - Math.max(0, currentMinorUnits))
   const monthly = Number((BigInt(remaining) + BigInt(monthsRemaining) - 1n) / BigInt(monthsRemaining))
@@ -88,7 +90,7 @@ export function calculateCapitalGoalHistory(
     if (![item.net, item.contributions, item.withdrawals].every(Number.isSafeInteger)) throw new RangeError('Monthly capital movement exceeds the safe integer range.')
     monthlyChanges.set(month, item)
   }
-  const currentMonth = referenceDate.getFullYear() + '-' + String(referenceDate.getMonth() + 1).padStart(2, '0')
+  const currentMonth = localMonthKey(referenceDate)
   const months = [...monthlyChanges.keys()].sort()
   const startMonth = months[0] ?? currentMonth
   const [startYear, startNumber] = startMonth.split('-').map(Number)
@@ -98,8 +100,8 @@ export function calculateCapitalGoalHistory(
   let balance = account.openingBalance.minorUnits
   const history: CapitalGoalHistoryPoint[] = []
   for (let offset = 0; offset < totalMonths; offset++) {
-    const date = new Date(startYear, startNumber - 1 + offset, 1)
-    const month = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
+    const date = new Date(Date.UTC(startYear, startNumber - 1 + offset, 1, 12))
+    const month = localMonthKey(date, 'UTC')
     const movement = monthlyChanges.get(month) ?? { net: 0, contributions: 0, withdrawals: 0 }
     balance += movement.net
     if (!Number.isSafeInteger(balance)) throw new RangeError('Capital history balance exceeds the safe integer range.')
