@@ -23,6 +23,14 @@ describe('capital goals', () => {
     expect(calculateRequiredMonthlyContribution(goal, 50000)).toBeNull()
   })
 
+  it('uses the Istanbul month when UTC is still in the previous month', () => {
+    const dated = { ...goal, targetDate: '2027-01-15' }
+    expect(calculateRequiredMonthlyContribution(dated, 50000, new Date('2026-12-31T22:30:00.000Z'))).toEqual({
+      minorUnits: 150000, monthsRemaining: 1
+    })
+    expect(() => validateCapitalGoal({ ...goal, targetDate: '2027-01-01' })).not.toThrow()
+  })
+
   it('builds monthly history from income, expenses and transfers into the linked account', () => {
     const tx = (id: string, kind: 'income' | 'expense' | 'transfer', amount: number, occurredAt: string, accountId = 'a', destinationAccountId: string | null = null, deleted_at: string | null = null) => ({
       id, created_at: occurredAt, updated_at: occurredAt, deleted_at, owner_id: null,
