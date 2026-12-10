@@ -1018,7 +1018,6 @@ function App() {
             recentTransactions={recent}
             inAppReminders={inAppReminders}
             showInAppReminders={!Capacitor.isNativePlatform()}
-            onCreateTransaction={openNewTransaction}
             onOpenTransactions={() => setTab('transactions')}
             onOpenGoals={() => setTab('goals')}
             onDeleteTransaction={deleteTransaction}
