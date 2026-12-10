@@ -31,6 +31,12 @@ describe('consolidated net worth', () => {
     const result = calculateConsolidatedNetWorth([account('try', 'TRY', 10_000), account('eur', 'EUR', 5_000)], [], [], 'TRY', new Date('2026-01-03T00:00:00.000Z'))
     expect(result).toMatchObject({ assetsMinorUnits: 10_000, complete: false, missingCurrencies: ['EUR'] })
   })
+  it('prefers a manual quote over the provider quote for the same observation date', () => {
+    const provider = { ...rate('USD', 'TRY', 3_100_000_000, '2026-01-02T00:00:00.000Z'), source: 'provider' as const, sourceLabel: 'ECB' }
+    const manual = rate('USD', 'TRY', 3_250_000_000, '2026-01-02T00:00:00.000Z')
+    expect(findApplicableRate([provider, manual], 'USD', 'TRY', new Date('2026-01-03T00:00:00.000Z'))).toBe(manual)
+  })
+
   it('ignores transactions after the reporting instant', () => {
     const tx: FinancialTransaction = {
       ...newRecordMetadata(new Date('2026-01-04T00:00:00.000Z')), title: 'future', kind: 'income',
