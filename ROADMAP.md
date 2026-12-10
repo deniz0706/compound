@@ -523,3 +523,19 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 
 **Behavior boundary:** Expected income is a planning assumption, not an asset or realized income. It affects forecast scenarios and the date used to calculate a daily allowance, but it is not added to current spendable money or account balances before posting.
 
+
+## Implementation checkpoint — actual amount confirmation and forecast-to-ledger handoff — 2026-12-10
+
+- [x] When converting a due plan into a transaction manually, show an explicit confirmation field prefilled with the expected amount.
+- [x] Allow the user to enter the amount actually received/paid when it differs from the estimate, while keeping the schedule's future planned amount unchanged.
+- [x] Validate the actual amount as positive and in the same currency as the planned account movement.
+- [x] Preserve the occurrence identity and atomically create the actual ledger transaction while advancing/completing the schedule.
+- [x] Keep bulk approval and explicitly enabled auto-post behavior on the planned amount; only manual confirmation asks for a variable actual amount.
+- [x] Add repository regression coverage for a one-off income whose actual received amount differs from the estimate.
+- [x] Add cash-flow regression coverage proving a posted one-off is removed from forecast events and its actual amount is counted in the opening ledger balance exactly once; also verify the next recurring occurrence remains forecast.
+- [x] Verify strict TypeScript, production build, and 48 test files / 269 tests through GitHub Actions on commit `0b49a3d13537b56e71c95ff1a6f2f86febff72f2`.
+- [x] Verify PWA build and GitHub Pages deployment for the same code commit.
+- [ ] Test variable actual amount confirmation, posting, and resulting balance/forecast behavior on physical Android and iPhone devices.
+
+**Behavior boundary:** The planned amount remains the template's future estimate. The posted transaction stores the actual amount entered at confirmation. A posted occurrence is not forecast again: the transaction contributes to the ledger balance and the schedule advances (or completes) atomically. Bulk approval and opt-in auto-post continue to use the planned amount.
+
