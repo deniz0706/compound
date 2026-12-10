@@ -294,5 +294,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Queue ECB provider-rate imports as an atomic snapshot batch.
 - [x] Require the exact operation ID, not only a matching timestamp, to recognize an acknowledged remote retry.
 - [x] Add transaction repository regression checks for queued creates and deletions.
-- [ ] Add broader repository-level outbox regression coverage and verify the full CI build.
+- [x] Add repository-level regression checks for account, transaction, obligation and recurring-operation outbox writes.
+- [x] Order queued mutations by per-record version dependencies, including equal creation timestamps.
+- [ ] Verify the full CI build on the latest commit.
 - [ ] Add server-side idempotency ledger, authenticated push/pull API, cursor checkpoints, and conflict resolution UI.
