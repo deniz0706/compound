@@ -78,6 +78,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
     icon: typeof category.icon === 'string' ? category.icon : 'shapes',
     sortOrder: Number.isSafeInteger(category.sortOrder) ? category.sortOrder : 100,
     archivedAt: typeof category.archivedAt === 'string' ? category.archivedAt : category.deleted_at ?? null,
+    deleted_at: null,
     isSystem: category.isSystem === true
   }))
   const knownIds = new Set(categories.map(category => category.id))
@@ -127,6 +128,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
           icon: typeof record.icon === 'string' ? record.icon : 'shapes',
           sortOrder: Number.isSafeInteger(record.sortOrder) ? record.sortOrder : 100,
           archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : record.deleted_at ?? null,
+          deleted_at: null,
           isSystem: record.isSystem === true
         }
       } else convertRecord(entry.record as Record<string, unknown>, String(entry.recordType))
@@ -145,6 +147,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
             icon: typeof record.icon === 'string' ? record.icon : 'shapes',
             sortOrder: Number.isSafeInteger(record.sortOrder) ? record.sortOrder : 100,
             archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : record.deleted_at ?? null,
+            deleted_at: null,
             isSystem: record.isSystem === true
           }
         } else convertRecord(snapshot as Record<string, unknown>, String(conflict.recordType))
