@@ -87,3 +87,9 @@ Record material decisions and rationale here. Add entries rather than silently r
 **Status:** Accepted  
 **Decision:** Before any user financial data is stored in Supabase, enable and test Row Level Security on every user-owned table. Policies must enforce authenticated ownership for reads and writes; client-side filters are not authorization.  
 **Reason:** Financial records must never be exposed across accounts.
+
+
+## D-018 — Conflict-safe synchronization
+**Status:** Accepted  \
+**Decision:** A pending mutation records the exact remote `updated_at` version it was based on. Push only when that base still matches the remote record; recognize already-applied retries idempotently; preserve both local and remote snapshots when concurrent changes or unexpected remote deletion are detected. Never resolve financial conflicts with blanket last-write-wins.  \
+**Reason:** A newer timestamp alone does not prove that one financial edit safely supersedes another. Both versions must remain recoverable until an explicit resolution policy is applied.
