@@ -58,15 +58,23 @@ describe('compound backup', () => {
     await db.put('accounts', card)
     await db.put('accounts', bank)
     await db.put('transactions', transfer)
-    const statement = {
+    const firstStatement = {
       ...newRecordMetadata(), id: 'backup-card-statement', accountId: card.id, currency: 'TRY' as const,
       closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
       statementBalanceMinorUnits: 80000, actualMinimumPaymentMinorUnits: 16000,
-      payments: [{ transactionId: transfer.id, amountMinorUnits: 25000, paidAt: transfer.occurredAt }]
+      payments: [{ transactionId: transfer.id, amountMinorUnits: 10000, paidAt: transfer.occurredAt }]
     }
-    await new IndexedDbCardStatementRepository().save(statement)
+    const secondStatement = {
+      ...newRecordMetadata(), id: 'backup-card-statement-next', accountId: card.id, currency: 'TRY' as const,
+      closingDate: '2026-12-16', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 50000, actualMinimumPaymentMinorUnits: 10000,
+      payments: [{ transactionId: transfer.id, amountMinorUnits: 15000, paidAt: transfer.occurredAt }]
+    }
+    const statementRepository = new IndexedDbCardStatementRepository()
+    await statementRepository.save(firstStatement)
+    await statementRepository.save(secondStatement)
     const backup = await createCompoundBackup()
-    expect(validateCompoundBackup(backup).data.cardStatements).toEqual([statement])
+    expect(validateCompoundBackup(backup).data.cardStatements).toEqual([firstStatement, secondStatement])
   })
 
 
