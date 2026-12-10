@@ -45,6 +45,7 @@ function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
       icon: typeof category.icon === 'string' ? category.icon : 'shapes',
       sortOrder: Number.isSafeInteger(category.sortOrder) ? Number(category.sortOrder) : 100,
       archivedAt: typeof category.archivedAt === 'string' ? category.archivedAt : category.deleted_at,
+      deleted_at: null,
       isSystem: category.isSystem === true
     })) as FinancialCategory[]
     const byName = new Map<string, string>()
@@ -102,7 +103,19 @@ function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
         if (!cursor) return
         const entry = cursor.value as SyncOutboxEntry
         const record = entry.record as unknown as Record<string, unknown>
-        if (entry.recordType === 'transactions' || entry.recordType === 'budgets' || entry.recordType === 'recurringTransactions') {
+        if (entry.recordType === 'categories') {
+          entry.record = {
+            ...record,
+            parentId: typeof record.parentId === 'string' ? record.parentId : null,
+            color: typeof record.color === 'string' ? record.color : '#9299A3',
+            icon: typeof record.icon === 'string' ? record.icon : 'shapes',
+            sortOrder: Number.isSafeInteger(record.sortOrder) ? Number(record.sortOrder) : 100,
+            archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : typeof record.deleted_at === 'string' ? record.deleted_at : null,
+            deleted_at: null,
+            isSystem: record.isSystem === true
+          } as unknown as SyncOutboxEntry['record']
+          cursor.update(entry)
+        } else if (entry.recordType === 'transactions' || entry.recordType === 'budgets' || entry.recordType === 'recurringTransactions') {
           const kind = entry.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
           if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = resolve(record.categoryId, kind)
           cursor.update(entry)
