@@ -34,6 +34,8 @@ import { IndexedDbAllocationRepository } from '../infrastructure/database/alloca
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
+import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
+import { getInstallmentPaidMinorUnits } from '../domain/installment-plan'
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
@@ -80,6 +82,7 @@ const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
 const recurringRepo = new IndexedDbRecurringTransactionRepository()
 const exchangeRateRepo = new IndexedDbExchangeRateRepository()
+const installmentReconciliationRepo = new IndexedDbInstallmentReconciliationRepository()
 
 function App() {
   const { categories: customCategories, reloadCategories, saveCategory: persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
@@ -905,9 +908,19 @@ function App() {
 
   async function updateInstallmentStatus(transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') {
     if (!transaction.installmentPlan) return
+    const target = transaction.installmentPlan.installments[index]
+    if (status === 'paid' && target.payments?.length && getInstallmentPaidMinorUnits(target) < target.amountMinorUnits) {
+      throw new TypeError('Kısmi transfer eşleştirmesi bulunan taksit, kalan tutar ödenmeden tamamen ödendi işaretlenemez.')
+    }
     const installments = transaction.installmentPlan.installments.map((item, itemIndex) => itemIndex === index ? { ...item, status, paidAt: status === 'paid' ? new Date().toISOString() : null } : item)
     await transactionRepo.save({ ...transaction, installmentPlan: { ...transaction.installmentPlan, installments }, updated_at: new Date().toISOString() })
     await reload()
+  }
+
+  async function reconcileInstallmentPayment(payment: FinancialTransaction) {
+    const result = await installmentReconciliationRepo.reconcilePayment(payment.id)
+    await reload()
+    return result
   }
 
   async function deleteTransaction(id: string) {
@@ -1306,6 +1319,7 @@ function App() {
             onDueOnChange={setObligationDueOn}
             onAccountChange={setObligationAccount}
             onUpdateInstallment={(transaction, index, status) => void updateInstallmentStatus(transaction, index, status)}
+            onReconcileInstallmentPayment={reconcileInstallmentPayment}
             onUpdateObligation={(item, status) => void updateObligationStatus(item, status)}
             onDeleteObligation={id => void deleteObligation(id)}
             onSaveTransaction={async item => { await transactionRepo.save(item); await reload() }}
