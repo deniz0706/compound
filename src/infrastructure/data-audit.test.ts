@@ -33,7 +33,7 @@ describe('auditLocalData', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const names = ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates'] as const
+    const names = ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','cardStatements'] as const
     const tx = db.transaction(names as never, 'readwrite')
     for (const name of names) await tx.objectStore(name as never).clear()
     await tx.done
@@ -80,6 +80,31 @@ describe('auditLocalData', () => {
     await db.put('budgets', { ...budget, id: 'budget-two', amount: { minorUnits: 75000, currency: 'TRY' }, startsOn: '2026-12-15' })
     const report = await auditLocalData()
     expect(report.issues.some(issue => issue.code === 'duplicate-monthly-budget' && issue.store === 'budgets')).toBe(true)
+  })
+
+
+  it('audits card statement account links and repayment ledger references', async () => {
+    const db = await getDatabase()
+    const card: FinancialAccount = {
+      ...account, id: 'audit-card', name: 'Kart', type: 'credit',
+      statementClosingDay: 15, paymentDueDay: 25, minimumPaymentPercent: 20
+    }
+    await db.put('accounts', card)
+    const repayment: FinancialTransaction = {
+      ...transaction, id: 'audit-card-repayment', kind: 'transfer', title: 'Kart ödemesi',
+      categoryId: null, accountId: account.id, destinationAccountId: card.id,
+      amount: { minorUnits: 5000, currency: 'TRY' }, occurredAt: '2026-12-20T08:00:00.000Z'
+    }
+    await db.put('transactions', repayment)
+    await db.put('cardStatements', {
+      ...metadata, id: 'audit-card-statement', accountId: card.id, currency: 'TRY',
+      closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 10000, actualMinimumPaymentMinorUnits: 2000,
+      payments: [{ transactionId: repayment.id, amountMinorUnits: 5000, paidAt: repayment.occurredAt }]
+    })
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.store === 'cardStatements' && issue.code === 'invalid-card-statement-payment')).toBe(false)
+    expect(report.issues.some(issue => issue.store === 'cardStatements' && issue.code === 'invalid-card-statement-account')).toBe(false)
   })
 
   it('detects duplicate recurring occurrences and duplicate exchange snapshots', async () => {
