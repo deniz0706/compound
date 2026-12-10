@@ -9,8 +9,6 @@ import { calculateReconciliation } from '../../domain/reconciliation'
 import { buildLatestCardStatement } from '../../domain/card-statement'
 import { suggestCardPayment } from '../../domain/card-payment-suggestion'
 import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
-import type { RecurringTransaction } from '../../domain/recurring-transaction'
-import { localDateString } from '../../domain/date'
 
 interface Props {
  accounts:FinancialAccount[]
