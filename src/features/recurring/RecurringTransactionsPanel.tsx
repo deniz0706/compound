@@ -51,6 +51,8 @@ interface RecurringTransactionsPanelProps {
   onRecord: (item: RecurringTransaction) => void
   recordingId: string | null
   recordAmount: string
+  recordDate: string
+  onRecordDateChange: (value: string) => void
   onRecordAmountChange: (value: string) => void
   onConfirmRecord: (item: RecurringTransaction) => void
   onCancelRecord: () => void
@@ -67,7 +69,7 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
     categoryId, frequency, interval, startDate, endDate, onAdd, onCloseForm, onSubmit,
     onTitleChange, onAmountChange, onAccountChange, onKindChange, onDestinationChange,
     onAutoPostChange, onCategoryChange, onFrequencyChange, onIntervalChange,
-    onStartDateChange, onEndDateChange, onRecordAllDue, onRecord, recordingId, recordAmount, onRecordAmountChange, onConfirmRecord, onCancelRecord, onSkip, onEdit,
+    onStartDateChange, onEndDateChange, onRecordAllDue, onRecord, recordingId, recordAmount, recordDate, onRecordDateChange, onRecordAmountChange, onConfirmRecord, onCancelRecord, onSkip, onEdit,
     onToggle, onDelete
   } = props
 
@@ -132,7 +134,8 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
         {item.status === 'active' && <div className="recurring-due-actions"><button className="primary-button" onClick={() => onRecord(item)}>İşleme dönüştür</button><button className="secondary-button" onClick={() => onSkip(item)}>Bu dönemi atla</button></div>}
         {recordingId === item.id && <div className="recurring-due-actions recurring-post-form">
           <label>Gerçekleşen tutar ({item.amount.currency})<input inputMode="decimal" value={recordAmount} onChange={event => onRecordAmountChange(event.target.value)} aria-label={item.title + ' gerçekleşen tutar'} /></label>
-          <p className="field-hint">Tahmin ettiğin tutardan farklıysa burada gerçek tutarı gir. Planın sonraki dönemlerdeki tutarı değişmez.</p>
+          <label>Gerçekleşme tarihi<input type="date" value={recordDate} onChange={event => onRecordDateChange(event.target.value)} required aria-label={item.title + ' gerçekleşme tarihi'} /></label>
+          <p className="field-hint">Tutarı ve tarihi gerçekleşene göre düzelt. Planın sonraki dönemlerdeki tutarı ve vade kimliği değişmez.</p>
           <button className="primary-button" onClick={() => onConfirmRecord(item)}>Gerçekleşeni kaydet</button>
           <button className="secondary-button" onClick={onCancelRecord}>Vazgeç</button>
         </div>}
