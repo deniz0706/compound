@@ -26,7 +26,6 @@ import { IndexedDbTransactionRepository } from '../infrastructure/database/trans
 import { IndexedDbCategoryRuleRepository } from '../infrastructure/database/category-rule-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { useCategories } from '../features/categories/useCategories'
-import { CategoryManager } from '../features/categories/CategoryManager'
 import { useTransactionFilters } from '../features/transactions/useTransactionFilters'
 import { useFinancialData } from '../features/finance/useFinancialData'
 import { TransactionRow } from '../features/transactions/TransactionRow'
@@ -39,11 +38,10 @@ import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exch
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
-import { StatementImportPanel } from '../features/imports/StatementImportPanel'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
-import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenancePanel'
+import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
 import { RecurringTransactionsPanel } from '../features/recurring/RecurringTransactionsPanel'
@@ -1208,12 +1206,18 @@ function App() {
               onDelete={deleteTransaction}
               onEdit={editTransaction}
             />
-            <details className="transaction-utilities">
-              <summary>İçe aktarma, otomasyon ve kategori yönetimi <span>CSV · SMS · Abonelik · Kategoriler</span></summary>
-              <div className="transaction-tools-grid">
-              <StatementImportPanel accounts={accounts} transactions={transactions} categories={customCategories} rules={categoryRules} onImport={async items => { await transactionRepo.importBatch(items); await reload() }} onUndo={async batchId => { const count = await transactionRepo.undoImportBatch(batchId); await reload(); return count }} />
-              <AccountMaintenancePanel sections={['sms','subscriptions']} accounts={accounts} transactions={transactions} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} onCreateRecurring={async suggestion => {
-                const matchingTransactions = transactions.filter(item => suggestion.transactionIds.includes(item.id)).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt))
+            <TransactionToolsPanel
+              accounts={accounts}
+              transactions={transactions}
+              categories={customCategories}
+              rules={categoryRules}
+              onImport={async items => { await transactionRepo.importBatch(items); await reload() }}
+              onUndoImport={async batchId => { const count = await transactionRepo.undoImportBatch(batchId); await reload(); return count }}
+              onSaveTransaction={async item => { await transactionRepo.save(item); await reload() }}
+              onArchiveAccount={async id => { await accountRepo.archive(id); await reload() }}
+              onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
+              onCreateRecurring={async suggestion => {
+                const matchingTransactions = transactions.filter(item => suggestion.transactionIds.includes(item.id)).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
                 const latest = matchingTransactions[matchingTransactions.length - 1]
                 if (!latest) return
                 const baseDate = new Date(latest.occurredAt)
@@ -1237,35 +1241,36 @@ function App() {
                 }
                 await recurringRepo.save(template)
                 await reload()
-              }} />
-            </div>
-              {(unassignedExpenses.length > 0 || unassignedIncomes.length > 0) && <section className="panel-card unassigned-panel">
-              <div className="panel-title"><div><h3>Kategorisizler</h3><p>Kategori atanmamış işlemleri tek seferde düzenle.</p></div><span>{unassignedExpenses.length + unassignedIncomes.length}</span></div>
-              {unassignedExpenses.length > 0 && <div className="unassigned-row"><span>Gider · {unassignedExpenses.length} işlem</span><select value={bulkExpenseCategory} onChange={event => setBulkExpenseCategory(event.target.value)}><option value="">Gider kategorisi seç</option>{customCategories.filter(item => item.kind === 'expense' && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="secondary-button" disabled={!bulkExpenseCategory} onClick={() => void applyBulkCategory(unassignedExpenses, bulkExpenseCategory)}>Uygula</button></div>}
-              {unassignedIncomes.length > 0 && <div className="unassigned-row"><span>Gelir · {unassignedIncomes.length} işlem</span><select value={bulkIncomeCategory} onChange={event => setBulkIncomeCategory(event.target.value)}><option value="">Gelir kategorisi seç</option>{customCategories.filter(item => item.kind === 'income' && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="secondary-button" disabled={!bulkIncomeCategory} onClick={() => void applyBulkCategory(unassignedIncomes, bulkIncomeCategory)}>Uygula</button></div>}
-            </section>}
-              {retroactiveRule && <section className="retroactive-rule-panel"><div><b>Geçmişe dönük kural önizlemesi</b><span>“{retroactiveRule.pattern}” ifadesiyle eşleşen {retroactiveMatches.length} kategorisiz {retroactiveRule.kind === 'expense' ? 'gider' : 'gelir'} bulundu. Mevcut kategorili işlemler değiştirilmez.</span></div><div className="form-actions"><button className="secondary-button" onClick={() => setRetroactiveRule(null)}>Vazgeç</button><button className="primary-button" disabled={!retroactiveMatches.length} onClick={() => void applyRetroactiveRule()}>Eşleşenleri kategorilendir</button></div></section>}
-              <CategoryManager
-              categories={customCategories}
-              showForm={showCategoryForm}
+              }}
+              unassignedExpenses={unassignedExpenses}
+              unassignedIncomes={unassignedIncomes}
+              bulkExpenseCategory={bulkExpenseCategory}
+              onBulkExpenseCategoryChange={setBulkExpenseCategory}
+              bulkIncomeCategory={bulkIncomeCategory}
+              onBulkIncomeCategoryChange={setBulkIncomeCategory}
+              onApplyBulkCategory={(items, categoryId) => void applyBulkCategory(items, categoryId)}
+              retroactiveRule={retroactiveRule}
+              retroactiveMatches={retroactiveMatches}
+              onDismissRetroactiveRule={() => setRetroactiveRule(null)}
+              onApplyRetroactiveRule={() => void applyRetroactiveRule()}
+              showCategoryForm={showCategoryForm}
               editingCategoryId={editingCategoryId}
-              onToggleForm={toggleCategoryForm}
-              name={categoryName}
-              onNameChange={setCategoryName}
-              kind={categoryKind}
-              onKindChange={value => { setCategoryKind(value); setCategoryParentId('') }}
-              parentId={categoryParentId}
-              onParentChange={setCategoryParentId}
-              color={categoryColor}
-              onColorChange={setCategoryColor}
-              icon={categoryIcon}
-              onIconChange={setCategoryIcon}
-              onSubmit={saveCategory}
-              onEdit={editCategory}
-              onMerge={id => void mergeCategory(id)}
-              onArchive={id => void deleteCategory(id)}
+              onToggleCategoryForm={toggleCategoryForm}
+              categoryName={categoryName}
+              onCategoryNameChange={setCategoryName}
+              categoryKind={categoryKind}
+              onCategoryKindChange={value => { setCategoryKind(value); setCategoryParentId('') }}
+              categoryParentId={categoryParentId}
+              onCategoryParentChange={setCategoryParentId}
+              categoryColor={categoryColor}
+              onCategoryColorChange={setCategoryColor}
+              categoryIcon={categoryIcon}
+              onCategoryIconChange={setCategoryIcon}
+              onSubmitCategory={saveCategory}
+              onEditCategory={editCategory}
+              onMergeCategory={id => void mergeCategory(id)}
+              onArchiveCategory={id => void deleteCategory(id)}
             />
-            </details>
           </>}
 
 
