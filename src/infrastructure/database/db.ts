@@ -7,6 +7,7 @@ import type { FinancialObligation } from '../../domain/obligation'
 import type { AllocationRule } from '../../domain/allocation'
 import type { CapitalGoal } from '../../domain/capital-goal'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
+import type { ExchangeRate } from '../../domain/exchange-rate'
 
 interface CompoundDB extends DBSchema {
   transactions: {
@@ -45,10 +46,15 @@ interface CompoundDB extends DBSchema {
     value: FinancialObligation
     indexes: { 'by-updated-at': string; 'by-due-on': string }
   }
+  exchangeRates: {
+    key: string
+    value: ExchangeRate
+    indexes: { 'by-effective-at': string; 'by-pair': [string, string] }
+  }
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 8
+const DATABASE_VERSION = 9
 
 let databasePromise: Promise<IDBPDatabase<CompoundDB>> | undefined
 
@@ -84,6 +90,11 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
         if (oldVersion < 6) {
           const allocationRules = database.createObjectStore('allocationRules', { keyPath: 'id' })
           allocationRules.createIndex('by-updated-at', 'updated_at')
+        }
+        if (oldVersion < 9) {
+          const exchangeRates = database.createObjectStore('exchangeRates', { keyPath: 'id' })
+          exchangeRates.createIndex('by-effective-at', 'effectiveAt')
+          exchangeRates.createIndex('by-pair', ['baseCurrency', 'quoteCurrency'])
         }
         if (oldVersion < 5) {
           const obligations = database.createObjectStore('obligations', { keyPath: 'id' })
