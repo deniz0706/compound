@@ -35,6 +35,13 @@ describe('buildCashflowForecast',()=>{
   const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[cardObligation],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:15})[0]
   expect(result.events.filter(item=>item.source==='card-statement')).toHaveLength(0)
  })
+ it('includes one-time expected income in cashflow without treating it as recorded money',()=>{
+  const oneOff={...recurring('freelance','income',450000,'bank','2026-12-18'),frequency:'once' as const}
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[],recurring:[oneOff],obligations:[],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:15})[0]
+  expect(result.startingBalanceMinorUnits).toBe(100000)
+  expect(result.events).toContainEqual(expect.objectContaining({date:'2026-12-18',title:'freelance',amountMinorUnits:450000,direction:'in',source:'one-time',kind:'income'}))
+  expect(result.days.find(day=>day.date==='2026-12-18')?.closingBalanceMinorUnits).toBe(550000)
+ })
  it('moves future recurring credit-card charges to the estimated statement payment date',()=>{
   const card=account('card','credit',0,{statementClosingDay:10,paymentDueDay:20})
   const template=recurring('streaming','expense',12000,'card','2027-01-05')
