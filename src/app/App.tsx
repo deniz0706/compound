@@ -873,11 +873,14 @@ function App() {
     await reload()
   }
 
+  let minimumTransactionMinorUnits: number | null = null
+  let maximumTransactionMinorUnits: number | null = null
+  try { if(transactionMinAmount.trim()) minimumTransactionMinorUnits=parseMoneyInput(transactionMinAmount,'TRY').minorUnits } catch { /* Incomplete input does not crash the screen. */ }
+  try { if(transactionMaxAmount.trim()) maximumTransactionMinorUnits=parseMoneyInput(transactionMaxAmount,'TRY').minorUnits } catch { /* Incomplete input does not crash the screen. */ }
   const { recent, filteredTransactions } = useTransactionFilters(transactions, accounts, customCategories, {
     search: transactionSearch, kind: transactionKindFilter, accountId: transactionAccountFilter,
     fromDate: transactionFromDate || undefined, toDate: transactionToDate || undefined,
-    minimumMinorUnits: transactionMinAmount ? parseMoneyInput(transactionMinAmount,'TRY').minorUnits : null,
-    maximumMinorUnits: transactionMaxAmount ? parseMoneyInput(transactionMaxAmount,'TRY').minorUnits : null
+    minimumMinorUnits: minimumTransactionMinorUnits, maximumMinorUnits: maximumTransactionMinorUnits
   })
   const transactionPageResult = paginate(filteredTransactions,transactionPage,50)
 
@@ -1101,12 +1104,16 @@ function App() {
             />
             {transactions.length ? <>
               <div className="transaction-filters">
-                <label className="search-field"><span>İşlem ara</span><input type="search" value={transactionSearch} onChange={event => setTransactionSearch(event.target.value)} placeholder="İsim, kategori veya hesap..." /></label>
-                <label><span>Tür</span><select value={transactionKindFilter} onChange={event => setTransactionKindFilter(event.target.value as 'all' | TransactionKind)}><option value="all">Tüm işlemler</option><option value="income">Gelir</option><option value="expense">Gider</option><option value="transfer">Transfer</option></select></label>
-                <label><span>Hesap</span><select value={transactionAccountFilter} onChange={event => setTransactionAccountFilter(event.target.value)}><option value="all">Tüm hesaplar</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+                <label className="search-field"><span>İşlem ara</span><input type="search" value={transactionSearch} onChange={event => {setTransactionSearch(event.target.value);setTransactionPage(1)}} placeholder="İsim, kategori veya hesap..." /></label>
+                <label><span>Tür</span><select value={transactionKindFilter} onChange={event => {setTransactionKindFilter(event.target.value as 'all' | TransactionKind);setTransactionPage(1)}}><option value="all">Tüm işlemler</option><option value="income">Gelir</option><option value="expense">Gider</option><option value="transfer">Transfer</option></select></label>
+                <label><span>Hesap</span><select value={transactionAccountFilter} onChange={event => {setTransactionAccountFilter(event.target.value);setTransactionPage(1)}}><option value="all">Tüm hesaplar</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+                <label><span>Başlangıç tarihi</span><input type="date" value={transactionFromDate} onChange={event=>{setTransactionFromDate(event.target.value);setTransactionPage(1)}} /></label>
+                <label><span>Bitiş tarihi</span><input type="date" value={transactionToDate} onChange={event=>{setTransactionToDate(event.target.value);setTransactionPage(1)}} /></label>
+                <label><span>En az tutar (TRY)</span><input inputMode="decimal" value={transactionMinAmount} onChange={event=>{setTransactionMinAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
+                <label><span>En fazla tutar (TRY)</span><input inputMode="decimal" value={transactionMaxAmount} onChange={event=>{setTransactionMaxAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
               </div>
-              <div className="panel-card transaction-list">{filteredTransactions.length ? filteredTransactions.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} categories={customCategories} onDelete={deleteTransaction} onEdit={editTransaction} />) : <EmptyState icon={<ArrowLeftRight size={21} />} title="Eşleşen işlem bulunamadı" detail="Arama veya filtrelerini değiştirerek tekrar dene." />}</div>
-              <p className="result-count">{filteredTransactions.length} / {transactions.length} işlem gösteriliyor</p>
+              <div className="panel-card transaction-list">{filteredTransactions.length ? transactionPageResult.items.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} categories={customCategories} onDelete={deleteTransaction} onEdit={editTransaction} />) : <EmptyState icon={<ArrowLeftRight size={21} />} title="Eşleşen işlem bulunamadı" detail="Arama veya filtrelerini değiştirerek tekrar dene." />}</div>
+              <div className="transaction-pagination"><span>{filteredTransactions.length} işlem · Sayfa {transactionPageResult.page}/{transactionPageResult.totalPages}</span><div><button type="button" className="secondary-button" disabled={transactionPageResult.page<=1} onClick={()=>setTransactionPage(value=>Math.max(1,value-1))}>Önceki</button><button type="button" className="secondary-button" disabled={transactionPageResult.page>=transactionPageResult.totalPages} onClick={()=>setTransactionPage(value=>Math.min(transactionPageResult.totalPages,value+1))}>Sonraki</button></div></div>
             </> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />}
           </>}
 
