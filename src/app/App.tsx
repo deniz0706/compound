@@ -7,8 +7,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, Circle
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
-import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
-import { buildLatestCardStatement } from '../domain/card-statement'
+import { calculateAccountBalance, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { getDueRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
@@ -42,6 +41,7 @@ import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-pr
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 import { StatementImportPanel } from '../features/imports/StatementImportPanel'
+import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenancePanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
@@ -70,13 +70,6 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'growth', label: 'Büyüme simülatörü', icon: TrendingUp }
 ]
 
-const accountTypes: { value: AccountType; label: string }[] = [
-  { value: 'cash', label: 'Nakit' },
-  { value: 'bank', label: 'Banka hesabı' },
-  { value: 'savings', label: 'Birikim' },
-  { value: 'investment', label: 'Yatırım' },
-  { value: 'credit', label: 'Kredi kartı' }
-]
 
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
@@ -1097,19 +1090,34 @@ function App() {
             onDelete={id => void deleteExchangeRate(id)}
           />}
 
-          {tab === 'accounts' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>Hesapların</h2><p>Nakit, banka ve birikim hesaplarını tek yerde takip et.</p></div><button className="primary-button" onClick={() => { setShowAccountForm(value => !value); setShowTransactionForm(false) }}><Plus size={16} /> Hesap ekle</button></div>
-            {showAccountForm && <form className="entry-form" onSubmit={saveAccount}>
-              <div className="form-heading"><div><h3>Yeni hesap</h3><p>Hesabın başlangıç bakiyesini gir.</p></div><button type="button" className="icon-button" onClick={() => setShowAccountForm(false)}><X size={17} /></button></div>
-              <label>Hesap adı<input value={accountName} onChange={event => setAccountName(event.target.value)} placeholder="Örn. Ana banka hesabım" required maxLength={50} /></label>
-              <div className="form-row"><label>Hesap türü<select value={accountType} onChange={event => setAccountType(event.target.value as AccountType)}>{accountTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label><label>Para birimi<select value={accountCurrency} onChange={event => setAccountCurrency(event.target.value)}><option value="TRY">TRY · Türk lirası</option><option value="USD">USD · Amerikan doları</option><option value="EUR">EUR · Euro</option></select></label></div>
-              <label>{accountType === 'credit' ? 'Mevcut kart borcu' : 'Açılış bakiyesi'}<input inputMode="decimal" value={accountOpening} onChange={event => setAccountOpening(event.target.value)} placeholder="0,00" required /></label>
-              {accountType === 'credit' && <><div className="form-row"><label>Ekstre kesim günü (1–28)<input type="number" min="1" max="28" value={cardClosingDay} onChange={event => setCardClosingDay(event.target.value)} required /></label><label>Son ödeme günü (1–28)<input type="number" min="1" max="28" value={cardDueDay} onChange={event => setCardDueDay(event.target.value)} required /></label></div><label>Asgari ödeme oranı (%)<input type="number" min="0.01" max="100" step="0.01" value={cardMinimumPercent} onChange={event => setCardMinimumPercent(event.target.value)} required /></label><p className="field-hint">Bu oran tahmin içindir; bankanın ekstrede bildirdiği gerçek asgari tutar esas alınmalı.</p></>}
-              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAccountForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Hesabı kaydet</button></div>
-            </form>}
-            {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label}{account.archivedAt ? ' · ARŞİVLİ' : ''} · {account.type === 'credit' ? `Kesim ${account.statementClosingDay ?? '—'} · Son ödeme ${account.paymentDueDay ?? '—'} (${account.paymentDueDay ? getNextCardPaymentDate(account.paymentDueDay) : 'tarih yok'}) · Asgari %${account.minimumPaymentPercent ?? '—'} · Tahmini asgari ${formatMoney(createMoney(estimateMinimumCardPayment(Math.max(0, calculateAccountBalance(account, transactions)), account.minimumPaymentPercent) ?? 0, account.openingBalance.currency))}` : 'Açılış'} {formatMoney(account.openingBalance)}</span>{account.type === 'credit' && (() => { const statement = buildLatestCardStatement(account, transactions); return statement ? <small className="account-statement-summary">Son ekstre ({statement.closingDate}) · {formatMoney(createMoney(statement.statementBalanceMinorUnits, statement.currency))} · Son ödeme {statement.paymentDueDate}</small> : null })()}</div><strong>{formatMoney(createMoney(Math.abs(calculateAccountBalance(account, transactions)), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{calculateAccountBalance(account, transactions) < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong>{account.archivedAt ? <button className="subtle-button" onClick={() => void restoreAccount(account.id)}>Geri yükle</button> : <button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını arşivle'}><Trash2 size={16} /></button>}</article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
-            <AccountMaintenancePanel sections={['reconciliation','archive']} accounts={accounts} transactions={transactions} onDeletePermanently={permanentlyDeleteAccount} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} onCreateRecurring={async () => {}} />
-          </>}
+          {tab === 'accounts' && !loading && <AccountsPanel
+            accounts={accounts}
+            transactions={transactions}
+            showAccountForm={showAccountForm}
+            onToggleAccountForm={() => { setShowAccountForm(value => !value); setShowTransactionForm(false) }}
+            onCloseAccountForm={() => setShowAccountForm(false)}
+            onSubmit={saveAccount}
+            accountName={accountName}
+            onAccountNameChange={setAccountName}
+            accountType={accountType}
+            onAccountTypeChange={setAccountType}
+            accountCurrency={accountCurrency}
+            onAccountCurrencyChange={setAccountCurrency}
+            accountOpening={accountOpening}
+            onAccountOpeningChange={setAccountOpening}
+            cardClosingDay={cardClosingDay}
+            onCardClosingDayChange={setCardClosingDay}
+            cardDueDay={cardDueDay}
+            onCardDueDayChange={setCardDueDay}
+            cardMinimumPercent={cardMinimumPercent}
+            onCardMinimumPercentChange={setCardMinimumPercent}
+            onRestore={id => void restoreAccount(id)}
+            onArchive={id => void deleteAccount(id)}
+            onDeletePermanently={id => void permanentlyDeleteAccount(id)}
+            onSaveTransaction={async item => { await transactionRepo.save(item); await reload() }}
+            onArchiveAccount={async id => { await accountRepo.archive(id); await reload() }}
+            onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
+          />}
 
           {tab === 'transactions' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
