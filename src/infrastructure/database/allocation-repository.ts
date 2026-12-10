@@ -1,13 +1,14 @@
 import type { AllocationRule } from '../../domain/allocation'
 import { validateAllocationRule } from '../../domain/allocation'
 import { markDeleted } from '../../domain/record'
+import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbAllocationRepository {
   async save(rule: AllocationRule): Promise<void> {
     validateAllocationRule(rule)
     const database = await getDatabase()
-    await database.put('allocationRules', rule)
+    await persistLocalMutation('allocationRules', rule)
   }
 
   async findActive(): Promise<AllocationRule[]> {
