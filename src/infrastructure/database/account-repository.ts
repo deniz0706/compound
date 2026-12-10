@@ -25,13 +25,23 @@ export class IndexedDbAccountRepository {
   /** Archives without deleting history or breaking transaction references. */
   async archive(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'recurringTransactions', 'syncOutbox'], 'readwrite')
     const store = tx.objectStore('accounts')
     const account = await store.get(id)
     if (!account || account.deleted_at !== null || account.archivedAt != null) { await tx.done; return }
     const archived = { ...account, archivedAt: now.toISOString(), updated_at: now.toISOString() }
     await store.put(archived)
-    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('accounts', archived, account, now))
+    const outbox = tx.objectStore('syncOutbox')
+    await outbox.add(createSyncOutboxEntry('accounts', archived, account, now))
+    const recurringStore = tx.objectStore('recurringTransactions')
+    const recurring = await recurringStore.getAll()
+    for (const item of recurring) {
+      if (item.deleted_at === null && item.status === 'active' && (item.accountId === id || item.destinationAccountId === id)) {
+        const paused = { ...item, status: 'paused' as const, updated_at: now.toISOString() }
+        await recurringStore.put(paused)
+        await outbox.add(createSyncOutboxEntry('recurringTransactions', paused, item, now))
+      }
+    }
     await tx.done
   }
 
