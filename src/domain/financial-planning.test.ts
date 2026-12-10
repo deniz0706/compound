@@ -23,6 +23,13 @@ describe('buildCashflowForecast',()=>{
   expect(result.events.filter(item=>item.date==='2026-12-12'&&item.direction==='out')).toHaveLength(1)
   expect(result.days.find(day=>day.date==='2026-12-12')?.closingBalanceMinorUnits).toBe(70000)
  })
+ it('uses the one-off expected income date as the daily-spendable planning horizon',()=>{
+  const oneOff={...recurring('commission','income',450000,'bank','2026-12-18'),frequency:'once' as const}
+  const forecast=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[],recurring:[oneOff],obligations:[],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:30})[0]
+  const nextIncome=forecast.events.find(event=>event.kind==='income'&&event.currency==='TRY')
+  expect(nextIncome?.date).toBe('2026-12-18')
+  expect(calculateDailySpendable(100000,new Date('2026-12-10T12:00:00+03:00'),nextIncome?.date??null)).toMatchObject({daysRemaining:9,periodEnd:'2026-12-18',minorUnits:11111})
+ })
  it('adds card statement due date as a projected cash outflow',()=>{
   const card=account('card','credit',25000,{statementClosingDay:10,paymentDueDay:20})
   const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:45})[0]
