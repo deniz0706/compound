@@ -101,3 +101,45 @@ export function buildLatestCardStatement(
     minimumPaymentMinorUnits
   }
 }
+
+/** Builds the latest closed statement and prior cycles from the ledger.
+ * Each period is recalculated from opening balance plus movements through its
+ * own closing date, so a repayment affects later statements only once.
+ */
+export function buildCardStatementHistory(
+  account: FinancialAccount,
+  transactions: FinancialTransaction[],
+  count = 6,
+  referenceDate = new Date()
+): CardStatementSummary[] {
+  if (account.type !== 'credit') throw new TypeError('A card statement requires a credit account.')
+  if (!Number.isInteger(count) || count < 1 || count > 24) throw new RangeError('Statement history count must be between 1 and 24.')
+  if (account.statementClosingDay == null || account.paymentDueDay == null) return []
+  const latest = getLatestClosedCardStatementPeriod(account.statementClosingDay, account.paymentDueDay, referenceDate)
+  if (!latest) return []
+  const createdOn = account.created_at.slice(0, 10)
+
+  return Array.from({ length: count }, (_, index) => {
+    const close = shiftMonth(new Date(latest.closingDate + 'T12:00:00.000Z'), -index)
+    const previous = shiftMonth(new Date(latest.closingDate + 'T12:00:00.000Z'), -index - 1)
+    const due = shiftMonth(new Date(latest.closingDate + 'T12:00:00.000Z'), -index + 1)
+    const closingDate = monthDay(close.year, close.month, account.statementClosingDay!)
+    const previousClosingDate = monthDay(previous.year, previous.month, account.statementClosingDay!)
+    const paymentDueDate = monthDay(due.year, due.month, account.paymentDueDay!)
+    if (closingDate < createdOn) return null
+    const statementBalanceMinorUnits = calculateCardStatementBalance(account, transactions, closingDate)
+    const minimumPaymentMinorUnits = account.minimumPaymentPercent == null
+      ? null
+      : Math.ceil(Math.max(0, statementBalanceMinorUnits) * account.minimumPaymentPercent / 100)
+    if (minimumPaymentMinorUnits !== null && !Number.isSafeInteger(minimumPaymentMinorUnits)) throw new RangeError('Minimum payment exceeds the safe integer range.')
+    return {
+      accountId: account.id,
+      currency: account.openingBalance.currency,
+      closingDate,
+      previousClosingDate,
+      paymentDueDate,
+      statementBalanceMinorUnits,
+      minimumPaymentMinorUnits
+    }
+  }).filter((item): item is CardStatementSummary => item !== null)
+}
