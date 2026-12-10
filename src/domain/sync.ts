@@ -16,6 +16,7 @@ export interface PendingSyncMutation<T extends RecordMetadata = RecordMetadata> 
 
 export interface RemoteSyncSnapshot<T extends RecordMetadata = RecordMetadata> {
   revision: number
+  lastOperationId: string | null
   record: T
 }
 
@@ -67,7 +68,7 @@ export function resolveSyncMutation<T extends RecordMetadata>(
   }
   if (!Number.isSafeInteger(remote.revision) || remote.revision < 1) throw new RangeError('Remote revision must be a positive safe integer.')
   if (remote.record.id !== mutation.recordId) throw new TypeError('Remote snapshot record ID does not match the mutation.')
-  if (remote.record.updated_at === mutation.record.updated_at) {
+  if (remote.lastOperationId === mutation.operationId && remote.record.updated_at === mutation.record.updated_at) {
     return { kind: 'already-applied', revision: remote.revision }
   }
   if (mutation.baseUpdatedAt !== null && remote.record.updated_at === mutation.baseUpdatedAt) {
