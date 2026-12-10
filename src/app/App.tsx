@@ -1006,7 +1006,31 @@ function App() {
           {tab === 'transactions' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
             <StatementImportPanel accounts={accounts} transactions={transactions} categories={customCategories} rules={categoryRules} onImport={async items => { await transactionRepo.importBatch(items); await reload() }} onUndo={async batchId => { const count = await transactionRepo.undoImportBatch(batchId); await reload(); return count }} />
-            <AccountMaintenancePanel accounts={accounts} transactions={transactions} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} />
+            <AccountMaintenancePanel accounts={accounts} transactions={transactions} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} onCreateRecurring={async suggestion => {
+              const latest = transactions.filter(item => suggestion.transactionIds.includes(item.id)).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt)).at(-1)
+              if (!latest) return
+              const baseDate = new Date(latest.occurredAt)
+              const anchorDay = baseDate.getDate()
+              let monthOffset = 1
+              let nextDate = new Date(baseDate)
+              do {
+                const monthIndex = baseDate.getMonth() + monthOffset
+                const year = baseDate.getFullYear() + Math.floor(monthIndex / 12)
+                const month = monthIndex % 12
+                nextDate = new Date(year, month, Math.min(anchorDay, new Date(year, month + 1, 0).getDate()), 12)
+                monthOffset += 1
+              } while (localDateString(nextDate) < localDateString())
+              const template: RecurringTransaction = {
+                ...newRecordMetadata(), title: suggestion.title, kind: 'expense',
+                amount: createMoney(suggestion.typicalAmountMinorUnits, suggestion.currency),
+                accountId: suggestion.accountId, destinationAccountId: null, categoryId: null,
+                autoPost: false, frequency: 'monthly', interval: 1,
+                nextDueOn: localDateString(nextDate), anchorDay, anchorMonth: baseDate.getMonth() + 1,
+                endDate: null, status: 'active', note: 'İşlem geçmişinden tespit edilen abonelik önerisi.'
+              }
+              await recurringRepo.save(template)
+              await reload()
+            }} />
             {showTransactionForm && <form className="entry-form" onSubmit={saveTransaction}>
               <div className="form-heading"><div><h3>{editingTransactionId ? 'İşlemi düzenle' : 'Yeni işlem'}</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
               {quickAddMode && !editingTransactionId ? <div className="quick-add-heading"><span>Hızlı ekle · son kullanılan hesap ve bugün seçili</span><button type="button" className="text-button" onClick={() => setQuickAddMode(false)}>Tam forma geç</button></div> : <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => { setEntryKind('expense'); setEntryCategory('') }}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => { setEntryKind('income'); setEntryCategory('') }}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => { setEntryKind('transfer'); setEntryCategory('') }}><ArrowLeftRight size={16} /> Transfer</button></div>}
