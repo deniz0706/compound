@@ -14,6 +14,25 @@ afterAll(async()=>closeDatabaseForTests())
 beforeEach(async()=>{await closeDatabaseForTests();const db=await getDatabase();const tx=db.transaction(['accounts','categories','recurringTransactions','transactions','syncOutbox'],'readwrite');for(const name of ['accounts','categories','recurringTransactions','transactions','syncOutbox'] as const)await tx.objectStore(name).clear();await tx.done;await db.put('accounts',account);for(const item of createSystemCategories())await db.put('categories',item)})
 describe('recurring repository',()=>{
  it('creates a transaction and advances template atomically',async()=>{const db=await getDatabase();const repo=new IndexedDbRecurringTransactionRepository();await repo.save(template);await repo.recordNextDue(template.id,occurrence);expect((await db.get('transactions',occurrence.id))?.recurringOccurrenceDate).toBe('2026-12-15');expect((await db.get('recurringTransactions',template.id))?.nextDueOn).toBe('2027-01-15');expect(await db.getAll('syncOutbox')).toHaveLength(3)})
+ it('allows recurring card expenses but keeps card accounts out of recurring income and transfers', async () => {
+  const db = await getDatabase()
+  const repo = new IndexedDbRecurringTransactionRepository()
+  const card = { ...account, id: 'rec-card', type: 'credit' as const }
+  await db.put('accounts', card)
+  await expect(repo.save({ ...template, id: 'card-expense', accountId: card.id })).resolves.toBeUndefined()
+  await expect(repo.save({ ...template, id: 'card-income', kind: 'income', accountId: card.id })).rejects.toThrow()
+ })
+ it('records recurring transfers with both account references', async () => {
+  const db = await getDatabase()
+  const repo = new IndexedDbRecurringTransactionRepository()
+  const destination = { ...account, id: 'rec-destination', name: 'Birikim' }
+  await db.put('accounts', destination)
+  const transferTemplate: RecurringTransaction = { ...template, id: 'rec-transfer', title: 'Aylık birikim', kind: 'transfer', categoryId: null, destinationAccountId: destination.id }
+  const transferOccurrence: FinancialTransaction = { ...occurrence, id: 'rec-transfer-tx', kind: 'transfer', title: transferTemplate.title, categoryId: null, destinationAccountId: destination.id, recurringTemplateId: transferTemplate.id }
+  await repo.save(transferTemplate)
+  await repo.recordNextDue(transferTemplate.id, transferOccurrence)
+  expect((await db.get('transactions', transferOccurrence.id))?.destinationAccountId).toBe(destination.id)
+ })
  it('rejects category labels instead of stable category IDs',async()=>{const repo=new IndexedDbRecurringTransactionRepository(),db=await getDatabase();await expect(repo.save({...template,id:'legacy-category-template',categoryId:'Konut'})).rejects.toThrow('category');expect(await db.get('recurringTransactions','legacy-category-template')).toBeUndefined()})
  it('prevents duplicate generation',async()=>{const repo=new IndexedDbRecurringTransactionRepository(),db=await getDatabase();await repo.save(template);await repo.recordNextDue(template.id,occurrence);await expect(repo.recordNextDue(template.id,{...occurrence,id:'duplicate'})).rejects.toThrow();expect((await db.getAll('transactions')).filter(x=>x.recurringTemplateId===template.id)).toHaveLength(1)})
  it('skips a due date without a transaction',async()=>{const repo=new IndexedDbRecurringTransactionRepository();await repo.save(template);await repo.skipNextDue(template.id);const db=await getDatabase();expect((await db.get('recurringTransactions',template.id))?.nextDueOn).toBe('2027-01-15')})
