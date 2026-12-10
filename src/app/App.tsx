@@ -1004,7 +1004,7 @@ function App() {
 
           {tab === 'transactions' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
-            <StatementImportPanel accounts={accounts} transactions={transactions} onImport={async items => { await transactionRepo.importBatch(items); await reload() }} onUndo={async batchId => { const count = await transactionRepo.undoImportBatch(batchId); await reload(); return count }} />
+            <StatementImportPanel accounts={accounts} transactions={transactions} categories={customCategories} rules={categoryRules} onImport={async items => { await transactionRepo.importBatch(items); await reload() }} onUndo={async batchId => { const count = await transactionRepo.undoImportBatch(batchId); await reload(); return count }} />
             <AccountMaintenancePanel accounts={accounts} transactions={transactions} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} />
             {showTransactionForm && <form className="entry-form" onSubmit={saveTransaction}>
               <div className="form-heading"><div><h3>{editingTransactionId ? 'İşlemi düzenle' : 'Yeni işlem'}</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
