@@ -38,6 +38,17 @@ describe('recurring repository',()=>{
  it('skips a due date without a transaction',async()=>{const repo=new IndexedDbRecurringTransactionRepository();await repo.save(template);await repo.skipNextDue(template.id);const db=await getDatabase();expect((await db.get('recurringTransactions',template.id))?.nextDueOn).toBe('2027-01-15')})
 })
 describe('one-time income repository flow', () => {
+ it('records the actual received amount when it differs from the estimate, without changing the next planned amount', async () => {
+  const db = await getDatabase()
+  const repo = new IndexedDbRecurringTransactionRepository()
+  const oneTime: RecurringTransaction = { ...template, id: 'variable-income', title: 'Prim', kind: 'income', categoryId: null, frequency: 'once', nextDueOn: '2026-12-20', autoPost: false }
+  const actual: FinancialTransaction = { ...occurrence, id: 'variable-income-tx', title: oneTime.title, kind: 'income', categoryId: null, amount: { minorUnits: 72500, currency: 'TRY' }, occurredAt: '2026-12-20T09:00:00.000Z', recurringTemplateId: oneTime.id, recurringOccurrenceDate: oneTime.nextDueOn }
+  await repo.save(oneTime)
+  await repo.recordNextDue(oneTime.id, actual)
+  expect((await db.get('transactions', actual.id))?.amount.minorUnits).toBe(72500)
+  expect((await db.get('recurringTransactions', oneTime.id))?.status).toBe('completed')
+ })
+
  it('records a planned irregular income once and completes its template atomically', async () => {
   const db = await getDatabase()
   const repo = new IndexedDbRecurringTransactionRepository()
