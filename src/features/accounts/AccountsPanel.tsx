@@ -5,6 +5,7 @@ import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPayment
 import { buildCardStatementHistory, buildLatestCardStatement } from '../../domain/card-statement'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { AccountMaintenancePanel } from './AccountMaintenancePanel'
+import { CardStatementManager } from './CardStatementManager'
 
 const accountTypes: { value: AccountType; label: string }[] = [
   { value: 'cash', label: 'Nakit' },
@@ -86,7 +87,8 @@ export function AccountsPanel(props: Props) {
           <b>{account.name}</b>
           <span>{accountTypes.find(type => type.value === account.type)?.label}{account.archivedAt ? ' · ARŞİVLİ' : ''} · {account.type === 'credit' ? `Kesim ${account.statementClosingDay ?? '—'} · Son ödeme ${account.paymentDueDay ?? '—'} (${account.paymentDueDay ? getNextCardPaymentDate(account.paymentDueDay) : 'tarih yok'}) · Asgari %${account.minimumPaymentPercent ?? '—'} · Tahmini asgari ${formatMoney(createMoney(estimateMinimumCardPayment(Math.max(0, balance), account.minimumPaymentPercent) ?? 0, account.openingBalance.currency))}` : 'Açılış'} {formatMoney(account.openingBalance)}</span>
           {statement && <small className="account-statement-summary">Son ekstre ({statement.closingDate}) · {formatMoney(createMoney(statement.statementBalanceMinorUnits, statement.currency))} · Son ödeme {statement.paymentDueDate}</small>}
-          {statementHistory.length > 0 && <details className="account-statement-history"><summary>Ekstre geçmişi · {statementHistory.length} dönem</summary>{statementHistory.map(item => <div className="account-statement-history-row" key={item.closingDate}><span>{item.closingDate}</span><b>{formatMoney(createMoney(item.statementBalanceMinorUnits, item.currency))}</b><small>Asgari tahmin {item.minimumPaymentMinorUnits === null ? '—' : formatMoney(createMoney(item.minimumPaymentMinorUnits, item.currency))} · Son ödeme {item.paymentDueDate}</small></div>)}</details>}
+          {statementHistory.length > 0 && <details className="account-statement-history"><summary>Hesaplanan ekstre geçmişi · {statementHistory.length} dönem</summary>{statementHistory.map(item => <div className="account-statement-history-row" key={item.closingDate}><span>{item.closingDate}</span><b>{formatMoney(createMoney(item.statementBalanceMinorUnits, item.currency))}</b><small>Asgari tahmin {item.minimumPaymentMinorUnits === null ? '—' : formatMoney(createMoney(item.minimumPaymentMinorUnits, item.currency))} · Son ödeme {item.paymentDueDate}</small></div>)}</details>}
+          {account.type === 'credit' && <CardStatementManager account={account} transactions={transactions} />}
         </div>
         <strong>{formatMoney(createMoney(Math.abs(balance), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{balance < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong>
         {account.archivedAt ? <button className="subtle-button" onClick={() => onRestore(account.id)}>Geri yükle</button> : <button className="delete-button" onClick={() => onArchive(account.id)} aria-label={account.name + ' hesabını arşivle'}><Trash2 size={16} /></button>}
