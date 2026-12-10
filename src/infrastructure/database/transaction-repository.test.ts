@@ -78,6 +78,16 @@ describe('IndexedDbTransactionRepository', () => {
     expect((await db.getAll('syncOutbox')).filter(item => item.recordType === 'transactions')).toHaveLength(0)
   })
 
+  it('updates existing transactions in bulk categorization instead of attempting duplicate inserts', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
+    await db.put('transactions', sample)
+    const repository = new IndexedDbTransactionRepository()
+    const edited = { ...sample, title: 'Düzenlenmiş market', updated_at: '2026-12-09T12:00:00.000Z' }
+    await repository.saveMany([edited])
+    expect(await db.get('transactions', sample.id)).toMatchObject({ title: 'Düzenlenmiş market' })
+  })
+
   it('chains queued edits to the exact prior local version', async () => {
     const db = await getDatabase()
     await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
