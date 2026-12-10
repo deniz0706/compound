@@ -93,3 +93,14 @@ Record material decisions and rationale here. Add entries rather than silently r
 **Status:** Accepted  \
 **Decision:** A pending mutation records the exact remote `updated_at` version it was based on. Push only when that base still matches the remote record; recognize already-applied retries idempotently; preserve both local and remote snapshots when concurrent changes or unexpected remote deletion are detected. Never resolve financial conflicts with blanket last-write-wins.  \
 **Reason:** A newer timestamp alone does not prove that one financial edit safely supersedes another. Both versions must remain recoverable until an explicit resolution policy is applied.
+
+
+## D-019 — Stable category identity and hierarchy
+**Status:** Accepted  
+**Decision:** Built-in and user-created categories are persisted entities with stable IDs. Financial records reference category IDs, never names. Categories support parent/child relationships, color, icon, sort order, rename, merge, and archive. Historical references remain intact after archive.  
+**Reason:** Display names are mutable and therefore unsafe as financial foreign keys; hierarchy is required for reliable roll-up budgets.
+
+## D-020 — Istanbul calendar semantics
+**Status:** Accepted  
+**Decision:** User-facing calendar dates and month boundaries use the explicit Europe/Istanbul timezone. Persisted event timestamps remain UTC instants; date-only inputs are converted using Istanbul calendar semantics.  
+**Reason:** UTC date slicing shifts the apparent day/month around local midnight and makes financial reports inconsistent.
