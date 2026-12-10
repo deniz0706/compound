@@ -46,8 +46,6 @@ export function useLocalReminders(reminders:LocalReminder[],budgetWarnings:strin
     if(owned.length)await LocalNotifications.cancel({notifications:owned.map(item=>({id:item.id}))})
     const queue=reminders.filter(item=>item.date>=today).map(item=>({id:notificationId(item.id),title:item.title,body:item.body,schedule:{at:atNine(item.date)}})).filter(item=>item.schedule.at.getTime()>now.getTime())
     for(const warning of budgetWarnings.slice(0,5))queue.push({id:notificationId('budget:'+warning),title:'COMPOUND · Bütçe uyarısı',body:warning,schedule:{at:new Date(Date.now()+60_000)}})
-    const nextMonth=new Date(now.getFullYear(),now.getMonth()+1,1,10,0,0,0)
-    queue.push({id:notificationId('backup:'+localDateString(nextMonth)),title:'COMPOUND · Yedek hatırlatması',body:'Finansal verilerinin güncel bir yedeğini almayı unutma.',schedule:{at:nextMonth}})
     if(!cancelled&&queue.length)await LocalNotifications.schedule({notifications:queue.slice(0,60)})
     if(!cancelled)setStatus('Android bildirimleri açık')
    }catch(error){if(!cancelled)setStatus(error instanceof Error?'Bildirimler ayarlanamadı: '+error.message:'Bildirimler ayarlanamadı')}
