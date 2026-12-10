@@ -197,7 +197,10 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           obligations.createIndex('by-updated-at', 'updated_at')
           obligations.createIndex('by-due-on', 'dueOn')
         }
-        if (oldVersion < 11) void migrateLegacyCategoryReferences(transaction).catch(() => transaction.abort())
+        if (oldVersion < 11) {
+          void transaction.done.catch(() => undefined)
+          void migrateLegacyCategoryReferences(transaction).catch(() => transaction.abort())
+        }
       }
     })
     databasePromises.set(databaseName, databasePromise)
