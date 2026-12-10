@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
@@ -21,6 +21,7 @@ import { IndexedDbTransactionRepository } from '../infrastructure/database/trans
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { useCategories } from '../features/categories/useCategories'
 import { CategoryPicker } from '../features/categories/CategoryPicker'
+import { useTransactionFilters } from '../features/transactions/useTransactionFilters'
 import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
@@ -681,20 +682,9 @@ function App() {
     await reload()
   }
 
-  const recent = useMemo(() => transactions.slice(0, 5), [transactions])
-  const filteredTransactions = useMemo(() => {
-    const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
-    return transactions.filter(item => {
-      if (transactionKindFilter !== 'all' && item.kind !== transactionKindFilter) return false
-      if (transactionAccountFilter !== 'all' && item.accountId !== transactionAccountFilter && item.destinationAccountId !== transactionAccountFilter) return false
-      if (!query) return true
-      const categoryName = categories.find(category => category.id === item.categoryId)?.name ?? ''
-      const sourceName = accounts.find(account => account.id === item.accountId)?.name ?? ''
-      const destinationName = accounts.find(account => account.id === item.destinationAccountId)?.name ?? ''
-      return [item.title, categoryName, sourceName, destinationName, item.note ?? '']
-        .some(value => value.toLocaleLowerCase('tr-TR').includes(query))
-    })
-  }, [transactions, transactionSearch, transactionKindFilter, transactionAccountFilter, customCategories, accounts])
+  const { recent, filteredTransactions } = useTransactionFilters(transactions, accounts, customCategories, {
+    search: transactionSearch, kind: transactionKindFilter, accountId: transactionAccountFilter
+  })
 
   function openNewTransaction() {
     if (!accounts.length) {
