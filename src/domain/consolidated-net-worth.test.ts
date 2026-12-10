@@ -37,6 +37,18 @@ describe('consolidated net worth', () => {
     expect(findApplicableRate([provider, manual], 'USD', 'TRY', new Date('2026-01-03T00:00:00.000Z'))).toBe(manual)
   })
 
+  it('flags FX rates older than five calendar days without hiding the calculated total', () => {
+    const stale = rate('USD', 'TRY', 3_200_000_000, '2026-01-01T00:00:00.000Z')
+    const result = calculateConsolidatedNetWorth([account('usd', 'USD', 10_000)], [], [stale], 'TRY', new Date('2026-01-07T00:00:00.000Z'))
+    expect(result).toMatchObject({ complete: true, staleCurrencies: ['USD'], netWorthMinorUnits: 32_000 })
+  })
+
+  it('does not flag a rate that is exactly five days old', () => {
+    const recent = rate('USD', 'TRY', 3_200_000_000, '2026-01-02T00:00:00.000Z')
+    const result = calculateConsolidatedNetWorth([account('usd', 'USD', 10_000)], [], [recent], 'TRY', new Date('2026-01-07T00:00:00.000Z'))
+    expect(result.staleCurrencies).toEqual([])
+  })
+
   it('ignores transactions after the reporting instant', () => {
     const tx: FinancialTransaction = {
       ...newRecordMetadata(new Date('2026-01-04T00:00:00.000Z')), title: 'future', kind: 'income',
