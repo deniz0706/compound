@@ -60,7 +60,19 @@ function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
     const resolve = (name: unknown, kind: 'income' | 'expense'): string | null => {
       if (typeof name !== 'string' || !name.trim()) return null
       if (SYSTEM_CATEGORIES.some(item => item.id === name)) return name
-      return byName.get(kind + ':' + name.trim().toLocaleLowerCase('tr-TR')) ?? null
+      const key = kind + ':' + name.trim().toLocaleLowerCase('tr-TR')
+      const known = byName.get(key)
+      if (known) return known
+      const id = crypto.randomUUID()
+      const created = {
+        id, name: name.trim(), kind, parentId: null, color: '#9299A3', icon: 'shapes',
+        sortOrder: 1000, archivedAt: null, isSystem: false,
+        created_at: now, updated_at: now, deleted_at: null, owner_id: null
+      } satisfies FinancialCategory
+      categoryStore.put(created)
+      migrated.push(created)
+      byName.set(key, id)
+      return id
     }
     const convertStore = (storeName: 'transactions' | 'budgets' | 'recurringTransactions') => {
       const store = transaction.objectStore(storeName)
