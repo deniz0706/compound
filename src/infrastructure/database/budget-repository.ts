@@ -1,7 +1,7 @@
 import type { CategoryBudget } from '../../domain/budget'
 import { validateBudget } from '../../domain/budget'
 import { markDeleted } from '../../domain/record'
-import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
+import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbBudgetRepository {
@@ -20,8 +20,13 @@ export class IndexedDbBudgetRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const budget = await database.get('budgets', id)
-    if (!budget || budget.deleted_at !== null) return
-    await database.put('budgets', markDeleted(budget, now))
+    const tx = database.transaction(['budgets', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('budgets')
+    const budget = await store.get(id)
+    if (!budget || budget.deleted_at !== null) { await tx.done; return }
+    const deleted = markDeleted(budget, now)
+    await store.put(deleted)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('budgets', deleted, budget, now))
+    await tx.done
   }
 }
