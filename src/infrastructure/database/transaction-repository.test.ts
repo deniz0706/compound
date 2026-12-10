@@ -7,6 +7,8 @@ import { orderPendingMutations } from '../sync/indexeddb-sync-outbox'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { createSystemCategories } from '../../domain/category'
 
+const systemCategories = createSystemCategories()
+
 const sample: FinancialTransaction = {
   id: '7f4e5f8c-6f7c-4a7a-9b0c-123456789abc',
   created_at: '2026-12-09T10:00:00.000Z', updated_at: '2026-12-09T10:00:00.000Z',
@@ -24,9 +26,11 @@ describe('IndexedDbTransactionRepository', () => {
     const db = await getDatabase()
     const tx = db.transaction(['accounts','transactions','syncOutbox'], 'readwrite')
     await tx.objectStore('accounts').clear()
+    await tx.objectStore('categories').clear()
     await tx.objectStore('transactions').clear()
     await tx.objectStore('syncOutbox').clear()
     await tx.done
+    for (const category of systemCategories) await db.put('categories', category)
   })
 
   it('persists a transaction when its account exists and matches currency', async () => {
