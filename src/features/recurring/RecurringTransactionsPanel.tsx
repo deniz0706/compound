@@ -68,7 +68,7 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
 
   return <>
     <div className="section-heading section-heading-top">
-      <div><h2>Tekrarlayan gelir ve giderler</h2><p>Maaş, kira, faturalar ve abonelikleri takvime bağla.</p></div>
+      <div><h2>Gelir, gider ve tekrar planları</h2><p>Maaş, kira, abonelik veya beklediğin tek seferlik ödemeleri tarihe bağla.</p></div>
       <button className="primary-button" onClick={onAdd}><Plus size={16}/> Şablon ekle</button>
     </div>
     <div className="budget-note">Vadesi gelen kayıtları tek tek veya topluca onaylayabilirsin. İstersen seçtiğin şablonlar uygulama açıldığında en fazla 3 kaçırılmış dönem için otomatik işlenir.</div>
@@ -83,7 +83,7 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
     </section>
     <div className="budget-note">90 günlük tahmin yalnızca planı gösterir. Önümüzdeki 30 gündeki banka/nakit hesabı giderleri, aynı ödeme zaten Ödemeler bölümündeyse çift sayılmadan serbest bakiyeden yumuşak rezerv edilir. Kredi kartı harcamaları rezervasyona eklenmez.</div>
     {showForm && <form className="entry-form" onSubmit={onSubmit}>
-      <div className="form-heading"><div><h3>{editingId ? 'Tekrarlayan kaydı düzenle' : 'Yeni tekrarlayan kayıt'}</h3><p>Gelir veya gider tekrarını tanımla.</p></div><button type="button" className="icon-button" onClick={onCloseForm}><X size={17}/></button></div>
+      <div className="form-heading"><div><h3>{editingId ? 'Planı düzenle' : 'Yeni gelir/gider planı'}</h3><p>Tek seferlik beklenen geliri veya düzenli tekrarları tanımla.</p></div><button type="button" className="icon-button" onClick={onCloseForm}><X size={17}/></button></div>
       <div className="kind-switch">
         <button type="button" className={kind === 'expense' ? 'selected expense-choice' : ''} onClick={() => onKindChange('expense')}><ArrowUpRight size={16}/> Gider</button>
         <button type="button" className={kind === 'income' ? 'selected income-choice' : ''} onClick={() => onKindChange('income')}><ArrowDownLeft size={16}/> Gelir</button>
@@ -126,6 +126,6 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
         </div>
         {item.status === 'active' && <div className="recurring-due-actions"><button className="primary-button" onClick={() => onRecord(item)}>İşleme dönüştür</button><button className="secondary-button" onClick={() => onSkip(item)}>Bu dönemi atla</button></div>}
       </article>
-    })}</div> : <div className="empty-state"><div className="empty-icon"><Repeat size={21}/></div><b>Henüz tekrarlayan kayıt yok</b><span>Maaşını, kirayı veya düzenli faturalarını bir kez tanımla; sonraki vadeleri burada yönet.</span></div>}
+    })}</div> : <div className="empty-state"><div className="empty-icon"><Repeat size={21}/></div><b>Henüz gelir/gider planı yok</b><span>Düzenli kayıtları veya beklediğin tek seferlik ödemeleri ekle; tarihleri ve tahminleri burada yönet.</span></div>}
   </>
 }
