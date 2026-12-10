@@ -306,3 +306,7 @@
 .in-app-reminder span{color:var(--muted)}.in-app-reminder strong{font-size:10px;font-weight:500}
 .notification-settings{margin-bottom:14px}.goal-recurring-action{margin-top:9px;color:var(--green)}
 .budget-trend-warning{margin:8px 0 0;color:#e4b28f;font-size:9px;line-height:1.5}
+
+.transaction-extra-fields{display:grid;gap:10px;padding:12px 13px;margin:9px 0;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.015)}
+.transaction-extra-fields>.form-row{margin-top:5px}
+.transaction-extra-fields .check-label{margin:0}
