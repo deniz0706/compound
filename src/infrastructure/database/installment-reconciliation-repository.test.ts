@@ -59,6 +59,26 @@ describe('IndexedDbInstallmentReconciliationRepository', () => {
     expect((await db.getAll('syncOutbox')).filter(item => item.recordType === 'transactions')).toHaveLength(1)
   })
 
+  it('merges a repeated partial allocation instead of duplicating the transfer reference', async () => {
+    const db = await getDatabase()
+    const largerPlan = createInstallmentPlan(15000, 3, '2026-11-01')
+    largerPlan.installments[0].payments = [{
+      transactionId: payment.id,
+      amountMinorUnits: 1000,
+      paidAt: payment.occurredAt
+    }]
+    await db.put('transactions', { ...purchase, amount: { minorUnits: 15000, currency: 'TRY' }, installmentPlan: largerPlan })
+    const repository = new IndexedDbInstallmentReconciliationRepository()
+    expect(await repository.reconcilePayment(payment.id)).toEqual({ allocatedMinorUnits: 4000, installmentCount: 1 })
+    const saved = await db.get('transactions', purchase.id)
+    expect(saved?.installmentPlan?.installments[0].payments).toEqual([{
+      transactionId: payment.id,
+      amountMinorUnits: 5000,
+      paidAt: payment.occurredAt
+    }])
+    expect(saved?.installmentPlan?.installments[0].status).toBe('paid')
+  })
+
   it('is idempotent when the same transfer is reconciled again', async () => {
     const repository = new IndexedDbInstallmentReconciliationRepository()
     await repository.reconcilePayment(payment.id)
