@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(12);
+select extensions.plan(13);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -164,6 +164,25 @@ select extensions.is(
    where record_id = 'a1000000-0000-4000-8000-000000000001'),
   1,
   'User A still sees only their own same-ID record'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+set local role anon;
+
+select extensions.throws_ok(
+  $select public.apply_compound_mutation(
+    'c0000000-0000-4000-8000-000000000001',
+    'accounts',
+    'c1000000-0000-4000-8000-000000000001',
+    null,
+    '{"id":"c1000000-0000-4000-8000-000000000001","updated_at":"2026-12-10T12:00:00Z","deleted_at":null}'::jsonb,
+    '2026-12-10T12:00:00Z'::timestamptz,
+    null
+  )$,
+  '42501',
+  null,
+  'Anonymous clients cannot execute the mutation RPC'
 );
 
 reset role;
