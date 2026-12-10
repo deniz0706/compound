@@ -306,7 +306,7 @@ function App() {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions,
     monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate,
-    netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable
+    netWorthHistory, forecastRows, forecastTotals, cashflowForecast, nextIncome, dailySpendable
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const financialInsights = useMemo(() => buildFinancialInsights({
     spendablePositions,
