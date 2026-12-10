@@ -84,7 +84,7 @@ export class IndexedDbAccountRepository {
   /** Permanently removes an account from totals and tombstones all records tied to it. */
   async deletePermanently(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'cardStatements', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const account = await accounts.get(id)
     if (!account || account.deleted_at !== null) { await tx.done; return }
