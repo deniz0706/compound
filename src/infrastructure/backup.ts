@@ -3,15 +3,15 @@ import { getDatabase } from './database/db'
 import { validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
 import { validateBudget, type CategoryBudget } from '../domain/budget'
-import { validateCategory, type FinancialCategory } from '../domain/category'
+import { validateCategory, createSystemCategories, SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { validateObligation, type FinancialObligation } from '../domain/obligation'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
 
-export const BACKUP_FORMAT_VERSION = 2
-export const BACKUP_DATABASE_VERSION = 10
+export const BACKUP_FORMAT_VERSION = 3
+export const BACKUP_DATABASE_VERSION = 11
 export const BACKUP_STORES = [
   'accounts', 'transactions', 'budgets', 'categories', 'obligations',
   'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts'
@@ -66,9 +66,101 @@ function validateRows<T>(rows: unknown[], label: string, validator: (row: T) => 
   return rows as T[]
 }
 
+function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<string, unknown> {
+  const cloned = JSON.parse(JSON.stringify(input)) as Record<string, unknown>
+  const data = cloned.data as Record<string, unknown[]>
+  const exportedAt = typeof cloned.exportedAt === 'string' ? cloned.exportedAt : new Date().toISOString()
+  const legacyCategories = (data.categories ?? []) as Array<Record<string, unknown>>
+  const categories: Array<Record<string, unknown>> = legacyCategories.map(category => ({
+    ...category,
+    parentId: typeof category.parentId === 'string' ? category.parentId : null,
+    color: typeof category.color === 'string' ? category.color : '#9299A3',
+    icon: typeof category.icon === 'string' ? category.icon : 'shapes',
+    sortOrder: Number.isSafeInteger(category.sortOrder) ? category.sortOrder : 100,
+    archivedAt: typeof category.archivedAt === 'string' ? category.archivedAt : category.deleted_at ?? null,
+    isSystem: category.isSystem === true
+  }))
+  const knownIds = new Set(categories.map(category => category.id))
+  for (const system of createSystemCategories(new Date(exportedAt))) {
+    if (!knownIds.has(system.id)) categories.push(system)
+  }
+  const byName = new Map<string, string>()
+  for (const system of SYSTEM_CATEGORIES) byName.set(system.kind + ':' + system.name.toLocaleLowerCase('tr-TR'), system.id)
+  for (const category of categories) {
+    if (typeof category.id === 'string' && typeof category.name === 'string' && (category.kind === 'income' || category.kind === 'expense')) {
+      const key = category.kind + ':' + category.name.trim().toLocaleLowerCase('tr-TR')
+      if (!byName.has(key)) byName.set(key, category.id)
+    }
+  }
+  const resolve = (value: unknown, kind: CategoryKind): string | null => {
+    if (typeof value !== 'string' || !value.trim()) return null
+    if (knownIds.has(value) || SYSTEM_CATEGORIES.some(category => category.id === value)) return value
+    const key = kind + ':' + value.trim().toLocaleLowerCase('tr-TR')
+    const existing = byName.get(key)
+    if (existing) return existing
+    const timestamp = exportedAt
+    const id = crypto.randomUUID()
+    categories.push({
+      id, name: value.trim(), kind, parentId: null, color: '#9299A3', icon: 'shapes',
+      sortOrder: 1000, archivedAt: null, isSystem: false,
+      created_at: timestamp, updated_at: timestamp, deleted_at: null, owner_id: null
+    })
+    byName.set(key, id)
+    return id
+  }
+  const convertRecord = (record: Record<string, unknown>, recordType: string) => {
+    if (record.categoryId === null || record.categoryId === undefined) return
+    const kind: CategoryKind = recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
+    record.categoryId = resolve(record.categoryId, kind)
+  }
+  for (const record of (data.transactions ?? []) as Array<Record<string, unknown>>) convertRecord(record, 'transactions')
+  for (const record of (data.budgets ?? []) as Array<Record<string, unknown>>) convertRecord(record, 'budgets')
+  for (const record of (data.recurringTransactions ?? []) as Array<Record<string, unknown>>) convertRecord(record, 'recurringTransactions')
+  for (const entry of (data.syncOutbox ?? []) as Array<Record<string, unknown>>) {
+    if (entry.record && typeof entry.record === 'object') {
+      if (entry.recordType === 'categories') {
+        const record = entry.record as Record<string, unknown>
+        entry.record = {
+          ...record,
+          parentId: typeof record.parentId === 'string' ? record.parentId : null,
+          color: typeof record.color === 'string' ? record.color : '#9299A3',
+          icon: typeof record.icon === 'string' ? record.icon : 'shapes',
+          sortOrder: Number.isSafeInteger(record.sortOrder) ? record.sortOrder : 100,
+          archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : record.deleted_at ?? null,
+          isSystem: record.isSystem === true
+        }
+      } else convertRecord(entry.record as Record<string, unknown>, String(entry.recordType))
+    }
+  }
+  for (const conflict of (data.syncConflicts ?? []) as Array<Record<string, unknown>>) {
+    for (const side of ['local', 'remote']) {
+      const snapshot = conflict[side]
+      if (snapshot && typeof snapshot === 'object') {
+        if (conflict.recordType === 'categories') {
+          const record = snapshot as Record<string, unknown>
+          conflict[side] = {
+            ...record,
+            parentId: typeof record.parentId === 'string' ? record.parentId : null,
+            color: typeof record.color === 'string' ? record.color : '#9299A3',
+            icon: typeof record.icon === 'string' ? record.icon : 'shapes',
+            sortOrder: Number.isSafeInteger(record.sortOrder) ? record.sortOrder : 100,
+            archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : record.deleted_at ?? null,
+            isSystem: record.isSystem === true
+          }
+        } else convertRecord(snapshot as Record<string, unknown>, String(conflict.recordType))
+      }
+    }
+  }
+  data.categories = categories
+  cloned.formatVersion = BACKUP_FORMAT_VERSION
+  cloned.databaseVersion = BACKUP_DATABASE_VERSION
+  return cloned
+}
+
 export function validateCompoundBackup(value: unknown): CompoundBackup {
   if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
-  if (value.formatVersion !== 1 && value.formatVersion !== BACKUP_FORMAT_VERSION) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (value.formatVersion !== 1 && value.formatVersion !== 2 && value.formatVersion !== BACKUP_FORMAT_VERSION) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (value.formatVersion < BACKUP_FORMAT_VERSION) value = normalizeLegacyCategoryBackup(value)
   if (typeof value.databaseVersion !== 'number' || value.databaseVersion > BACKUP_DATABASE_VERSION || value.databaseVersion < 1) {
     throw new TypeError('Bu yedek dosyası uygulamanın bu sürümüyle uyumlu değil.')
   }
@@ -98,7 +190,16 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row) })
-  validateRows<FinancialCategory>(data.categories, 'Kategori', validateCategory)
+  const categoryRows = validateRows<FinancialCategory>(data.categories, 'Kategori', row => validateCategory(row, data.categories as FinancialCategory[]))
+  const categoryIds = new Set(categoryRows.map(category => category.id))
+  for (const category of categoryRows) if (category.parentId && !categoryIds.has(category.parentId)) throw new TypeError('Kategori üst kaydı yedekte bulunamadı.')
+  const categoryNames = new Set<string>()
+  for (const category of categoryRows) {
+    if (category.deleted_at !== null) continue
+    const key = category.kind + ':' + category.name.trim().toLocaleLowerCase('tr-TR')
+    if (categoryNames.has(key)) throw new TypeError('Aynı türde yinelenen kategori adı bulundu.')
+    categoryNames.add(key)
+  }
   validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
     validateMoney(row.amount, 'Ödeme')
     validateObligation(row)
@@ -158,13 +259,6 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
       if (goalAccounts.has(goal.accountId)) throw new TypeError('Bir hesap birden fazla aktif sermaye hedefine bağlanamaz.')
       goalAccounts.add(goal.accountId)
     }
-  }
-  const categoryNames = new Set<string>()
-  for (const category of data.categories as FinancialCategory[]) {
-    if (category.deleted_at !== null) continue
-    const key = category.kind + ':' + category.name.trim().toLocaleLowerCase('tr-TR')
-    if (categoryNames.has(key)) throw new TypeError('Aynı türde yinelenen kategori adı bulundu.')
-    categoryNames.add(key)
   }
   return value as unknown as CompoundBackup
 }
