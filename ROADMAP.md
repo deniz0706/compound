@@ -182,3 +182,6 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [ ] Implement allocation execution and reconciliation against real account transfers, without silently moving money.
 
 - [x] Add a tested monthly savings-rate calculation; display the result on the overview dashboard, including negative rates when expenses exceed income and a null state when no income is recorded.
+
+- [x] Add tested monthly savings-rate calculation and show it on the overview dashboard.
+- [x] Add a six-month TRY net-worth history reconstructed from account opening balances and dated movements; current month is measured through today, and foreign-currency conversion is intentionally excluded.
