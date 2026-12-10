@@ -239,3 +239,18 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Surface audit totals and individual findings in Settings without automatically modifying any financial record.
 - [x] Add tests for clean data, missing accounts, archived-account references, currency mismatches, duplicate recurring occurrences, and duplicate exchange-rate snapshots.
 - [ ] Verify CI and run the audit against real device data before planning guided repair actions.
+
+
+## Implementation checkpoint — local data audit hardening — 2026-12-10
+
+- [x] Read all nine IndexedDB stores through one consistent read-only transaction.
+- [x] Validate stored records with their domain validators without mutating data.
+- [x] Detect missing, archived, currency-mismatched, and unsupported account references.
+- [x] Detect missing custom categories and duplicate active custom categories.
+- [x] Detect duplicate active capital-goal account assignments.
+- [x] Detect duplicate recurring occurrences and inconsistent recurring-template references.
+- [x] Detect duplicate exchange-rate snapshots for the same pair and effective timestamp.
+- [x] Detect duplicate active monthly budgets for the same category and calendar month.
+- [x] Add a regression test for duplicate monthly budgets.
+- [ ] Test the audit and backup/restore flows on physical Android and iPhone devices.
+- [ ] Add safe, user-confirmed repair suggestions; never auto-repair financial records.
