@@ -17,8 +17,8 @@ describe('IndexedDbAccountRepository', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions','obligations','capitalGoals','recurringTransactions'], 'readwrite')
-    for (const name of ['accounts','transactions','obligations','capitalGoals','recurringTransactions'] as const) await tx.objectStore(name).clear()
+    const tx = db.transaction(['accounts','transactions','obligations','capitalGoals','recurringTransactions','syncOutbox'], 'readwrite')
+    for (const name of ['accounts','transactions','obligations','capitalGoals','recurringTransactions','syncOutbox'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
 
@@ -26,6 +26,8 @@ describe('IndexedDbAccountRepository', () => {
     const repository = new IndexedDbAccountRepository()
     await repository.save(account)
     expect(await repository.findActive()).toContainEqual(account)
+    const db = await getDatabase()
+    expect(await db.getAll('syncOutbox')).toHaveLength(1)
   })
 
   it('soft deletes an unreferenced account', async () => {
@@ -33,6 +35,8 @@ describe('IndexedDbAccountRepository', () => {
     await repository.save(account)
     await repository.softDelete(account.id, new Date('2026-12-09T11:00:00.000Z'))
     expect(await repository.findActive()).toHaveLength(0)
+    const db = await getDatabase()
+    expect(await db.getAll('syncOutbox')).toHaveLength(2)
   })
 
   it('blocks deletion while an active obligation references the account', async () => {
