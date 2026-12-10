@@ -17,7 +17,6 @@ export class IndexedDbCategoryRepository {
       item.id !== category.id
     )
     if (duplicate) {
-      tx.abort()
       throw new Error('Bu kategoride aynı isim zaten kullanılıyor.')
     }
     const previous = all.find(item => item.id === category.id)
