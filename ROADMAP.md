@@ -44,8 +44,8 @@
 - [x] Manual credit-card installment schedules with per-part due dates and paid status; purchase amount is booked once.
 - [x] Recurring income/expense templates with weekly, monthly, and yearly schedules, user-confirmed occurrence generation, skip/pause controls, and duplicate-safe atomic advancement.
 - [x] Show recurring expense projections in the payment calendar and recurring income/expense forecast; projections do not reserve money or mutate balances.
-- [ ] Automatic installment payment reconciliation against card repayment transfers.
-- [ ] Payment calendar and configurable reminders.
+- [x] Automatic installment payment reconciliation against card repayment transfers.
+- [x] Payment calendar and configurable reminders (configurable lead time and local time; physical-device validation remains open).
 
 ### Cross-device and platform support
 - [x] Local-first persistence and offline-capable core flows (IndexedDB-backed financial flows).
