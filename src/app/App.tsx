@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { buildCategoryLearningMap, suggestCategory } from '../domain/categorization'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
@@ -128,6 +129,9 @@ function App() {
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null)
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [showTransactionForm, setShowTransactionForm] = useState(false)
+  const [quickAddMode, setQuickAddMode] = useState(false)
+  const [bulkExpenseCategory, setBulkExpenseCategory] = useState('')
+  const [bulkIncomeCategory, setBulkIncomeCategory] = useState('')
   const [entryKind, setEntryKind] = useState<EntryKind>('expense')
   const [accountName, setAccountName] = useState('')
   const [accountType, setAccountType] = useState<AccountType>('bank')
@@ -263,6 +267,11 @@ function App() {
     netWorthHistory, forecastRows, forecastTotals
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
+  const learnedCategoryMap = buildCategoryLearningMap(transactions)
+  const categorySuggestion = entryKind === 'transfer' ? null : suggestCategory(entryTitle, { kind: entryKind, accountId: entryAccount }, learnedCategoryMap)
+  const unassignedExpenses = transactions.filter(item => item.kind === 'expense' && item.categoryId === null)
+  const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
+  const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
 
   async function deleteExchangeRate(id: string) {
     await exchangeRateRepo.softDelete(id)
@@ -625,6 +634,16 @@ function App() {
   async function toggleRecurring(item: RecurringTransaction) { await recurringRepo.save({ ...item, status: item.status === 'active' ? 'paused' : 'active', updated_at: new Date().toISOString() }); await reload() }
   async function deleteRecurring(id: string) { await recurringRepo.softDelete(id); await reload() }
 
+  async function applyBulkCategory(items: FinancialTransaction[], categoryId: string) {
+    try {
+      const now = new Date().toISOString()
+      await transactionRepo.saveMany(items.map(item => ({ ...item, categoryId, updated_at: now })))
+      setBulkExpenseCategory('')
+      setBulkIncomeCategory('')
+      await reload()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Toplu kategorilendirme başarısız.') }
+  }
+
   async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -666,6 +685,7 @@ function App() {
 
   function editTransaction(transaction: FinancialTransaction) {
     setEditingTransactionId(transaction.id)
+    setQuickAddMode(false)
     setEntryKind(transaction.kind)
     setEntryTitle(transaction.title)
     setEntryAmount(String(transaction.amount.minorUnits / (10 ** getCurrencyFractionDigits(transaction.amount.currency))).replace('.', ','))
@@ -721,6 +741,7 @@ function App() {
       return
     }
     setEditingTransactionId(null)
+    setQuickAddMode(true)
     setEntryKind('expense')
     setEntryCategory('')
     setInstallmentEnabled(false)
@@ -729,7 +750,8 @@ function App() {
     setError('')
     setShowTransactionForm(true)
     setShowAccountForm(false)
-    if (!entryAccount && accounts[0]) setEntryAccount(accounts[0].id)
+    if (transactions[0]?.accountId) setEntryAccount(transactions[0].accountId)
+    else if (!entryAccount && accounts[0]) setEntryAccount(accounts[0].id)
     setTab('transactions')
   }
 
