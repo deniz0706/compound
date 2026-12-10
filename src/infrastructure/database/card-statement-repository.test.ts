@@ -63,7 +63,7 @@ describe('IndexedDbCardStatementRepository', () => {
     const repository = new IndexedDbCardStatementRepository()
     await repository.save(statement)
     await repository.reconcilePayment(statement.id, payment)
-    const other = { ...statement, id: 'statement-next', closingDate: '2027-01-15', paymentDueDate: '2027-02-05', statementBalanceMinorUnits: 50000, actualMinimumPaymentMinorUnits: 10000 }
+    const other = { ...statement, id: 'statement-next', closingDate: '2026-12-16', paymentDueDate: '2027-01-05', statementBalanceMinorUnits: 50000, actualMinimumPaymentMinorUnits: 10000 }
     await repository.save(other)
     await expect(repository.reconcilePayment(other.id, payment)).rejects.toThrow('daha önce')
   })
