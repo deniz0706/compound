@@ -39,6 +39,15 @@ function safeAdd(left:number,right:number,label:string):number {
   return value
 }
 function shiftDay(date:Date,days:number):Date { const [year,month,day]=localDateString(date).split('-').map(Number);return new Date(Date.UTC(year,month-1,day+days,12)) }
+function projectedCardPaymentDate(occurrenceDate:string,closingDay:number,paymentDueDay:number):string{
+ const [year,month,day]=occurrenceDate.split('-').map(Number)
+ const closingMonthOffset=day>closingDay?1:0
+ const closingMonth=new Date(Date.UTC(year,month-1+closingMonthOffset,1,12))
+ const dueMonthOffset=paymentDueDay<=closingDay?1:0
+ const dueMonth=new Date(Date.UTC(closingMonth.getUTCFullYear(),closingMonth.getUTCMonth()+dueMonthOffset,1,12))
+ const lastDay=new Date(Date.UTC(dueMonth.getUTCFullYear(),dueMonth.getUTCMonth()+1,0)).getUTCDate()
+ return localDateString(new Date(Date.UTC(dueMonth.getUTCFullYear(),dueMonth.getUTCMonth(),Math.min(paymentDueDay,lastDay),12)),'UTC')
+}
 function accountBalances(accounts:FinancialAccount[],transactions:FinancialTransaction[]) {
  const result=new Map<string,number>()
  for(const account of accounts){
@@ -78,6 +87,9 @@ export function buildCashflowForecast(input:{
    events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'in',source:'recurring',kind:'income',accountId:account.id})
   }else if(occurrence.kind==='expense'&&account.type!=='credit'){
    events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:'recurring',kind:'expense',accountId:account.id})
+  }else if(occurrence.kind==='expense'&&account.type==='credit'&&account.statementClosingDay&&account.paymentDueDay){
+   const paymentDate=projectedCardPaymentDate(occurrence.dueOn,account.statementClosingDay,account.paymentDueDay)
+   if(paymentDate>=start&&paymentDate<=end)events.push({date:paymentDate,title:account.name+' · '+occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:'card-statement',kind:'expense',accountId:account.id})
   }
  }
  for(const obligation of input.obligations){
