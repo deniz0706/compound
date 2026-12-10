@@ -92,14 +92,14 @@ begin
     raise exception 'Authentication is required.' using errcode = '28000';
   end if;
 
-  if p_record_type not in (
+  if p_record_type is null or p_record_type not in (
     'accounts', 'transactions', 'budgets', 'categories', 'obligations',
     'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates'
   ) then
     raise exception 'Unsupported record type.' using errcode = '22023';
   end if;
 
-  if p_operation_id is null or p_record_id is null or p_payload is null
+  if p_operation_id is null or p_record_id is null or p_updated_at is null or p_payload is null
      or jsonb_typeof(p_payload) <> 'object'
      or p_payload ->> 'id' is distinct from p_record_id::text
      or nullif(p_payload ->> 'updated_at', '')::timestamptz is distinct from p_updated_at
