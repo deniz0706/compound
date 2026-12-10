@@ -246,3 +246,29 @@
 
 .retroactive-rule-panel{display:grid;gap:10px;margin:12px 0;padding:13px 15px;border:1px solid rgba(120,168,139,.4);border-radius:11px;background:rgba(120,168,139,.07)}
 .retroactive-rule-panel>div:first-child{display:grid;gap:5px}.retroactive-rule-panel b{font-size:11px;color:var(--green)}.retroactive-rule-panel span{font-size:10px;color:var(--muted);line-height:1.5}
+
+/* Phase 2 tools: responsive task-based layout */
+.transaction-tools-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0 18px}
+.tool-panel{min-width:0;padding:18px}
+.tool-panel .panel-title{align-items:center;gap:12px;margin-bottom:12px}
+.tool-panel .panel-title h2{font-size:13px;line-height:1.4}.tool-panel .panel-title p{font-size:10px;line-height:1.55;margin-top:4px}
+.tool-panel>label{display:grid;grid-template-columns:1fr;gap:7px;margin:12px 0;color:var(--muted);font-size:11px}
+.tool-panel input,.tool-panel select,.tool-panel textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#111813;color:var(--text);font:inherit;font-size:12px}
+.tool-panel textarea,.tool-panel .tool-textarea{height:auto;min-height:104px;resize:vertical;line-height:1.5}
+.tool-panel .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tool-panel .form-grid label{display:grid;gap:7px;min-width:0;color:var(--muted);font-size:10px}
+.tool-panel .form-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:15px}
+.tool-disclosure>summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;min-height:54px}.tool-disclosure>summary::-webkit-details-marker{display:none}
+.tool-disclosure-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:rgba(166,215,169,.12);color:var(--green);font-size:20px}
+.tool-disclosure-copy{display:grid;gap:4px;min-width:0;flex:1}.tool-disclosure-copy b{font-size:13px;color:var(--text)}.tool-disclosure-copy small{font-size:10px;color:var(--muted);line-height:1.45}
+.tool-disclosure-action{font-size:10px;color:var(--green);font-weight:700}.tool-disclosure[open] .tool-disclosure-action{font-size:0}.tool-disclosure[open] .tool-disclosure-action:after{content:'Kapat';font-size:10px}
+.tool-disclosure-body{display:grid;gap:12px;padding-top:15px;margin-top:12px;border-top:1px solid var(--line)}
+.statement-import-panel .panel-title{margin:0}.statement-import-panel .import-preview{min-width:0;overflow:hidden}.statement-import-panel .import-batches{display:grid;gap:8px}
+.sms-draft-card{display:grid;gap:10px;margin-top:13px;padding:14px;border:1px solid rgba(166,215,169,.28);border-radius:11px;background:rgba(166,215,169,.06)}
+.sms-draft-card>div{display:flex;justify-content:space-between;gap:12px;align-items:center}.sms-draft-card>div b{font-size:12px}.sms-draft-card>div strong{font-size:13px;color:var(--green)}
+.sms-draft-card>p{margin:0;color:var(--muted);font-size:10px}.sms-draft-card>label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+.tool-count{flex:0 0 auto;padding:6px 9px;border-radius:20px;background:rgba(166,215,169,.1);color:var(--green);font-size:10px;font-weight:700}
+.tool-empty{display:grid;gap:4px;padding:16px;border:1px dashed var(--line);border-radius:10px}.tool-empty span{font-size:11px;color:var(--text)}.tool-empty small{font-size:10px;color:var(--muted);line-height:1.5}
+.reconciliation-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,.8fr) auto;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.reconciliation-row>div{display:grid;gap:4px;min-width:0}.reconciliation-row b{font-size:11px}.reconciliation-row small{font-size:9px;color:var(--muted)}
+@media(min-width:900px){.transaction-tools-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.statement-import-panel{grid-column:1/-1}.phase2-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phase2-tools>.panel-card{margin:0}.phase2-tools>.panel-card:first-child{grid-column:1/-1}}
+@media(max-width:650px){.tool-panel{padding:14px}.tool-panel .form-grid{grid-template-columns:1fr}.reconciliation-row{grid-template-columns:1fr 1fr}.reconciliation-row>div{grid-column:1/-1}.reconciliation-row button{min-height:38px}.tool-panel .form-actions>*{flex:1}.sms-draft-card>div{align-items:flex-start;flex-direction:column}}
