@@ -169,7 +169,7 @@ function App() {
       document.body.appendChild(link)
       link.click()
       link.remove()
-      URL.revokeObjectURL(url)
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       setBackupMessage('Yedek dosyası hazırlandı. Dosyayı güvenli bir yerde sakla.')
     } catch (cause) {
       setBackupMessage(cause instanceof Error ? cause.message : 'Yedek oluşturulamadı.')
@@ -1044,7 +1044,7 @@ function App() {
               </div>}
               {pendingBackup && <div className="form-actions">
                 <button className="subtle-button" type="button" disabled={backupBusy} onClick={() => void applyBackup('merge')}>Mevcut verilerle birleştir</button>
-                <button className="danger-button" type="button" disabled={backupBusy} onClick={() => void applyBackup('replace')}>Mevcut veriyi değiştir</button>
+                <button className="secondary-button" type="button" disabled={backupBusy} onClick={() => void applyBackup('replace')}>Mevcut veriyi değiştir</button>
               </div>}
               {backupMessage && <p className="form-hint" role="status">{backupMessage}</p>}
               <p className="budget-note">Birleştirme aynı kayıt ID'siyle karşılaşırsa hiçbir veri yazmadan durur. Değiştirme işlemi mevcut verilerin tamamını yedektekilerle değiştirir ve ayrıca onay ister.</p>
