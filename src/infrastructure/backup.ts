@@ -129,8 +129,13 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
 
 export async function createCompoundBackup(now = new Date()): Promise<CompoundBackup> {
   const database = await getDatabase()
-  const data = {} as Record<BackupStoreName, unknown[]>
-  for (const store of BACKUP_STORES) data[store] = await database.getAll(store as never) as unknown[]
+  const transaction = database.transaction(BACKUP_STORES as never, 'readonly')
+  const entries = await Promise.all(BACKUP_STORES.map(async store => [
+    store,
+    await transaction.objectStore(store as never).getAll() as unknown[]
+  ] as const))
+  await transaction.done
+  const data = Object.fromEntries(entries) as Record<BackupStoreName, unknown[]>
   return {
     app: 'COMPOUND',
     formatVersion: BACKUP_FORMAT_VERSION,
