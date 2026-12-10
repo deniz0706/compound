@@ -53,8 +53,9 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
     const incomeCategoryRows = buildCategoryRows('income')
     const totalExpense = categoryRows.reduce((sum, item) => sum + item.amount, 0)
     const totalIncomeByCategory = incomeCategoryRows.reduce((sum, item) => sum + item.amount, 0)
+    const savingsRate = currentMonth.income > 0 ? (currentMonth.income - currentMonth.expense) / currentMonth.income * 100 : null
     const maxMonthly = Math.max(1, ...monthly.flatMap(item => [item.income, item.expense]))
-    return { monthly, categoryRows, incomeCategoryRows, totalExpense, totalIncome, totalIncomeByCategory, net: totalIncome - currentMonth.expense, maxMonthly, monthLabel: monthLabel(monthKeys[5]) }
+    return { monthly, categoryRows, incomeCategoryRows, totalExpense, totalIncome, totalIncomeByCategory, savingsRate, net: totalIncome - currentMonth.expense, maxMonthly, monthLabel: monthLabel(monthKeys[5]) }
   }, [transactions, categories])
 
   const makeGradient = (rows: typeof stats.categoryRows, total: number) => {
@@ -76,6 +77,7 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       <article className="statistics-kpi"><span>BU AY GELİR</span><strong className="amount-positive">{formatMoney(createMoney(stats.totalIncome, 'TRY'))}</strong><small>Kaydedilmiş gelirler</small></article>
       <article className="statistics-kpi"><span>BU AY GİDER</span><strong className="amount-negative">{formatMoney(createMoney(stats.monthly[5].expense, 'TRY'))}</strong><small>Kategorilere dağılımı aşağıda</small></article>
       <article className="statistics-kpi"><span>NET NAKİT AKIŞI</span><strong>{formatMoney(createMoney(stats.net, 'TRY'))}</strong><small>Gelir − gider · transfer hariç</small></article>
+      <article className="statistics-kpi"><span>TASARRUF ORANI</span><strong>{stats.savingsRate === null ? '—' : '%' + stats.savingsRate.toFixed(1).replace('.', ',')}</strong><small>{stats.savingsRate === null ? 'Gelir kaydı gerekli' : 'Gelirin giderlerden sonra kalan payı'}</small></article>
     </section>
 
     <div className="statistics-rings-grid">
