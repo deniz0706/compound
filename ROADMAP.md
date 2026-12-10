@@ -438,6 +438,7 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Extract the income-allocation suggestion dialog into `src/features/allocation/IncomeAllocationPrompt.tsx`; preserve obligation-first allocation preview and user-confirmed execution.
 - [x] Remove dashboard-only imports and the obsolete app-shell empty-state helper after extraction.
 - [x] Keep route composition, navigation, persistent form state, repositories, and financial actions in `App.tsx`.
+- [x] Resolve the overview metrics prop mismatch and remove obsolete imports/helpers reported by the first strict TypeScript build.
 - [ ] Verify the latest combined extraction and type-fix commit through GitHub Actions; an earlier intermediate commit passed all 232 tests but failed TypeScript build due to extraction wiring errors.
 - [ ] Verify the latest PWA deployment after CI passes.
 - [ ] Continue with statement-specific actual minimum-payment entry and explicit card-statement payment reconciliation; do not treat ledger-derived statement history or percentage estimates as bank-confirmed statement data.
