@@ -221,3 +221,13 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add Settings UI for export, file validation, merge, and explicitly confirmed replace.
 - [ ] Verify backup tests, Android build, and PWA deployment in CI.
 - [ ] Test export/import round-trip on Android and iPhone, including a backup moved between devices.
+
+
+## Implementation checkpoint — repository-level financial integrity
+
+- [x] Validate transaction source/destination accounts exist, are active, and use the transaction currency inside the repository write transaction.
+- [x] Validate linked payment obligations against an active account and matching currency.
+- [x] Prevent account deletion while active transactions, obligations, capital goals, or recurring templates reference it.
+- [x] Add repository tests for missing accounts, currency mismatches, and deletion protection.
+- [ ] Verify all tests/builds in CI and exercise backup round-trip on Android and iPhone.
+- [ ] Extend integrity checks to custom category and budget references and provide a read-only local data audit.
