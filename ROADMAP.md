@@ -373,7 +373,7 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Extract the Döviz & Kurlar page UI into `src/features/exchange/ExchangeRatesPanel.tsx`; keep exchange-rate persistence, validation, provider synchronization, and deletion logic in the app shell.
 - [x] Preserve the existing form fields, currency choices, history display, source disclosure, and user actions without changing financial behavior.
 - [x] Verify GitHub Actions tests and production build on commit `984a5d6820b5485a541a2409991ef0a9f1c10421`.
-- [ ] Confirm the PWA deployment workflow completes for this commit.
+- [x] Confirm the PWA deployment workflow completes on commit `a4a3ec20015522c2bd3617ad3741b6e28761b023` (PWA build/deploy succeeded).
 - [ ] Test manual rate creation, provider-rate import, and rate deletion on Android/iPhone.
 - [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; modularization is still in progress.
 
@@ -383,6 +383,19 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Extract the recurring income/expense page UI into `src/features/recurring/RecurringTransactionsPanel.tsx`.
 - [x] Keep recurring-form state, persistence, occurrence generation, auto-post processing, and user actions in the app shell; the extracted panel receives state and callbacks.
 - [x] Preserve the existing recurring form fields, account/category filtering, due-item actions, 90-day forecast, and recurring-template controls without changing ledger behavior.
-- [ ] Verify strict TypeScript, tests, and production build in GitHub Actions; no workflow result is currently visible for this commit.
+- [x] Verify tests and production build through the PWA build/deploy workflow on commit `a4a3ec20015522c2bd3617ad3741b6e28761b023`.
 - [ ] Test recurring template creation/editing, pause/resume, skip, manual posting, and auto-post behavior on Android/iPhone.
 - [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; modularization is still in progress.
+
+
+## Implementation checkpoint — multi-page feature extraction batch — 2026-12-10
+
+- [x] Extract the capital goals page into `src/features/goals/CapitalGoalsPanel.tsx`; preserve live account-derived progress, six-month history, monthly contribution estimates, and recurring transfer-template creation.
+- [x] Keep capital-goal form state and persistence in the app shell; move presentation and read-only goal calculations into the feature panel.
+- [x] Extract the monthly budget page into `src/features/budgets/BudgetPanel.tsx`; preserve TRY monthly limits, descendant-category spending, history-based suggestions, trend warnings, and edit/delete actions.
+- [x] Keep budget persistence and suggestion application in the app shell; the panel receives explicit callbacks.
+- [x] Extract data/security settings into `src/features/settings/SettingsPanel.tsx`; preserve reminder controls, local backup export, read-only audit results, backup validation, merge, and replace flows.
+- [x] Remove page-only imports from `App.tsx` after moving their presentation logic.
+- [ ] Verify strict TypeScript, all Vitest tests, production build, and PWA deployment for this batch in GitHub Actions.
+- [ ] Test goal creation/contribution-template creation, budget suggestions/editing, and backup/audit flows on Android/iPhone.
+- [ ] Continue extracting the remaining page-level JSX from `src/app/App.tsx`; modularization is not complete.
