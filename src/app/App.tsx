@@ -1219,6 +1219,8 @@ function App() {
             onRecord={recurring.record}
              recordingId={recurring.recordingId}
              recordAmount={recurring.recordAmount}
+             recordDate={recurring.recordDate}
+             onRecordDateChange={recurring.setRecordDate}
              onRecordAmountChange={recurring.setRecordAmount}
              onConfirmRecord={item => void recurring.confirmRecord(item)}
              onCancelRecord={recurring.cancelRecord}
