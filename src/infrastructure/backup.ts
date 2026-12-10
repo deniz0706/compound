@@ -257,9 +257,13 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
     for (const payment of statement.payments) {
       const ledger = transactionMap.get(payment.transactionId)
-      if (!ledger || (statement.deleted_at === null && ledger.deleted_at !== null) || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt) throw new TypeError('Kart ekstresi geri ödeme mutabakatı yedekteki defter işlemiyle uyuşmuyor.')
+      if (!ledger || (statement.deleted_at === null && ledger.deleted_at !== null) || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || payment.amountMinorUnits > ledger.amount.minorUnits || ledger.occurredAt !== payment.paidAt) throw new TypeError('Kart ekstresi geri ödeme mutabakatı yedekteki defter işlemiyle uyuşmuyor.')
       if (statement.deleted_at === null) reconciledPaymentAmounts.set(payment.transactionId, (reconciledPaymentAmounts.get(payment.transactionId) ?? 0) + payment.amountMinorUnits)
     }
+  }
+  for (const [transactionId, allocated] of reconciledPaymentAmounts) {
+    const ledger = transactionMap.get(transactionId)
+    if (!ledger || allocated > ledger.amount.minorUnits) throw new TypeError('Yedekte bir geri ödeme transferine ayrılan ekstre toplamı transfer tutarını aşıyor.')
   }
   const ruleIds = new Set<string>()
   for (const value of data.categoryRules) {
