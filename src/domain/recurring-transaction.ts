@@ -47,6 +47,8 @@ export interface RecurringForecastOccurrence {
   accountId: string
   destinationAccountId: string | null
   dueOn: string
+  /** Distinguishes one-off expectations from recurring schedules in downstream planning views. */
+  frequency?: RecurringFrequency
 }
 
 export function forecastRecurringOccurrences(templates: RecurringTransaction[], fromDate: string, throughDate: string): RecurringForecastOccurrence[] {
@@ -60,7 +62,7 @@ export function forecastRecurringOccurrences(templates: RecurringTransaction[], 
     let current = template
     let iterations = 0
     while (current.nextDueOn <= throughDate && iterations < 520) {
-      if (current.nextDueOn >= fromDate) results.push({ templateId: template.id, title: template.title, kind: template.kind, amount: template.amount, accountId: template.accountId, destinationAccountId: template.destinationAccountId ?? null, dueOn: current.nextDueOn })
+      if (current.nextDueOn >= fromDate) results.push({ templateId: template.id, title: template.title, kind: template.kind, amount: template.amount, accountId: template.accountId, destinationAccountId: template.destinationAccountId ?? null, dueOn: current.nextDueOn, frequency: template.frequency })
       const next = advanceRecurringTemplate(current)
       if (next.status !== 'completed' && next.nextDueOn <= current.nextDueOn) throw new Error('Recurring schedule did not advance.')
       current = next
