@@ -19,6 +19,7 @@ import { calculateIncomeAllocation, type AllocationRule } from '../domain/alloca
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
+import { buildFinancialInsights } from '../domain/financial-insights'
 import { recommendBudgetsFromHistory, calculateBudgetTrend } from '../domain/financial-planning'
 import { paginate } from '../domain/transaction-filters'
 import { useLocalReminders } from '../features/notifications/useLocalReminders'
@@ -318,10 +319,22 @@ function App() {
   }, [allocationRule])
 
   const {
-    consolidatedNetWorth, netWorth, totalCardDebt, tryPosition,
+    consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions,
     monthPrefix, monthIncome, monthExpense, monthSavingsRate,
     netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
+  const financialInsights = useMemo(() => buildFinancialInsights({
+    spendablePositions,
+    cashflowForecast,
+    budgets,
+    categories: customCategories,
+    transactions,
+    monthIncome,
+    monthExpense,
+    savingsRate: monthSavingsRate,
+    missingCurrencies: consolidatedNetWorth.missingCurrencies,
+    staleCurrencies: consolidatedNetWorth.staleCurrencies
+  }), [spendablePositions, cashflowForecast, budgets, customCategories, transactions, monthIncome, monthExpense, monthSavingsRate, consolidatedNetWorth.missingCurrencies, consolidatedNetWorth.staleCurrencies])
   const budgetNotificationWarnings = useMemo(() => budgets.filter(budget=>budget.startsOn.slice(0,7)===localMonthKey()&&budget.amount.currency==='TRY').flatMap(budget=>{
     const spent=calculateBudgetSpent(budget,customCategories,transactions.filter(item=>item.kind==='expense'&&localMonthKey(new Date(item.occurredAt))===localMonthKey()&&item.amount.currency==='TRY'))
     return spent>=Math.ceil(budget.amount.minorUnits*.8)?[(customCategories.find(category=>category.id===budget.categoryId)?.name??'Kategori')+' bütçesi %'+Math.round(spent/budget.amount.minorUnits*100)+' kullanıldı.']:[] 
@@ -1010,6 +1023,16 @@ function App() {
               <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Net nakit akışı</span><strong>{formatMoney(createMoney(monthIncome - monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
               <article className="stat-card"><div className="stat-icon transfer"><Percent size={18} /></div><span>Tasarruf oranı</span><strong>{monthSavingsRate === null ? '—' : '%' + monthSavingsRate.toFixed(1).replace('.', ',')}</strong><small>{monthIncome > 0 ? 'Net akış / gelir' : 'Gelir kaydı gerekli'}</small></article>
             </div>
+            <section className="panel-card planning-card assistant-panel">
+              <div className="panel-title"><div><h2>COMPOUND ne fark etti?</h2><p>Kayıtlı verilerinden çıkan açıklanabilir uyarılar ve öneriler.</p></div><span className="tool-count">{financialInsights.length} içgörü</span></div>
+              {financialInsights.length ? <div className="assistant-insight-list">{financialInsights.map(insight=><article className={'assistant-insight '+insight.severity} key={insight.id}>
+                <div className="assistant-insight-heading"><b>{insight.title}</b><span>{insight.severity==='critical'?'Öncelikli':insight.severity==='warning'?'Dikkat':insight.severity==='positive'?'Olumlu':'Bilgi'}</span></div>
+                <p>{insight.summary}</p>
+                {insight.amountMinorUnits!==undefined&&insight.currency&&<strong className="assistant-insight-amount">{formatMoney(createMoney(insight.amountMinorUnits,insight.currency))}</strong>}
+                <details><summary>Neden bunu söylüyor?</summary><p>{insight.reason}</p><p><b>Ne yapabilirsin?</b> {insight.action}</p></details>
+              </article>)}</div> : <p className="budget-note">Şu an dikkat gerektiren bir durum görünmüyor. Yeni işlemler ve planlar eklendikçe burada açıklamalı içgörüler oluşacak.</p>}
+              <p className="budget-note">Bu öneriler yalnızca uygulamaya kaydedilmiş verilere dayanır. Eksik işlem veya güncel olmayan bilgi varsa sonuçlar da eksik olabilir.</p>
+            </section>
             {!Capacitor.isNativePlatform()&&inAppReminders.length>0&&<section className="in-app-reminder"><b>Yaklaşan hatırlatmalar</b>{inAppReminders.slice(0,3).map(item=><div key={item.id}><span>{item.date}</span><strong>{item.body}</strong></div>)}</section>}
             <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı · Kart borcu {formatMoney(createMoney(totalCardDebt, 'TRY'))}</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
             <section className="panel-card planning-card">
