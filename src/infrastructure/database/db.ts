@@ -10,6 +10,7 @@ import type { CapitalGoal } from '../../domain/capital-goal'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
 import type { ExchangeRate } from '../../domain/exchange-rate'
 import type { SyncOutboxEntry, SyncConflictEntry } from '../sync/sync-storage'
+import type { CategoryRule } from '../../domain/categorization'
 
 interface CompoundDB extends DBSchema {
   transactions: { key: string; value: FinancialTransaction; indexes: { 'by-updated-at': string } }
@@ -23,10 +24,11 @@ interface CompoundDB extends DBSchema {
   exchangeRates: { key: string; value: ExchangeRate; indexes: { 'by-effective-at': string; 'by-pair': [string, string] } }
   syncOutbox: { key: string; value: SyncOutboxEntry; indexes: { 'by-created-at': string; 'by-record-id': string } }
   syncConflicts: { key: string; value: SyncConflictEntry; indexes: { 'by-detected-at': string; 'by-record-id': string } }
+  categoryRules: { key: string; value: CategoryRule }
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 11
+const DATABASE_VERSION = 12
 
 const databasePromises = new Map<string, Promise<IDBPDatabase<CompoundDB>>>()
 
@@ -197,6 +199,7 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           obligations.createIndex('by-updated-at', 'updated_at')
           obligations.createIndex('by-due-on', 'dueOn')
         }
+        if (oldVersion < 12) database.createObjectStore('categoryRules', { keyPath: 'id' })
         if (oldVersion < 11) {
           void transaction.done.catch(() => undefined)
           void migrateLegacyCategoryReferences(transaction).catch(() => transaction.abort())
