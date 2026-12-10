@@ -15,7 +15,7 @@ import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, calculateCapitalGoalHistory, calculateRequiredMonthlyContribution, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
 import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
-import { localDateString, localDateTimeString, localMonthKey } from '../domain/date'
+import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
 import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
@@ -616,7 +616,7 @@ function App() {
     setEditingRecurringId(item.id); setRecurringTitle(item.title); setRecurringAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ',')); setRecurringAccount(item.accountId); setRecurringKind(item.kind); setRecurringCategory(item.categoryId ?? ''); setRecurringFrequency(item.frequency); setRecurringInterval(String(item.interval)); setRecurringStartDate(item.nextDueOn); setRecurringEndDate(item.endDate ?? ''); setShowRecurringForm(true); setError('')
   }
   async function recordRecurring(item: RecurringTransaction) {
-    try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: null, occurredAt: new Date(item.nextDueOn + 'T12:00:00').toISOString(), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
+    try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: null, occurredAt: localDateNoonIso(item.nextDueOn), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan işlem oluşturulamadı.') }
   }
   async function skipRecurring(item: RecurringTransaction) { try { await recurringRepo.skipNextDue(item.id); await reload() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dönem atlanamadı.') } }
@@ -644,7 +644,7 @@ function App() {
         categoryId: entryKind === 'transfer' ? null : entryCategory || null,
         accountId: selected.id,
         destinationAccountId: destination?.id ?? null,
-        occurredAt: new Date(entryDate + 'T12:00:00').toISOString(),
+        occurredAt: localDateNoonIso(entryDate),
         note: null,
         ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
       }
