@@ -2,7 +2,7 @@ import type { Money } from './money'
 import { localDateString } from './date'
 import type { RecordMetadata } from './record'
 import type { TransactionKind } from './transaction'
-export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly'
+export type RecurringFrequency = 'once' | 'weekly' | 'monthly' | 'yearly'
 export type RecurringStatus = 'active' | 'paused' | 'completed'
 export interface RecurringTransaction extends RecordMetadata {
   title: string; kind: TransactionKind; amount: Money; accountId: string; destinationAccountId?: string | null; categoryId: string | null; autoPost?: boolean
@@ -21,7 +21,7 @@ export function validateRecurringTransaction(item: RecurringTransaction): void {
   if (item.kind === 'transfer' && (!item.destinationAccountId || item.destinationAccountId === item.accountId)) throw new TypeError('Recurring transfers require two different accounts.')
   if (item.kind !== 'transfer' && item.destinationAccountId) throw new TypeError('Only recurring transfers can have a destination account.')
   if (!Number.isSafeInteger(item.amount.minorUnits) || item.amount.minorUnits <= 0) throw new RangeError('Recurring amount must be positive.')
-  if (!['weekly','monthly','yearly'].includes(item.frequency)) throw new TypeError('Invalid recurring frequency.')
+  if (!['once','weekly','monthly','yearly'].includes(item.frequency)) throw new TypeError('Invalid recurring frequency.')
   if (!Number.isInteger(item.interval) || item.interval < 1 || item.interval > 12) throw new RangeError('Recurring interval must be between 1 and 12.')
   parseDate(item.nextDueOn)
   if (!Number.isInteger(item.anchorDay) || item.anchorDay < 1 || item.anchorDay > 31) throw new RangeError('Invalid recurring anchor day.')
@@ -31,6 +31,7 @@ export function validateRecurringTransaction(item: RecurringTransaction): void {
 }
 export function advanceRecurringTemplate(item: RecurringTransaction, now = new Date()): RecurringTransaction {
   const current = parseDate(item.nextDueOn); let next: Date
+  if (item.frequency === 'once') return { ...item, status: 'completed', updated_at: now.toISOString() }
   if (item.frequency === 'weekly') { next = new Date(current); next.setUTCDate(next.getUTCDate() + item.interval * 7) }
   else if (item.frequency === 'monthly') { const index = current.getUTCFullYear() * 12 + current.getUTCMonth() + item.interval; const year = Math.floor(index / 12), month = index % 12; next = new Date(Date.UTC(year, month, Math.min(item.anchorDay, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()))) }
   else { const year = current.getUTCFullYear() + item.interval, month = item.anchorMonth - 1; next = new Date(Date.UTC(year, month, Math.min(item.anchorDay, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()))) }
