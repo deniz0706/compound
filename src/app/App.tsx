@@ -13,7 +13,7 @@ import { getDueRecurringOccurrences, type RecurringTransaction, type RecurringFr
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
-import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
+import type { AllocationRule } from '../domain/allocation'
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
@@ -52,6 +52,7 @@ import { BudgetPanel } from '../features/budgets/BudgetPanel'
 import { ObligationsPanel } from '../features/obligations/ObligationsPanel'
 import { AllocationPanel } from '../features/allocation/AllocationPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
+import { IncomeAllocationPrompt } from '../features/allocation/IncomeAllocationPrompt'
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
@@ -1444,27 +1445,18 @@ function App() {
             setYears={setGrowthYears}
           />}
 
-          {incomeAllocationPrompt && <div className="modal-backdrop" role="presentation">
-            <section className="income-allocation-sheet" role="dialog" aria-modal="true" aria-labelledby="income-allocation-title">
-              <div className="form-heading"><div><h3 id="income-allocation-title">Gelir dağılımı önerisi</h3><p>{incomeAllocationPrompt.title} · {formatMoney(incomeAllocationPrompt.amount)}</p></div><button type="button" className="icon-button" onClick={() => setIncomeAllocationPrompt(null)}><X size={17}/></button></div>
-              {(() => {
-                const due = obligations.filter(item => item.status === 'pending' && item.deleted_at === null && item.amount.currency === incomeAllocationPrompt.amount.currency && item.dueOn >= localDateString() && item.dueOn.slice(0, 7) === localMonthKey())
-                const split = calculateIncomeAllocation(incomeAllocationPrompt.amount, due.map(item => item.amount), allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
-                return <>
-                  <div className="allocation-results">
-                    <article className="allocation-result"><span>Ödemelere ayrılan</span><b>{formatMoney(split.obligationsReserved)}</b></article>
-                    <article className="allocation-result"><span>Harcama için kalan</span><b>{formatMoney(split.spending)}</b></article>
-                    <article className="allocation-result"><span>Acil durum</span><b>{formatMoney(split.emergency)}</b></article>
-                    <article className="allocation-result"><span>Yatırım</span><b>{formatMoney(split.investment)}</b></article>
-                  </div>
-                  {split.emergency.minorUnits > 0 && <label>Acil durum hedefi<select value={allocationEmergencyGoal} onChange={event => setAllocationEmergencyGoal(event.target.value)}><option value="">Hedef seç</option>{capitalGoals.filter(goal => goal.kind === 'emergency').map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>}
-                  {split.investment.minorUnits > 0 && <label>Yatırım hedefi<select value={allocationInvestmentGoal} onChange={event => setAllocationInvestmentGoal(event.target.value)}><option value="">Hedef seç</option>{capitalGoals.filter(goal => goal.kind === 'investment').map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>}
-                  <p className="field-hint">Bu yalnızca öneridir. Onaylarsan seçtiğin hedeflere transfer kayıtları tek bir atomik işlemle eklenir. Bankaya para gönderilmez.</p>
-                  <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setIncomeAllocationPrompt(null)}>Şimdi değil</button><button type="button" className="primary-button" onClick={() => void applyIncomeAllocationPrompt()}>Öneriyi uygula</button></div>
-                </>
-              })()}
-            </section>
-          </div>}
+          {incomeAllocationPrompt && <IncomeAllocationPrompt
+            transaction={incomeAllocationPrompt}
+            obligations={obligations}
+            allocationRule={allocationRule}
+            capitalGoals={capitalGoals}
+            emergencyGoalId={allocationEmergencyGoal}
+            investmentGoalId={allocationInvestmentGoal}
+            onEmergencyGoalChange={setAllocationEmergencyGoal}
+            onInvestmentGoalChange={setAllocationInvestmentGoal}
+            onDismiss={() => setIncomeAllocationPrompt(null)}
+            onApply={() => void applyIncomeAllocationPrompt()}
+          />}
 
           <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
