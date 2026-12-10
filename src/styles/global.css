@@ -242,3 +242,7 @@
 .income-allocation-sheet{width:min(520px,100%);max-height:90dvh;overflow:auto;display:grid;gap:15px;padding:20px;border:1px solid var(--line);border-radius:16px;background:#151d17;box-shadow:0 24px 80px rgba(0,0,0,.4)}
 .income-allocation-sheet>label{display:grid;gap:6px;color:var(--muted);font-size:10px}.income-allocation-sheet select{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#111813;color:var(--text)}
 @media(max-width:560px){.due-recurring-banner{align-items:flex-start;flex-direction:column}.income-allocation-sheet{padding:15px}}
+
+
+.retroactive-rule-panel{display:grid;gap:10px;margin:12px 0;padding:13px 15px;border:1px solid rgba(120,168,139,.4);border-radius:11px;background:rgba(120,168,139,.07)}
+.retroactive-rule-panel>div:first-child{display:grid;gap:5px}.retroactive-rule-panel b{font-size:11px;color:var(--green)}.retroactive-rule-panel span{font-size:10px;color:var(--muted);line-height:1.5}
