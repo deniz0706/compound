@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
@@ -23,6 +23,7 @@ import { useCategories } from '../features/categories/useCategories'
 import { CategoryPicker } from '../features/categories/CategoryPicker'
 import { CategoryManager } from '../features/categories/CategoryManager'
 import { useTransactionFilters } from '../features/transactions/useTransactionFilters'
+import { useFinancialData } from '../features/finance/useFinancialData'
 import { TransactionRow } from '../features/transactions/TransactionRow'
 import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
@@ -75,8 +76,6 @@ function App() {
   const [growthMonthly, setGrowthMonthly] = useState('5.000')
   const [growthRate, setGrowthRate] = useState('10')
   const [growthYears, setGrowthYears] = useState('10')
-  const [accounts, setAccounts] = useState<FinancialAccount[]>([])
-  const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([])
   const [rateSyncing, setRateSyncing] = useState(false)
   const [rateSyncMessage, setRateSyncMessage] = useState('')
   const [rateBaseCurrency, setRateBaseCurrency] = useState('USD')
@@ -84,16 +83,10 @@ function App() {
   const [rateValue, setRateValue] = useState('')
   const [rateEffectiveAt, setRateEffectiveAt] = useState(localDateTimeString())
   const [rateSourceLabel, setRateSourceLabel] = useState('Manuel giriş')
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
-  const [budgets, setBudgets] = useState<CategoryBudget[]>([])
-  const [obligations, setObligations] = useState<FinancialObligation[]>([])
-  const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
   const [allocationAmount, setAllocationAmount] = useState('')
   const [allocationSourceAccount, setAllocationSourceAccount] = useState('')
   const [allocationEmergencyGoal, setAllocationEmergencyGoal] = useState('')
   const [allocationInvestmentGoal, setAllocationInvestmentGoal] = useState('')
-  const [capitalGoals, setCapitalGoals] = useState<CapitalGoal[]>([])
-  const [recurringItems, setRecurringItems] = useState<RecurringTransaction[]>([])
   const [showRecurringForm, setShowRecurringForm] = useState(false)
   const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null)
   const [recurringTitle, setRecurringTitle] = useState('')
@@ -156,7 +149,6 @@ function App() {
   const [installmentCount, setInstallmentCount] = useState('3')
   const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(localDateString())
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
   const [backupBusy, setBackupBusy] = useState(false)
   const [auditBusy, setAuditBusy] = useState(false)
   const [auditReport, setAuditReport] = useState<DataAuditReport | null>(null)
@@ -236,37 +228,16 @@ function App() {
     } finally { setBackupBusy(false) }
   }
 
-  const reload = useCallback(async () => {
-    try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates] = await Promise.all([
-        accountRepo.findActive(),
-        transactionRepo.findActive(),
-        budgetRepo.findActive(),
-        obligationRepo.findActive(),
-        allocationRepo.findActive(),
-        capitalGoalRepo.findActive(),
-        recurringRepo.findActive(),
-        exchangeRateRepo.findActive()
-      ])
-      await reloadCategories()
-      setAccounts(nextAccounts)
-      setExchangeRates(nextExchangeRates)
-      setTransactions(nextTransactions)
-      setBudgets(nextBudgets)
-      setObligations(nextObligations)
-      setCapitalGoals(nextCapitalGoals)
-      setRecurringItems(nextRecurringItems)
-      const tryRule = nextAllocationRules.find(item => item.currency === 'TRY') ?? null
-      setAllocationRule(tryRule)
-      if (tryRule) { setSpendingPercent((tryRule.spendingBasisPoints / 100).toString()); setEmergencyPercent((tryRule.emergencyBasisPoints / 100).toString()); setInvestmentPercent((tryRule.investmentBasisPoints / 100).toString()) }
-    } catch {
-      setError('Yerel veriler okunamadı. Tarayıcı depolama iznini kontrol et.')
-    } finally {
-      setLoading(false)
-    }
-  }, [reloadCategories])
+  const { accounts, exchangeRates, transactions, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
 
   useEffect(() => { void reload() }, [reload])
+
+  useEffect(() => {
+    if (!allocationRule) return
+    setSpendingPercent((allocationRule.spendingBasisPoints / 100).toString())
+    setEmergencyPercent((allocationRule.emergencyBasisPoints / 100).toString())
+    setInvestmentPercent((allocationRule.investmentBasisPoints / 100).toString())
+  }, [allocationRule])
 
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition,
