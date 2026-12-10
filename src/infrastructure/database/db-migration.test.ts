@@ -6,7 +6,7 @@ import { closeDatabaseForTests, getDatabase } from './db'
 const MIGRATION_DATABASE = 'compound-migration-test'
 const FAILURE_DATABASE = 'compound-migration-failure-test'
 
-describe('IndexedDB v11 migration', () => {
+describe('IndexedDB v12 migration', () => {
   beforeAll(async () => {
     await closeDatabaseForTests()
     for (const name of [MIGRATION_DATABASE, FAILURE_DATABASE]) {
@@ -73,9 +73,10 @@ describe('IndexedDB v11 migration', () => {
     legacy.close()
 
     const upgraded = await getDatabase(MIGRATION_DATABASE)
-    expect(upgraded.version).toBe(11)
+    expect(upgraded.version).toBe(12)
     expect(upgraded.objectStoreNames.contains('syncOutbox')).toBe(true)
     expect(upgraded.objectStoreNames.contains('syncConflicts')).toBe(true)
+    expect(upgraded.objectStoreNames.contains('categoryRules')).toBe(true)
     expect(await upgraded.get('accounts', 'preserved-account')).toMatchObject({ name: 'Legacy' })
     expect(await upgraded.getAll('syncOutbox')).toEqual([])
     expect(await upgraded.getAll('syncConflicts')).toEqual([])
