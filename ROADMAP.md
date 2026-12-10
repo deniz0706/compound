@@ -26,7 +26,7 @@
 - [x] Add FX account conversion and historical-rate consolidated TRY net-worth reporting with explicit missing-rate warnings.
 
 ### Cash-flow planning
-- [ ] Irregular-income support.
+- [x] Irregular-income support through manually dated one-off expected income entries (for example freelance payments, commissions, or seasonal work); these remain forecasts until explicitly recorded or opt-in auto-posted.
 - [x] Monthly category budgets (current-month TRY implementation).
 - [x] Manually recorded dated obligations and reserved amounts (TRY/USD/EUR).
 - [x] Explainable spendable-money calculation by currency; pending obligations reduce spendable balance.
@@ -491,3 +491,19 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Test installment auto-match/unmatch and other-debt itemization with real card data on Android and iPhone.
 
 **Behavior boundary:** An installment match is evidence that a part of a card purchase was paid by an existing transfer. Statement reconciliation is another view of that same transfer; the two views overlap and must not be summed as separate cash payments. Installment matches across parts are capped by the source transfer amount. Other-debt line items are included within, never added to, the bank-reported statement total.
+
+## Implementation checkpoint — recurring workflow extraction and one-off income planning — 2026-12-10
+
+- [x] Move recurring form state, validation, save/edit, manual record, skip, pause/resume, delete, and capped auto-post orchestration out of `src/app/App.tsx` into `src/features/recurring/useRecurringTransactions.ts`.
+- [x] Reduce `src/app/App.tsx` from 1,499 to 1,409 lines; this is one modularization slice, not completion of App.tsx decomposition.
+- [x] Add one-time dated income/expense schedules alongside weekly, monthly, and yearly schedules.
+- [x] Include one-off expected income in the existing 90-day forecast and cash-flow projection without changing actual balances before posting.
+- [x] Keep one-off auto-post disabled by default; manual confirmation remains available, with automatic posting only when explicitly enabled by the user.
+- [x] Complete one-off schedules after their single occurrence and preserve duplicate-safe repository posting.
+- [x] Add domain and IndexedDB repository regression tests for one-off income forecasting, completion, and single-use posting.
+- [x] Verify strict TypeScript, all 48 Vitest files / 264 tests, and production build through GitHub Actions on commit `16da9959bcc0a46a3b7cff0f014de2fe63be2a15`.
+- [x] Verify the PWA build and GitHub Pages deployment for the same commit.
+- [ ] Test one-off income planning, manual posting, and optional auto-post on physical Android and iPhone devices.
+
+**Behavior boundary:** A planned one-off income is an estimate, not money already received. It appears in forecasts but does not increase account balances or monthly realized income until a transaction is posted. If the amount differs from the estimate, the resulting transaction can be edited.
+
