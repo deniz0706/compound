@@ -1,0 +1,157 @@
+import { getDatabase } from './database/db'
+import { validateAccount, type FinancialAccount } from '../domain/account'
+import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
+import { validateBudget, type CategoryBudget } from '../domain/budget'
+import { validateCategory, type FinancialCategory } from '../domain/category'
+import { validateObligation, type FinancialObligation } from '../domain/obligation'
+import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
+import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
+import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
+import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
+import { BACKUP_STORES, type BackupStoreName } from './backup'
+
+export interface DataAuditIssue {
+  severity: 'error' | 'warning'
+  code: string
+  store: BackupStoreName
+  recordId: string | null
+  message: string
+}
+
+export interface DataAuditReport {
+  checkedAt: string
+  recordsChecked: number
+  errors: number
+  warnings: number
+  issues: DataAuditIssue[]
+}
+
+const BUILT_IN_CATEGORIES: Record<'income' | 'expense', string[]> = {
+  income: ['Maaş', 'Serbest gelir', 'Yatırım getirisi', 'Diğer'],
+  expense: ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
+}
+
+function normalize(value: string): string {
+  return value.trim().toLocaleLowerCase('tr-TR')
+}
+
+/** Read-only consistency audit. It never repairs, deletes, or rewrites user data. */
+export async function auditLocalData(now = new Date()): Promise<DataAuditReport> {
+  const database = await getDatabase()
+  const transaction = database.transaction(BACKUP_STORES as never, 'readonly')
+  const entries = await Promise.all(BACKUP_STORES.map(async store => [
+    store,
+    await transaction.objectStore(store as never).getAll() as unknown[]
+  ] as const))
+  await transaction.done
+
+  const data = Object.fromEntries(entries) as Record<BackupStoreName, unknown[]>
+  const issues: DataAuditIssue[] = []
+  const add = (severity: DataAuditIssue['severity'], code: string, store: BackupStoreName, recordId: string | null, message: string) => {
+    issues.push({ severity, code, store, recordId, message })
+  }
+  const rows = <T>(store: BackupStoreName) => data[store] as T[]
+  const active = <T extends { deleted_at: string | null }>(store: BackupStoreName) => rows<T>(store).filter(row => row.deleted_at === null)
+
+  const accounts = rows<FinancialAccount>('accounts')
+  const transactions = rows<FinancialTransaction>('transactions')
+  const budgets = rows<CategoryBudget>('budgets')
+  const categories = rows<FinancialCategory>('categories')
+  const obligations = rows<FinancialObligation>('obligations')
+  const rules = rows<AllocationRule>('allocationRules')
+  const goals = rows<CapitalGoal>('capitalGoals')
+  const recurring = rows<RecurringTransaction>('recurringTransactions')
+  const rates = rows<ExchangeRate>('exchangeRates')
+
+  const accountById = new Map(accounts.map(item => [item.id, item]))
+  const categoryByName = new Map<string, FinancialCategory>()
+  for (const category of categories.filter(item => item.deleted_at === null)) {
+    const key = category.kind + ':' + normalize(category.name)
+    if (categoryByName.has(key)) add('error', 'duplicate-category', 'categories', category.id, 'Aynı türde aynı isimle birden fazla etkin özel kategori var.')
+    else categoryByName.set(key, category)
+  }
+  const categoryExists = (name: string | null, kind: 'income' | 'expense') => {
+    if (name === null) return true
+    return BUILT_IN_CATEGORIES[kind].some(item => normalize(item) === normalize(name)) ||
+      categoryByName.has(kind + ':' + normalize(name))
+  }
+  const checkAccount = (accountId: string, currency: string, store: BackupStoreName, id: string, purpose: string, allowCredit = true) => {
+    const account = accountById.get(accountId)
+    if (!account) add('error', 'missing-account', store, id, purpose + ': bağlı hesap bulunamadı.')
+    else {
+      if (account.deleted_at !== null) add('error', 'archived-account-reference', store, id, purpose + ': arşivlenmiş hesaba bağlı.')
+      if (account.openingBalance.currency !== currency) add('error', 'account-currency-mismatch', store, id, purpose + ': hesap para birimi tutarla uyuşmuyor.')
+      if (!allowCredit && account.type === 'credit') add('error', 'credit-account-not-allowed', store, id, purpose + ': kredi kartı hesabı burada kullanılamaz.')
+    }
+  }
+  const validate = (store: BackupStoreName, records: Array<{id:string}>, fn: (row: never) => void) => {
+    for (const record of records) {
+      try { fn(record as never) }
+      catch (cause) { add('error', 'invalid-record', store, record.id, cause instanceof Error ? cause.message : 'Kayıt doğrulanamadı.') }
+    }
+  }
+
+  validate('accounts', accounts, validateAccount)
+  validate('transactions', transactions, validateTransaction)
+  validate('budgets', budgets, validateBudget)
+  validate('categories', categories, validateCategory)
+  validate('obligations', obligations, validateObligation)
+  validate('allocationRules', rules, validateAllocationRule)
+  validate('capitalGoals', goals, validateCapitalGoal)
+  validate('recurringTransactions', recurring, validateRecurringTransaction)
+  validate('exchangeRates', rates, validateExchangeRate)
+
+  for (const item of active<FinancialTransaction>('transactions')) {
+    checkAccount(item.accountId, item.amount.currency, 'transactions', item.id, 'İşlem hesabı')
+    if (item.kind === 'transfer' && item.destinationAccountId) checkAccount(item.destinationAccountId, item.amount.currency, 'transactions', item.id, 'Transfer hedefi')
+    if (item.kind !== 'transfer' && !categoryExists(item.categoryId, item.kind)) add('error', 'missing-category', 'transactions', item.id, 'İşlem kategorisi bulunamadı veya türü uyuşmuyor.')
+    if (item.recurringTemplateId) {
+      const template = recurring.find(entry => entry.id === item.recurringTemplateId)
+      if (!template) add('warning', 'missing-recurring-template', 'transactions', item.id, 'İşlemin bağlı olduğu tekrarlayan şablon bulunamadı.')
+      else if (template.kind !== item.kind || template.accountId !== item.accountId || template.amount.currency !== item.amount.currency) {
+        add('error', 'recurring-template-mismatch', 'transactions', item.id, 'Tekrarlayan işlem, şablonuyla tür/hesap/para birimi bakımından uyuşmuyor.')
+      }
+    }
+  }
+
+  for (const item of active<FinancialObligation>('obligations')) {
+    if (item.accountId) checkAccount(item.accountId, item.amount.currency, 'obligations', item.id, 'Ödeme yükümlülüğü')
+  }
+  for (const item of active<CategoryBudget>('budgets')) {
+    if (!categoryExists(item.categoryId, 'expense')) add('error', 'missing-budget-category', 'budgets', item.id, 'Bütçe kategorisi etkin bir gider kategorisi değil.')
+  }
+  for (const item of active<RecurringTransaction>('recurringTransactions')) {
+    checkAccount(item.accountId, item.amount.currency, 'recurringTransactions', item.id, 'Tekrarlayan işlem', false)
+    if (!categoryExists(item.categoryId, item.kind)) add('error', 'missing-category', 'recurringTransactions', item.id, 'Tekrarlayan işlem kategorisi bulunamadı veya türü uyuşmuyor.')
+  }
+
+  const usedGoalAccounts = new Set<string>()
+  for (const item of active<CapitalGoal>('capitalGoals')) {
+    checkAccount(item.accountId, item.target.currency, 'capitalGoals', item.id, 'Sermaye hedefi', false)
+    if (usedGoalAccounts.has(item.accountId)) add('error', 'duplicate-goal-account', 'capitalGoals', item.id, 'Aynı hesap birden fazla etkin sermaye hedefine bağlı.')
+    usedGoalAccounts.add(item.accountId)
+  }
+
+  const occurrenceKeys = new Set<string>()
+  for (const item of active<FinancialTransaction>('transactions')) {
+    if (!item.recurringTemplateId || !item.recurringOccurrenceDate) continue
+    const key = item.recurringTemplateId + ':' + item.recurringOccurrenceDate
+    if (occurrenceKeys.has(key)) add('error', 'duplicate-recurring-occurrence', 'transactions', item.id, 'Aynı tekrarlayan ödeme dönemi birden fazla kez kaydedilmiş.')
+    occurrenceKeys.add(key)
+  }
+
+  const rateKeys = new Set<string>()
+  for (const item of active<ExchangeRate>('exchangeRates')) {
+    const key = item.baseCurrency + ':' + item.quoteCurrency + ':' + item.effectiveAt
+    if (rateKeys.has(key)) add('warning', 'duplicate-exchange-rate', 'exchangeRates', item.id, 'Aynı döviz çifti ve tarih için birden fazla etkin kur kaydı var.')
+    rateKeys.add(key)
+  }
+
+  for (const item of active<FinancialTransaction>('transactions')) {
+    if (item.kind === 'transfer' && item.destinationAccountId === item.accountId) add('error', 'self-transfer', 'transactions', item.id, 'Transfer kaynak ve hedef hesabı aynı.')
+  }
+
+  const errors = issues.filter(item => item.severity === 'error').length
+  const warnings = issues.filter(item => item.severity === 'warning').length
+  return { checkedAt: now.toISOString(), recordsChecked: BACKUP_STORES.reduce((sum, store) => sum + data[store].length, 0), errors, warnings, issues }
+}
