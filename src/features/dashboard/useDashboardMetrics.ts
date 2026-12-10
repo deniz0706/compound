@@ -61,7 +61,7 @@ export function useDashboardMetrics(
     forecastEnd.setDate(forecastEnd.getDate() + 90)
     const forecastRows = forecastRecurringOccurrences(recurringItems, localDateString(forecastStart), localDateString(forecastEnd))
     const cashflowForecast = buildCashflowForecast({ accounts, transactions, recurring: recurringItems, obligations, referenceDate: forecastStart, days: 90 })
-    const nextIncomeDate = cashflowForecast.flatMap(item => item.events.filter(event => event.direction === 'in').map(event => event.date)).sort()[0] ?? null
+    const nextIncomeDate = cashflowForecast.flatMap(item => item.events.filter(event => event.kind === 'income' && event.currency === 'TRY').map(event => event.date)).sort()[0] ?? null
     const dailySpendable = tryPosition ? calculateDailySpendable(tryPosition.spendableMinorUnits, forecastStart, nextIncomeDate) : null
     const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
       currency,
