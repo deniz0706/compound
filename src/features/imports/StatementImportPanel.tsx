@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
+import type { FinancialCategory } from '../../domain/category'
+import type { CategoryRule } from '../../domain/categorization'
 import { buildImportedTransactions, previewStatementImport, type BankProfile, type StatementPreview } from '../../domain/statement-import'
 
 interface Props {
   accounts: FinancialAccount[]
   transactions: FinancialTransaction[]
+  categories: FinancialCategory[]
+  rules: CategoryRule[]
   onImport: (items: FinancialTransaction[]) => Promise<void>
   onUndo: (batchId: string) => Promise<number>
 }
 
-export function StatementImportPanel({ accounts, transactions, onImport, onUndo }: Props) {
+export function StatementImportPanel({ accounts, transactions, categories, rules, onImport, onUndo }: Props) {
   const [accountId,setAccountId]=useState(accounts[0]?.id ?? '')
   const [csv,setCsv]=useState('')
   const [delimiter,setDelimiter]=useState<';'|','|'\t'>(';')
@@ -40,7 +44,7 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
     setMessage('')
     try {
       if(!account) throw new Error('Önce aktif bir hesap seç.')
-      const result=previewStatementImport(csv,profile,account,transactions)
+      const result=previewStatementImport(csv,profile,account,transactions,categories,rules)
       setPreview(result)
       setMessage('Önizleme hazır: '+result.readyCount+' yeni, '+result.duplicateCount+' yinelenen, '+result.invalidCount+' hatalı satır.')
     } catch(error) { setPreview(null);setMessage(error instanceof Error?error.message:'Ekstre okunamadı.') }
@@ -86,7 +90,7 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
     <div className="form-actions"><button className="subtle-button" type="button" disabled={!csv.trim()||busy} onClick={inspect}>Önizlemeyi oluştur</button><button className="primary-button" type="button" disabled={!preview||preview.readyCount===0||busy} onClick={()=>void importRows()}>{busy?'İşleniyor…':(preview?.readyCount??0)+' işlemi içe aktar'}</button></div>
     {preview&&<div className="import-preview">
       <div className="allocation-results"><article className="allocation-result"><span>Yeni</span><b>{preview.readyCount}</b></article><article className="allocation-result"><span>Yinelenen</span><b>{preview.duplicateCount}</b></article><article className="allocation-result"><span>Hatalı</span><b>{preview.invalidCount}</b></article></div>
-      <div className="audit-issues">{preview.rows.slice(0,30).map(row=><article className="audit-issue" key={row.rowNumber}><div><b>#{row.rowNumber} · {row.title||'Okunamayan satır'}</b><small>{row.status==='ready'?'İçe aktarılabilir':row.reason} {row.amountMinorUnits?' · '+(row.amountMinorUnits/100).toLocaleString('tr-TR',{minimumFractionDigits:2})+' '+row.currency:''}</small></div></article>)}</div>
+      <div className="audit-issues">{preview.rows.slice(0,30).map(row=><article className="audit-issue" key={row.rowNumber}><div><b>#{row.rowNumber} · {row.title||'Okunamayan satır'}</b><small>{row.status==='ready'?'İçe aktarılabilir':row.reason} {row.suggestedCategoryId?' · Kategori: '+(categories.find(item=>item.id===row.suggestedCategoryId)?.name??'Önerildi'):''} {row.amountMinorUnits?' · '+(row.amountMinorUnits/100).toLocaleString('tr-TR',{minimumFractionDigits:2})+' '+row.currency:''}</small></div></article>)}</div>
       {preview.rows.length>30&&<p className="form-hint">İlk 30 satır gösteriliyor; tüm satırlar doğrulandı.</p>}
     </div>}
     {lastBatch&&<button className="secondary-button" type="button" disabled={busy} onClick={()=>void undo()}>Son içe aktarma grubunu geri al</button>}
