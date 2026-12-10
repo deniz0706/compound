@@ -20,6 +20,7 @@ import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '..
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
 import { recommendBudgetsFromHistory } from '../domain/financial-planning'
+import { paginate } from '../domain/transaction-filters'
 import type { FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
@@ -162,6 +163,11 @@ function App() {
   const [transactionSearch, setTransactionSearch] = useState('')
   const [transactionKindFilter, setTransactionKindFilter] = useState<'all' | TransactionKind>('all')
   const [transactionAccountFilter, setTransactionAccountFilter] = useState('all')
+  const [transactionFromDate,setTransactionFromDate]=useState('')
+  const [transactionToDate,setTransactionToDate]=useState('')
+  const [transactionMinAmount,setTransactionMinAmount]=useState('')
+  const [transactionMaxAmount,setTransactionMaxAmount]=useState('')
+  const [transactionPage,setTransactionPage]=useState(1)
   const [entryCategory, setEntryCategory] = useState('')
   const [entryDate, setEntryDate] = useState(localDateString())
   const [installmentEnabled, setInstallmentEnabled] = useState(false)
@@ -868,8 +874,12 @@ function App() {
   }
 
   const { recent, filteredTransactions } = useTransactionFilters(transactions, accounts, customCategories, {
-    search: transactionSearch, kind: transactionKindFilter, accountId: transactionAccountFilter
+    search: transactionSearch, kind: transactionKindFilter, accountId: transactionAccountFilter,
+    fromDate: transactionFromDate || undefined, toDate: transactionToDate || undefined,
+    minimumMinorUnits: transactionMinAmount ? parseMoneyInput(transactionMinAmount,'TRY').minorUnits : null,
+    maximumMinorUnits: transactionMaxAmount ? parseMoneyInput(transactionMaxAmount,'TRY').minorUnits : null
   })
+  const transactionPageResult = paginate(filteredTransactions,transactionPage,50)
 
   function openNewTransaction() {
     const activeAccounts = accounts.filter(account => account.archivedAt == null)
