@@ -40,7 +40,7 @@
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
 - [x] Statement-specific bank-reported actual minimum due and reconciliation against existing card repayment transfers.
-- [ ] Include other card-related debts in the statement liability model.
+- [x] Include other card-related debts in the statement liability model as itemized components within the bank-reported statement total.
 - [x] Manual credit-card installment schedules with per-part due dates and paid status; purchase amount is booked once.
 - [x] Recurring income/expense templates with weekly, monthly, and yearly schedules, user-confirmed occurrence generation, skip/pause controls, and duplicate-safe atomic advancement.
 - [x] Show recurring expense projections in the payment calendar and recurring income/expense forecast; projections do not reserve money or mutate balances.
@@ -466,6 +466,27 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Show remaining bank-confirmed minimum dues in the payment calendar as informational rows; matched repayments reduce the displayed due amount without creating a reservation.
 - [x] Compare each bank-reported statement balance with COMPOUND's ledger-derived balance and show the difference.
 - [ ] Include other card-related debts in the statement liability model.
-- [ ] Add automatic installment-payment reconciliation against card repayment transfers.
+- [x] Add automatic installment-payment reconciliation against card repayment transfers, including partial matching and safe unmatching.
 
 **Behavior boundary:** Statement balances and actual minimum dues are user-entered bank-reported values. They do not alter the account ledger. Reconciliation only allocates an already-recorded transfer to statement balances; it never creates another ledger movement. One transfer may be split across statements, but aggregate allocations cannot exceed the original transfer or any statement balance. Calendar rows are informational and do not create obligations or reserve funds. The Supabase migration and 14 pgTAP assertions passed locally in GitHub Actions; no hosted Supabase project has been configured or modified. Physical Android/iPhone verification remains pending.
+
+
+## Implementation checkpoint — card installment reconciliation and itemized statement debts — 2026-12-10
+
+- [x] Extend installment parts with references to existing card repayment transfers; preserve compatibility with older installment records.
+- [x] Automatically match a user-selected real bank-to-card repayment transfer to the oldest installments already due on that transfer date.
+- [x] Support partial installment matches and distribute one transfer across multiple due installment parts without exceeding the source transfer amount.
+- [x] Make repeated reconciliation idempotent and merge repeated partial references instead of duplicating a transfer reference.
+- [x] Add a safe unmatch action that removes installment evidence while preserving the original ledger transfer.
+- [x] Keep statement-level reconciliation and installment-level matching as overlapping views of the same payment evidence; neither creates a ledger movement or changes the card balance.
+- [x] Prevent a partially matched installment from being marked fully paid manually.
+- [x] Add validation for installment payment references, duplicate transfer IDs, partial/full status consistency, and per-installment over-allocation.
+- [x] Extend portable backup validation to verify installment repayment references against real card transfers and source accounts.
+- [x] Extend the read-only local data audit to detect invalid installment repayment references and transfer over-allocation.
+- [x] Add bank-statement itemization for other card-related debt components (installments, cash advance, fees, interest, other).
+- [x] Keep itemized other debts inside the bank-reported statement balance; they are a breakdown, not an additional liability added on top of the statement total.
+- [x] Preserve itemized debt components through the existing statement record, backup, and sync record contract without a destructive database migration.
+- [ ] Verify the latest full CI, PWA deployment, and production build after the final UI/import fixes.
+- [ ] Test installment auto-match/unmatch and other-debt itemization with real card data on Android and iPhone.
+
+**Behavior boundary:** An installment match is evidence that a part of a card purchase was paid by an existing transfer. Statement reconciliation is another view of that same transfer; the two views overlap and must not be summed as separate cash payments. Installment matches across parts are capped by the source transfer amount. Other-debt line items are included within, never added to, the bank-reported statement total.
