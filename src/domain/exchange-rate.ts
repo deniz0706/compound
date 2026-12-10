@@ -37,7 +37,7 @@ export function convertMoney(amount: Money, rate: ExchangeRate): Money {
   const quoteDigits = getCurrencyFractionDigits(rate.quoteCurrency)
   const numerator = BigInt(amount.minorUnits) * BigInt(rate.rateScaled) * (10n ** BigInt(quoteDigits))
   const denominator = BigInt(EXCHANGE_RATE_SCALE) * (10n ** BigInt(sourceDigits))
-  const rounded = (numerator + denominator / 2n) / denominator
+  const rounded = numerator >= 0n\n    ? (numerator + denominator / 2n) / denominator\n    : -((-numerator + denominator / 2n) / denominator)
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER) || rounded < BigInt(Number.MIN_SAFE_INTEGER)) {
     throw new RangeError('Converted amount exceeds the safe integer range.')
   }
