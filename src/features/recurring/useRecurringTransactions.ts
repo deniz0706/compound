@@ -31,6 +31,8 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
   const [interval, setInterval] = useState('1')
   const [startDate, setStartDate] = useState(localDateString())
   const [endDate, setEndDate] = useState('')
+  const [recordingId, setRecordingId] = useState<string | null>(null)
+  const [recordAmount, setRecordAmount] = useState('')
   const autoPostStarted = useRef(false)
 
   const closeForm = () => {
@@ -115,12 +117,25 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
     setError('')
   }
 
-  async function record(item: RecurringTransaction) {
+  function record(item: RecurringTransaction) {
+    setRecordingId(item.id)
+    setRecordAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ','))
+    setError('')
+  }
+
+  function cancelRecord() {
+    setRecordingId(null)
+    setRecordAmount('')
+  }
+
+  async function postOccurrence(item: RecurringTransaction, amountInput: string) {
     try {
+      const actualAmount = parseMoneyInput(amountInput, item.amount.currency)
+      if (actualAmount.minorUnits <= 0) throw new Error('Gerçekleşen tutar sıfırdan büyük olmalı.')
       const transaction: FinancialTransaction = {
         ...newRecordMetadata(),
         kind: item.kind,
-        amount: item.amount,
+        amount: actualAmount,
         title: item.title,
         categoryId: item.categoryId,
         accountId: item.accountId,
@@ -131,14 +146,19 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
         recurringOccurrenceDate: item.nextDueOn
       }
       await recurringRepo.recordNextDue(item.id, transaction)
+      cancelRecord()
       await reload()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Tekrarlayan işlem oluşturulamadı.')
     }
   }
 
+  async function confirmRecord(item: RecurringTransaction) {
+    await postOccurrence(item, recordAmount)
+  }
+
   async function recordAllDue(dueItems: RecurringTransaction[]) {
-    for (const item of dueItems) await record(item)
+    for (const item of dueItems) await postOccurrence(item, String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ','))
   }
 
   async function processAutoPost() {
@@ -204,6 +224,7 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
 
   return {
     showForm, editingId, title, amount, accountId, kind, destinationAccountId, autoPost,
+    recordingId, recordAmount, setRecordAmount, confirmRecord, cancelRecord,
     categoryId, frequency, interval, startDate, endDate,
     setTitle, setAmount, setAccountId, setKind: (value: TransactionKind) => { setKind(value); setCategoryId('') },
     setDestinationAccountId, setAutoPost, setCategoryId, setFrequency, setInterval, setStartDate, setEndDate,
