@@ -34,7 +34,7 @@
 - [ ] Dedicated emergency reserve account/pool with target and contribution history.
 - [x] Emergency reserve and investable-capital goals with target amounts, optional target dates, dedicated linked accounts, live balance progress, and required monthly contribution estimates.
 - [x] Derive monthly contribution, withdrawal, net movement, and balance history for capital goals from linked-account transactions.
-- [ ] Dedicated contribution events and allocation execution/reconciliation.
+- [x] User-confirmed allocation execution: create actual transfers into linked emergency/investment goal accounts; goal balances and history reconcile from those ledger transfers.
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
 - [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
@@ -185,3 +185,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 
 - [x] Add tested monthly savings-rate calculation and show it on the overview dashboard.
 - [x] Add a six-month TRY net-worth history reconstructed from account opening balances and dated movements; current month is measured through today, and foreign-currency conversion is intentionally excluded.
+
+- [x] Add an explicit allocation execution form: user enters the distributable amount, selects a source account and goal accounts, previews the split, and confirms before transfer records are created.
+- [x] Validate both destination goals and available source balance; persist grouped transfers atomically so partial allocation cannot be recorded.
+- [ ] Verify allocation execution and atomic rollback on the latest CI run and test it with real account data on Android/iPhone.
