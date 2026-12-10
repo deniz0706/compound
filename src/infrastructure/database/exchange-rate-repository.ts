@@ -1,13 +1,14 @@
 import type { ExchangeRate } from '../../domain/exchange-rate'
 import { validateExchangeRate } from '../../domain/exchange-rate'
 import { markDeleted } from '../../domain/record'
+import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbExchangeRateRepository {
   async save(rate: ExchangeRate): Promise<void> {
     validateExchangeRate(rate)
     const database = await getDatabase()
-    await database.put('exchangeRates', rate)
+    await persistLocalMutation('exchangeRates', rate)
   }
 
   async saveProviderSnapshot(rates: ExchangeRate[], now = new Date()): Promise<void> {
