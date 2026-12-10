@@ -871,7 +871,8 @@ function App() {
   })
 
   function openNewTransaction() {
-    if (!accounts.length) {
+    const activeAccounts = accounts.filter(account => account.archivedAt == null)
+    if (!activeAccounts.length) {
       setTab('accounts')
       setShowAccountForm(true)
       setShowTransactionForm(false)
@@ -889,8 +890,8 @@ function App() {
     setError('')
     setShowTransactionForm(true)
     setShowAccountForm(false)
-    if (transactions[0]?.accountId) setEntryAccount(transactions[0].accountId)
-    else if (!entryAccount && accounts[0]) setEntryAccount(accounts[0].id)
+    const lastActiveAccount = accounts.find(account => account.id === transactions[0]?.accountId && account.archivedAt == null)
+    setEntryAccount(lastActiveAccount?.id ?? activeAccounts[0].id)
     setTab('transactions')
   }
 
