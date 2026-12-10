@@ -1,7 +1,7 @@
 import type { AllocationRule } from '../../domain/allocation'
 import { validateAllocationRule } from '../../domain/allocation'
 import { markDeleted } from '../../domain/record'
-import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
+import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbAllocationRepository {
@@ -18,8 +18,13 @@ export class IndexedDbAllocationRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const rule = await database.get('allocationRules', id)
-    if (!rule || rule.deleted_at !== null) return
-    await database.put('allocationRules', markDeleted(rule, now))
+    const tx = database.transaction(['allocationRules', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('allocationRules')
+    const rule = await store.get(id)
+    if (!rule || rule.deleted_at !== null) { await tx.done; return }
+    const deleted = markDeleted(rule, now)
+    await store.put(deleted)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('allocationRules', deleted, rule, now))
+    await tx.done
   }
 }
