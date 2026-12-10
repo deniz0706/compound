@@ -2,6 +2,7 @@ import type { FinancialAccount } from '../../domain/account'
 import type { CapitalGoal } from '../../domain/capital-goal'
 import { validateCapitalGoal } from '../../domain/capital-goal'
 import { markDeleted } from '../../domain/record'
+import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbCapitalGoalRepository {
@@ -11,7 +12,7 @@ export class IndexedDbCapitalGoalRepository {
     const existing = await database.getAll('capitalGoals')
     const duplicateAccount = existing.find(item => item.deleted_at === null && item.accountId === goal.accountId && item.id !== goal.id)
     if (duplicateAccount) throw new Error('Bu hesap başka bir sermaye hedefine bağlı.')
-    await database.put('capitalGoals', goal)
+    await persistLocalMutation('capitalGoals', goal)
   }
 
   async findActive(): Promise<CapitalGoal[]> {
