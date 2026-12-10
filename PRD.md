@@ -70,6 +70,7 @@ A place to record a potential purchase, investment idea, or unexpected opportuni
 - Debts, cards, installments, recurring payments, and subscriptions.
 - Payment calendar and configurable reminders.
 - Basic cash-flow, category, and savings analytics.
+- A transparent compound-growth simulator with starting capital, recurring contributions, assumed return, duration, and a projected growth chart. Simulation is illustrative, not a guaranteed return or a portfolio valuation.
 - Responsive, offline-capable PWA.
 - Export and backup/restore.
 
