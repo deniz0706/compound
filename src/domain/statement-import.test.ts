@@ -28,7 +28,7 @@ describe('statement import',()=>{
  it('shows deterministic category rules in the preview and imported transaction',()=>{
   const category=createSystemCategories().find(item=>item.kind==='expense'&&item.name==='Market')!
   const rule:CategoryRule={id:'rule-market',pattern:'market',matchType:'contains',kind:'expense',categoryId:category.id,priority:10,enabled:true,hitCount:0}
-  const result=previewStatementImport('Tarih;Açıklama;Tutar\\n01.12.2026;Market;-250,00',profile,account,[],[category],[rule])
+  const result=previewStatementImport('Tarih;Açıklama;Tutar\n01.12.2026;Market;-250,00',profile,account,[],[category],[rule])
   expect(result.rows[0].suggestedCategoryId).toBe(category.id)
   expect(buildImportedTransactions(result,account,'rule-batch')[0].categoryId).toBe(category.id)
  })
