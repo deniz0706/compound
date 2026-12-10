@@ -11,7 +11,7 @@ export class IndexedDbObligationRepository {
     if (obligation.accountId && obligation.deleted_at === null) {
       const tx = database.transaction(['accounts', 'obligations', 'syncOutbox'], 'readwrite')
       const account = await tx.objectStore('accounts').get(obligation.accountId)
-      if (!account || account.deleted_at !== null) throw new TypeError('Ödeme hesabı bulunamadı veya etkin değil.')
+      if (!account || account.deleted_at !== null || account.archivedAt != null) throw new TypeError('Ödeme hesabı bulunamadı veya etkin değil.')
       if (account.openingBalance.currency !== obligation.amount.currency) throw new TypeError('Ödeme ve hesap para birimleri eşleşmiyor.')
       const store = tx.objectStore('obligations')
       const previous = await store.get(obligation.id)
