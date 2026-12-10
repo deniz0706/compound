@@ -85,6 +85,7 @@ export class IndexedDbCategoryRepository {
     if (!source || !target) throw new TypeError('Birleştirilecek kategoriler aktif olmalı.')
     if (source.isSystem) throw new TypeError('Hazır sistem kategorisi kaynak olarak birleştirilemez.')
     if (source.kind !== target.kind) throw new TypeError('Farklı türdeki kategoriler birleştirilemez.')
+    if (all.some(item => item.parentId === sourceId && item.deleted_at === null && item.archivedAt === null)) throw new TypeError('Önce alt kategorileri taşı veya birleştir.')
     const timestamp = now.toISOString()
     const outbox = tx.objectStore('syncOutbox')
     for (const storeName of ['transactions', 'budgets', 'recurringTransactions'] as const) {
