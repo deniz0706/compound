@@ -89,7 +89,7 @@ describe('IndexedDbCategoryRepository', () => {
     await db.put('budgets', targetBudget)
     await expect(repository.merge(category.id, target.id)).rejects.toThrow('aynı aya ait iki bütçe')
     expect((await db.get('budgets', sourceBudget.id))?.categoryId).toBe(category.id)
-    expect((await db.get('transactions')).length).toBe(0)
+    expect(await db.getAll('transactions')).toHaveLength(0)
     expect((await repository.findAll()).find(item => item.id === category.id)?.archivedAt).toBeNull()
   })
 
