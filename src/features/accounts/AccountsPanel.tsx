@@ -2,7 +2,7 @@ import type { FormEventHandler } from 'react'
 import { Plus, Wallet, X, Trash2 } from 'lucide-react'
 import { createMoney, formatMoney, type CurrencyCode } from '../../domain/money'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../../domain/account'
-import { buildLatestCardStatement } from '../../domain/card-statement'
+import { buildCardStatementHistory, buildLatestCardStatement } from '../../domain/card-statement'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { AccountMaintenancePanel } from './AccountMaintenancePanel'
 
@@ -79,12 +79,14 @@ export function AccountsPanel(props: Props) {
     {accounts.length ? <div className="account-list">{accounts.map(account => {
       const balance = calculateAccountBalance(account, transactions)
       const statement = account.type === 'credit' ? buildLatestCardStatement(account, transactions) : null
+      const statementHistory = account.type === 'credit' ? buildCardStatementHistory(account, transactions, 6) : []
       return <article className="account-item" key={account.id}>
         <div className="account-symbol"><Wallet size={19} /></div>
         <div className="account-info">
           <b>{account.name}</b>
           <span>{accountTypes.find(type => type.value === account.type)?.label}{account.archivedAt ? ' · ARŞİVLİ' : ''} · {account.type === 'credit' ? `Kesim ${account.statementClosingDay ?? '—'} · Son ödeme ${account.paymentDueDay ?? '—'} (${account.paymentDueDay ? getNextCardPaymentDate(account.paymentDueDay) : 'tarih yok'}) · Asgari %${account.minimumPaymentPercent ?? '—'} · Tahmini asgari ${formatMoney(createMoney(estimateMinimumCardPayment(Math.max(0, balance), account.minimumPaymentPercent) ?? 0, account.openingBalance.currency))}` : 'Açılış'} {formatMoney(account.openingBalance)}</span>
           {statement && <small className="account-statement-summary">Son ekstre ({statement.closingDate}) · {formatMoney(createMoney(statement.statementBalanceMinorUnits, statement.currency))} · Son ödeme {statement.paymentDueDate}</small>}
+          {statementHistory.length > 0 && <details className="account-statement-history"><summary>Ekstre geçmişi · {statementHistory.length} dönem</summary>{statementHistory.map(item => <div className="account-statement-history-row" key={item.closingDate}><span>{item.closingDate}</span><b>{formatMoney(createMoney(item.statementBalanceMinorUnits, item.currency))}</b><small>Asgari tahmin {item.minimumPaymentMinorUnits === null ? '—' : formatMoney(createMoney(item.minimumPaymentMinorUnits, item.currency))} · Son ödeme {item.paymentDueDate}</small></div>)}</details>}
         </div>
         <strong>{formatMoney(createMoney(Math.abs(balance), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{balance < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong>
         {account.archivedAt ? <button className="subtle-button" onClick={() => onRestore(account.id)}>Geri yükle</button> : <button className="delete-button" onClick={() => onArchive(account.id)} aria-label={account.name + ' hesabını arşivle'}><Trash2 size={16} /></button>}
