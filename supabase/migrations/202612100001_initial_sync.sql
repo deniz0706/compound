@@ -109,7 +109,13 @@ begin
 
   v_payload := jsonb_set(p_payload, '{owner_id}', to_jsonb(v_owner_id::text), true);
 
-  -- Serialize concurrent first inserts and edits for this user's record.
+  -- Serialize all writes for one owner so change_sequence is also a safe
+  -- commit-ordered pull cursor for that owner. A per-record lock alone is not
+  -- sufficient: a lower sequence could otherwise commit after a higher one.
+  perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 1));
+
+  -- Keep the record lock explicit as a second line of defense and to document
+  -- the record-level concurrency boundary.
   perform pg_advisory_xact_lock(
     hashtextextended(v_owner_id::text || ':' || p_record_type || ':' || p_record_id::text, 0)
   );
