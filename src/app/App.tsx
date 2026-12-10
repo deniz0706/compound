@@ -816,7 +816,6 @@ function App() {
                   const parsed = parseMoneyInput(allocationAmount, 'TRY')
                   if (parsed.minorUnits > 0) executionPreview = calculateIncomeAllocation(parsed, [], allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
                 } catch { /* Keep the preview empty while the amount is incomplete. */ }
-                const source = accounts.find(item => item.id === allocationSourceAccount)
                 const emergencyTargets = capitalGoals.filter(goal => goal.kind === 'emergency' && accounts.some(account => account.id === goal.accountId && account.type !== 'credit' && account.openingBalance.currency === 'TRY'))
                 const investmentTargets = capitalGoals.filter(goal => goal.kind === 'investment' && accounts.some(account => account.id === goal.accountId && account.type !== 'credit' && account.openingBalance.currency === 'TRY'))
                 return <form className="entry-form allocation-form" onSubmit={executeAllocation}>
