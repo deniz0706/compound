@@ -5,6 +5,7 @@ import { closeDatabaseForTests, getDatabase } from './database/db'
 import type { FinancialAccount } from '../domain/account'
 import type { FinancialTransaction } from '../domain/transaction'
 import { createSystemCategories } from '../domain/category'
+import { createInstallmentPlan } from '../domain/installment-plan'
 
 const systemCategories = createSystemCategories()
 const marketCategoryId = systemCategories.find(item => item.name === 'Market' && item.kind === 'expense')!.id
@@ -111,6 +112,34 @@ describe('auditLocalData', () => {
     const report = await auditLocalData()
     expect(report.issues.some(issue => issue.store === 'cardStatements' && issue.code === 'invalid-card-statement-payment')).toBe(false)
     expect(report.issues.some(issue => issue.store === 'cardStatements' && issue.code === 'invalid-card-statement-account')).toBe(false)
+  })
+
+  it('audits installment repayment links and transfer over-allocation', async () => {
+    const db = await getDatabase()
+    const card: FinancialAccount = {
+      ...account, id: 'installment-audit-card', name: 'Taksit kartı', type: 'credit',
+      openingBalance: { minorUnits: 0, currency: 'TRY' }
+    }
+    await db.put('accounts', account)
+    await db.put('accounts', card)
+    const repayment: FinancialTransaction = {
+      ...transaction, id: 'installment-audit-payment', kind: 'transfer', title: 'Kart ödemesi',
+      categoryId: null, accountId: account.id, destinationAccountId: card.id,
+      amount: { minorUnits: 5000, currency: 'TRY' }, occurredAt: '2026-12-20T08:00:00.000Z'
+    }
+    const plan = createInstallmentPlan(9000, 3, '2026-11-01')
+    plan.installments[0].payments = [{ transactionId: repayment.id, amountMinorUnits: 1000, paidAt: repayment.occurredAt }]
+    await db.put('transactions', repayment)
+    await db.put('transactions', {
+      ...transaction, id: 'installment-audit-purchase', accountId: card.id,
+      title: 'Taksitli alışveriş', categoryId: null,
+      amount: { minorUnits: 9000, currency: 'TRY' }, installmentPlan: plan
+    })
+    let report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'invalid-installment-payment')).toBe(false)
+    await db.put('transactions', { ...repayment, destinationAccountId: account.id })
+    report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'invalid-installment-payment' && issue.recordId === 'installment-audit-purchase')).toBe(true)
   })
 
   it('detects duplicate recurring occurrences and duplicate exchange snapshots', async () => {
