@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { newRecordMetadata } from '../../domain/record'
 import type { CategoryBudget } from '../../domain/budget'
 import { createSystemCategories } from '../../domain/category'
+import { getDatabase } from './db'
 import { closeDatabaseForTests } from './db'
 import { IndexedDbBudgetRepository } from './budget-repository'
 
@@ -16,6 +17,17 @@ const budget: CategoryBudget = {
 }
 
 afterAll(async () => closeDatabaseForTests())
+
+beforeEach(async () => {
+  await closeDatabaseForTests()
+  const db = await getDatabase()
+  const tx = db.transaction(['categories', 'budgets', 'syncOutbox'], 'readwrite')
+  await tx.objectStore('categories').clear()
+  await tx.objectStore('budgets').clear()
+  await tx.objectStore('syncOutbox').clear()
+  await tx.done
+  for (const category of createSystemCategories()) await db.put('categories', category)
+})
 
 describe('IndexedDbBudgetRepository', () => {
   it('persists and lists active budgets', async () => {
