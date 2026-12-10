@@ -1,7 +1,7 @@
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction, TransactionKind } from './transaction'
 import type { FinancialCategory } from './category'
-import { matchCategoryRule, normalizeTitle, type CategoryRule } from './categorization'
+import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from './categorization'
 import { localDateNoonIso } from './date'
 import { createMoney, type CurrencyCode } from './money'
 import { newRecordMetadata } from './record'
@@ -71,15 +71,48 @@ export function importRowHash(date: string, amountMinorUnits: number, title: str
   return hash.toString(16).padStart(16, '0')
 }
 
+type MerchantCategoryTarget = { kind: 'income' | 'expense'; categoryName: string; patterns: string[] }
+
+// Only merchants whose transaction purpose is reasonably unambiguous are auto-assigned.
+const MERCHANT_CATEGORY_TARGETS: MerchantCategoryTarget[] = [
+  { kind: 'expense', categoryName: 'Market', patterns: ['migros', 'm jet', 'bim', 'a101', 'sok market', 'şok market', 'carrefour', 'macrocenter'] },
+  { kind: 'expense', categoryName: 'Ulaşım', patterns: ['shell', 'opet', 'petrol ofisi', 'istanbulkart', 'istanbul otopark', 'otopark'] },
+  { kind: 'expense', categoryName: 'Eğlence', patterns: ['netflix', 'spotify', 'disney plus', 'youtube premium', 'google play'] },
+  { kind: 'expense', categoryName: 'Yeme içme', patterns: ['getir yemek', 'yemeksepeti', 'trendyol yemek', 'starbucks', 'mcdonald', 'burger king', 'dominos'] },
+  { kind: 'expense', categoryName: 'Faturalar', patterns: ['turkcell', 'vodafone', 'turk telekom', 'elektrik fatur', 'su fatur', 'dogalgaz', 'doğalgaz'] },
+  { kind: 'expense', categoryName: 'Sağlık', patterns: ['eczane', 'pharmacy', 'hastane', 'klinik'] },
+  { kind: 'expense', categoryName: 'Eğitim', patterns: ['kirtasiye', 'kırtasiye', 'kitapci', 'kitapçı'] },
+  { kind: 'income', categoryName: 'Maaş', patterns: ['maas odemesi', 'maaş ödemesi', 'maas', 'maaş'] },
+  { kind: 'income', categoryName: 'Yatırım getirisi', patterns: ['banka faiz', 'faiz getirisi', 'mevduat faizi', 'vadeli hesap faizi'] }
+]
+
+function findNamedCategory(categories: FinancialCategory[], name: string, kind: 'income' | 'expense'): FinancialCategory | undefined {
+  const target = normalizeTitle(name)
+  return categories.find(category => category.kind === kind && category.archivedAt === null && category.deleted_at === null && normalizeTitle(category.name) === target)
+}
+
+function suggestMerchantCategory(title: string, kind: 'income' | 'expense', categories: FinancialCategory[]) {
+  const normalizedTitle = normalizeTitle(title)
+  if (!normalizedTitle) return null
+  const target = MERCHANT_CATEGORY_TARGETS.find(item => item.kind === kind && item.patterns.some(pattern => {
+    const normalizedPattern = normalizeTitle(pattern)
+    return normalizedPattern && normalizedTitle.includes(normalizedPattern)
+  }))
+  if (!target) return null
+  const category = findNamedCategory(categories, target.categoryName, kind)
+  return category ? { categoryId: category.id, confidence: 0.95, reason: 'Bilinen işyeri eşleşmesi: ' + target.patterns.find(pattern => normalizedTitle.includes(normalizeTitle(pattern))) } : null
+}
+
 export function previewStatementImport(
   input: string, profile: BankProfile, account: FinancialAccount, existing: FinancialTransaction[],
-  categories: FinancialCategory[] = [], rules: CategoryRule[] = []
+  categories: FinancialCategory[] = [], rules: CategoryRule[] = [], learningHistory: FinancialTransaction[] = []
 ): StatementPreview {
   const table = parseDelimitedText(input, profile.delimiter)
   if (table.length < 2) throw new TypeError('Başlık ve en az bir işlem satırı gerekli.')
   if (profile.amountConvention === 'separate-kind' && profile.columns.kind === undefined) throw new TypeError('Bu banka profili için işlem türü sütununu eşle.')
   const rows: ImportPreviewRow[] = []
   const seen = new Set<string>()
+  const learningMap = buildCategoryLearningMap(learningHistory)
   table.slice(1).forEach((cells, index) => {
     const rowNumber = index + 2
     try {
@@ -100,7 +133,11 @@ export function previewStatementImport(
       const amountMinorUnits = Math.abs(rawAmount)
       if (!Number.isSafeInteger(amountMinorUnits) || amountMinorUnits <= 0) throw new TypeError('Tutar sıfır veya geçersiz.')
       const hash = importRowHash(date, amountMinorUnits, title, account.id)
-      const suggestion = matchCategoryRule(title,{kind,accountId:account.id,amountMinorUnits},rules)
+      const context = { kind, accountId: account.id, amountMinorUnits }
+      const ruleSuggestion = matchCategoryRule(title, context, rules)
+      const learnedSuggestion = ruleSuggestion ? null : suggestCategory(title, context, learningMap)
+      const merchantSuggestion = ruleSuggestion || learnedSuggestion ? null : suggestMerchantCategory(title, kind as 'income' | 'expense', categories)
+      const suggestion = ruleSuggestion ?? learnedSuggestion ?? merchantSuggestion
       const suggestedCategoryId = suggestion && categories.some(category=>category.id===suggestion.categoryId&&category.archivedAt===null&&category.deleted_at===null) ? suggestion.categoryId : undefined
       const duplicate = existing.find(item => item.deleted_at === null && item.accountId === account.id && item.amount.currency === account.openingBalance.currency && item.amount.minorUnits === amountMinorUnits && item.kind === kind && item.occurredAt.slice(0,10) === date && normalizeTitle(item.title) === normalizeTitle(title))
       if (duplicate || seen.has(hash)) rows.push({ rowNumber, occurredAt: localDateNoonIso(date), title, amountMinorUnits, currency: account.openingBalance.currency, kind, sourceText: cells.join(profile.delimiter), hash, status:'duplicate', reason:'Bu satır mevcut veya dosya içinde yineleniyor.', existingTransactionId: duplicate?.id, ...(suggestedCategoryId?{suggestedCategoryId,suggestionReason:suggestion?.reason}:{}) })
