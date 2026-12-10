@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { closeDatabaseForTests, getDatabase } from './db'
 import type { FinancialAccount } from '../../domain/account'
 import { IndexedDbTransactionRepository } from './transaction-repository'
+import { orderPendingMutations } from '../sync/indexeddb-sync-outbox'
 import type { FinancialTransaction } from '../../domain/transaction'
 
 const sample: FinancialTransaction = {
@@ -45,7 +46,7 @@ describe('IndexedDbTransactionRepository', () => {
     await repository.save(sample)
     const edited = { ...sample, amount: { minorUnits: 2500, currency: 'TRY' as const }, updated_at: '2026-12-09T12:00:00.000Z' }
     await repository.save(edited)
-    const queue = (await db.getAll('syncOutbox')).filter(item => item.recordId === sample.id)
+    const queue = orderPendingMutations((await db.getAll('syncOutbox')).filter(item => item.recordId === sample.id))
     expect(queue).toHaveLength(2)
     expect(queue[0].baseUpdatedAt).toBeNull()
     expect(queue[1].baseUpdatedAt).toBe(sample.updated_at)
