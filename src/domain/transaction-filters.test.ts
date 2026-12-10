@@ -57,3 +57,10 @@ describe('transaction tag search',()=>{
   expect(filterTransactions([item],[],[],{search:'family',kind:'all',accountId:'all'})).toEqual([item])
  })
 })
+
+describe('currency-aware amount filtering',()=>{
+ it('applies amount bounds only to the selected currency',()=>{
+  const mixed=[{...rows[0],id:'try-amount',amount:{minorUnits:1000,currency:'TRY'}},{...rows[0],id:'usd-amount',amount:{minorUnits:1000,currency:'USD'}}]
+  expect(filterTransactions(mixed,accounts,categories,{search:'',kind:'all',accountId:'all',minimumMinorUnits:900,amountCurrency:'USD'}).map(item=>item.id)).toEqual(['usd-amount'])
+ })
+})
