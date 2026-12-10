@@ -53,6 +53,23 @@ export function normalizeTitle(title: string): string {
     .trim()
 }
 
+export function validateCategoryRule(rule: CategoryRule): void {
+  if (!rule.id.trim() || !normalizeTitle(rule.pattern)) throw new TypeError('Kural kimliği ve aranacak ifade gerekli.')
+  if (!['contains', 'startsWith', 'equals'].includes(rule.matchType)) throw new TypeError('Kural eşleşme türü geçersiz.')
+  if (rule.kind !== 'income' && rule.kind !== 'expense') throw new TypeError('Kural işlem türü geçersiz.')
+  if (!rule.categoryId.trim()) throw new TypeError('Kural kategorisi gerekli.')
+  if (rule.accountId !== undefined && !rule.accountId.trim()) throw new TypeError('Kural hesabı geçersiz.')
+  if (!Number.isSafeInteger(rule.priority)) throw new RangeError('Kural önceliği tam sayı olmalı.')
+  if (!Number.isSafeInteger(rule.hitCount) || rule.hitCount < 0) throw new RangeError('Kural kullanım sayısı geçersiz.')
+  if (typeof rule.enabled !== 'boolean') throw new TypeError('Kural etkinlik durumu geçersiz.')
+  if (rule.amountRange) {
+    const { minMinorUnits, maxMinorUnits } = rule.amountRange
+    if (minMinorUnits !== undefined && (!Number.isSafeInteger(minMinorUnits) || minMinorUnits < 0)) throw new RangeError('En düşük kural tutarı geçersiz.')
+    if (maxMinorUnits !== undefined && (!Number.isSafeInteger(maxMinorUnits) || maxMinorUnits < 0)) throw new RangeError('En yüksek kural tutarı geçersiz.')
+    if (minMinorUnits !== undefined && maxMinorUnits !== undefined && minMinorUnits > maxMinorUnits) throw new RangeError('Kural tutar aralığı ters olamaz.')
+  }
+}
+
 function matchesRule(rule: CategoryRule, normalizedTitle: string, context: CategorizationContext): boolean {
   if (!rule.enabled || rule.kind !== context.kind) return false
   if (rule.accountId && rule.accountId !== context.accountId) return false
