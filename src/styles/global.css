@@ -200,3 +200,25 @@
 .audit-issue{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .audit-issue b{display:block;font-size:12px;font-weight:600;line-height:1.5;color:var(--text)}
 .audit-issue small{display:block;margin-top:5px;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+
+
+/* Category editor: visual controls, no technical icon names */
+.category-form{grid-template-columns:minmax(0,1fr);align-items:stretch;padding:15px;border:1px solid var(--line);border-radius:12px;background:#131a15}
+.category-form-heading{display:grid;gap:4px}.category-form-heading b{font-size:13px}.category-form-heading span{font-size:10px;color:var(--muted)}
+.category-form>label,.category-form .form-row label{display:grid;gap:6px;color:#aab6ac;font-size:10px}
+.category-form input,.category-form select{height:40px;background:#111813;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 11px;font:inherit;font-size:12px;min-width:0;width:100%}
+.category-choice-field{border:0;padding:0;margin:4px 0 0;min-width:0}
+.category-choice-field legend{font-size:10px;color:#aab6ac;margin-bottom:9px}
+.category-color-options{display:flex;gap:9px;flex-wrap:wrap}
+.category-color-choice{width:29px;height:29px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px rgba(255,255,255,.15);padding:0}
+.category-color-choice.selected{outline:2px solid #e9eee9;outline-offset:3px}
+.category-icon-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:7px}
+.category-icon-choice{min-height:58px;display:grid;justify-items:center;align-content:center;gap:5px;padding:7px 4px;border:1px solid var(--line);border-radius:9px;background:#18211a;color:#aab6ac}
+.category-icon-choice span{font-size:9px}.category-icon-choice.selected{border-color:var(--green);background:rgba(166,215,169,.12);color:var(--green)}
+.category-group{margin-top:17px}.category-group>h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:11px;color:#cbd6cd}.category-group>h3 span{font-size:9px;color:var(--muted);font-weight:500}
+.category-list{display:grid;gap:5px}
+.category-list-item{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:#171f19}
+.category-icon-preview{width:31px;height:31px;display:grid;place-items:center;border-radius:8px;flex-shrink:0}
+.category-list-name{display:grid;gap:3px;flex:1;min-width:0}.category-list-name b{font-size:11px;font-weight:600;overflow-wrap:anywhere}.category-list-name small{font-size:9px;color:var(--muted)}
+.category-list-item .delete-button{flex-shrink:0}
+@media(max-width:600px){.category-form{grid-template-columns:1fr;padding:12px}.category-icon-options{grid-template-columns:repeat(4,minmax(0,1fr))}.category-color-options{gap:10px}.category-list-item{gap:6px;padding:7px}.category-list-item .delete-button{width:27px;height:27px}}
