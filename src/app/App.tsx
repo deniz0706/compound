@@ -69,7 +69,7 @@ const recurringRepo = new IndexedDbRecurringTransactionRepository()
 const exchangeRateRepo = new IndexedDbExchangeRateRepository()
 
 function App() {
-  const { categories: customCategories, reloadCategories, saveCategory: persistCategory, renameCategory: renameCategoryRecord, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
+  const { categories: customCategories, reloadCategories, saveCategory: persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
   const [tab, setTab] = useState<Tab>('overview')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [growthInitial, setGrowthInitial] = useState('100.000')
@@ -115,6 +115,7 @@ function App() {
   const [obligationDueOn, setObligationDueOn] = useState(localDateString())
   const [obligationAccount, setObligationAccount] = useState('')
   const [showCategoryForm, setShowCategoryForm] = useState(false)
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null)
   const [categoryName, setCategoryName] = useState('')
   const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense')
   const [showBudgetForm, setShowBudgetForm] = useState(false)
@@ -324,12 +325,27 @@ function App() {
     setError('')
     try {
       const name = categoryName.trim()
-      const category: FinancialCategory = { ...newRecordMetadata(), name, kind: categoryKind, parentId: categoryParentId || null, color: categoryColor, icon: categoryIcon, sortOrder: customCategories.filter(item => item.kind === categoryKind).length + 1, archivedAt: null, isSystem: false }
+      const existing = customCategories.find(item => item.id === editingCategoryId)
+      const now = new Date()
+      const category: FinancialCategory = {
+        ...(existing ?? newRecordMetadata(now)),
+        name,
+        kind: categoryKind,
+        parentId: categoryParentId || null,
+        color: categoryColor,
+        icon: categoryIcon,
+        sortOrder: existing?.sortOrder ?? customCategories.filter(item => item.kind === categoryKind).length + 1,
+        archivedAt: null,
+        isSystem: existing?.isSystem ?? false,
+        updated_at: now.toISOString(),
+        deleted_at: null
+      }
       await persistCategory(category)
       setCategoryParentId('')
       setCategoryColor('#9299A3')
       setCategoryIcon('shapes')
       setCategoryName('')
+      setEditingCategoryId(null)
       setShowCategoryForm(false)
       await reload()
     } catch (cause) {
@@ -342,13 +358,33 @@ function App() {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategori arşivlenemedi.') }
   }
 
-  async function renameCategory(id: string) {
-    const category = customCategories.find(item => item.id === id)
-    if (!category) return
-    const name = window.prompt('Yeni kategori adı', category.name)?.trim()
-    if (!name || name === category.name) return
-    try { await renameCategoryRecord(id, name); await reload() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategori adı değiştirilemedi.') }
+  function editCategory(category: FinancialCategory) {
+    setEditingCategoryId(category.id)
+    setCategoryName(category.name)
+    setCategoryKind(category.kind)
+    setCategoryParentId(category.parentId ?? '')
+    setCategoryColor(category.color)
+    setCategoryIcon(category.icon)
+    setShowCategoryForm(true)
+  }
+
+  function toggleCategoryForm() {
+    if (showCategoryForm) {
+      setShowCategoryForm(false)
+      setEditingCategoryId(null)
+      setCategoryName('')
+      setCategoryParentId('')
+      setCategoryColor('#9299A3')
+      setCategoryIcon('shapes')
+      return
+    }
+    setEditingCategoryId(null)
+    setCategoryName('')
+    setCategoryParentId('')
+    setCategoryColor('#9299A3')
+    setCategoryIcon('shapes')
+    setCategoryKind('expense')
+    setShowCategoryForm(true)
   }
 
   async function mergeCategory(id: string) {
@@ -805,7 +841,8 @@ function App() {
             <CategoryManager
               categories={customCategories}
               showForm={showCategoryForm}
-              onToggleForm={() => setShowCategoryForm(value => !value)}
+              editingCategoryId={editingCategoryId}
+              onToggleForm={toggleCategoryForm}
               name={categoryName}
               onNameChange={setCategoryName}
               kind={categoryKind}
@@ -817,7 +854,7 @@ function App() {
               icon={categoryIcon}
               onIconChange={setCategoryIcon}
               onSubmit={saveCategory}
-              onRename={id => void renameCategory(id)}
+              onEdit={editCategory}
               onMerge={id => void mergeCategory(id)}
               onArchive={id => void deleteCategory(id)}
             />
