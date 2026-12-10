@@ -34,3 +34,15 @@ describe('transaction filters', () => {
     expect(() => recentTransactions(rows, -1)).toThrow()
   })
 })
+
+import {paginate} from './transaction-filters'
+describe('transaction pagination',()=>{
+ it('returns a stable page window and clamps an oversized page',()=>{
+  expect(paginate(Array.from({length:121},(_,i)=>i),3,50)).toMatchObject({items:[100,120],page:3,totalItems:121,totalPages:3})
+  expect(paginate([1,2],9,1)).toMatchObject({items:[2],page:2,totalPages:2})
+ })
+ it('rejects invalid page parameters',()=>{
+  expect(()=>paginate([1],0,10)).toThrow(RangeError)
+  expect(()=>paginate([1],1,0)).toThrow(RangeError)
+ })
+})
