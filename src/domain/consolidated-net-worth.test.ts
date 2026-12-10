@@ -34,7 +34,7 @@ describe('consolidated net worth', () => {
   it('ignores transactions after the reporting instant', () => {
     const tx: FinancialTransaction = {
       ...newRecordMetadata(new Date('2026-01-04T00:00:00.000Z')), title: 'future', kind: 'income',
-      amount: { minorUnits: 5_000, currency: 'TRY' }, accountId: 'try', occurredAt: '2026-01-04T00:00:00.000Z', categoryId: null
+      amount: { minorUnits: 5_000, currency: 'TRY' }, accountId: 'try', destinationAccountId: null, occurredAt: '2026-01-04T00:00:00.000Z', categoryId: null, note: null
     }
     const result = calculateConsolidatedNetWorth([account('try', 'TRY', 10_000)], [tx], [], 'TRY', new Date('2026-01-03T00:00:00.000Z'))
     expect(result.assetsMinorUnits).toBe(10_000)
