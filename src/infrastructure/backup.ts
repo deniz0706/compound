@@ -155,7 +155,6 @@ export async function restoreCompoundBackup(input: unknown, mode: RestoreMode): 
       const existingIds = new Set(current.map(row => (row as { id: string }).id))
       const collision = incoming.find(row => existingIds.has((row as { id: string }).id))
       if (collision) {
-        transaction.abort()
         throw new TypeError('Birleştirme durduruldu: ' + name + ' içinde aynı ID zaten mevcut. Mevcut veriler değiştirilmedi.')
       }
       stores.set(name, [...current, ...incoming])
