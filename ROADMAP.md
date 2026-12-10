@@ -210,7 +210,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Upsert the same provider pair/date rather than creating duplicate daily rows; manual rates remain separate and take precedence on matching dates.
 - [x] Add validation, HTTP-error, persistence, idempotency, and manual-override tests.
 - [ ] Verify the latest CI and PWA deployment workflows.
-- [ ] Add explicit stale-observation warnings and configurable freshness policy before relying on unattended refresh.
+- [x] Warn on consolidated net worth when an applicable FX observation is more than five calendar days old; retain the calculated total while clearly flagging stale currencies.
 
 
 ## Implementation checkpoint — portable local backup and restore
@@ -317,3 +317,12 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [ ] Build the conflict review UI and perform Android ↔ iPhone end-to-end tests.
 
 Latest complete app verification before the SQL-only migration/docs changes: GitHub Actions verify passed (tests and production build) on commit `3cb0c3e`. APK production was skipped as expected because this was not a versioned release.
+
+
+## Implementation checkpoint — FX freshness guard — 2026-12-10
+
+- [x] Flag currencies whose selected direct or inverse FX snapshot is more than five calendar days older than the reporting instant.
+- [x] Keep the consolidated total visible but disclose stale currencies; missing-rate completeness remains a separate condition.
+- [x] Add regression tests for stale rates and the five-day freshness boundary.
+- [x] Verify TypeScript, tests, and production build through GitHub Actions.
+- [x] Verify the PWA deployment workflow completes for the same commit.
