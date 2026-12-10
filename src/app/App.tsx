@@ -1007,7 +1007,8 @@ function App() {
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
             <StatementImportPanel accounts={accounts} transactions={transactions} categories={customCategories} rules={categoryRules} onImport={async items => { await transactionRepo.importBatch(items); await reload() }} onUndo={async batchId => { const count = await transactionRepo.undoImportBatch(batchId); await reload(); return count }} />
             <AccountMaintenancePanel accounts={accounts} transactions={transactions} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} onCreateRecurring={async suggestion => {
-              const latest = transactions.filter(item => suggestion.transactionIds.includes(item.id)).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt)).at(-1)
+              const matchingTransactions = transactions.filter(item => suggestion.transactionIds.includes(item.id)).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt))
+              const latest = matchingTransactions[matchingTransactions.length - 1]
               if (!latest) return
               const baseDate = new Date(latest.occurredAt)
               const anchorDay = baseDate.getDate()
