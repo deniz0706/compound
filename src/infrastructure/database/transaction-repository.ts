@@ -15,7 +15,18 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
   async save(transaction: FinancialTransaction): Promise<void> {
     validateTransaction(transaction)
     const database = await getDatabase()
-    await database.put('transactions', transaction)
+    const tx = database.transaction(['accounts', 'transactions'], 'readwrite')
+    const accounts = tx.objectStore('accounts')
+    const source = await accounts.get(transaction.accountId)
+    if (!source || source.deleted_at !== null) throw new TypeError('İşlem hesabı bulunamadı veya etkin değil.')
+    if (source.openingBalance.currency !== transaction.amount.currency) throw new TypeError('İşlem ve hesap para birimleri eşleşmiyor.')
+    if (transaction.kind === 'transfer') {
+      const destination = await accounts.get(transaction.destinationAccountId!)
+      if (!destination || destination.deleted_at !== null) throw new TypeError('Transfer hedef hesabı bulunamadı veya etkin değil.')
+      if (destination.openingBalance.currency !== transaction.amount.currency) throw new TypeError('Transfer tutarı ve hedef hesap para birimleri eşleşmiyor.')
+    }
+    await tx.objectStore('transactions').put(transaction)
+    await tx.done
   }
 
   /** Persist a group of goal-allocation transfers atomically after validating account ownership, currency, and available source balances. */
