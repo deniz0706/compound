@@ -8,6 +8,8 @@ import { getDatabase } from './db'
 export class IndexedDbCapitalGoalRepository {
   async save(goal: CapitalGoal, accounts: FinancialAccount[]): Promise<void> {
     validateCapitalGoal(goal, accounts)
+    const linkedAccount = accounts.find(item => item.id === goal.accountId)
+    if (!linkedAccount || linkedAccount.archivedAt != null) throw new TypeError('Arşivlenmiş hesap yeni hedefe bağlanamaz.')
     const database = await getDatabase()
     const existing = await database.getAll('capitalGoals')
     const duplicateAccount = existing.find(item => item.deleted_at === null && item.accountId === goal.accountId && item.id !== goal.id)
