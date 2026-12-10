@@ -16,11 +16,17 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
   async save(transaction: FinancialTransaction): Promise<void> {
     validateTransaction(transaction)
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'transactions', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'categories', 'transactions', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const source = await accounts.get(transaction.accountId)
     if (!source || source.deleted_at !== null) throw new TypeError('İşlem hesabı bulunamadı veya etkin değil.')
     if (source.openingBalance.currency !== transaction.amount.currency) throw new TypeError('İşlem ve hesap para birimleri eşleşmiyor.')
+    if (transaction.categoryId) {
+      const category = await tx.objectStore('categories').get(transaction.categoryId)
+      if (!category || category.deleted_at !== null || category.kind !== (transaction.kind === 'income' ? 'income' : 'expense')) {
+        throw new TypeError('İşlem kategorisi bulunamadı veya işlem türüyle eşleşmiyor.')
+      }
+    }
     if (transaction.kind === 'transfer') {
       const destination = await accounts.get(transaction.destinationAccountId!)
       if (!destination || destination.deleted_at !== null) throw new TypeError('Transfer hedef hesabı bulunamadı veya etkin değil.')
