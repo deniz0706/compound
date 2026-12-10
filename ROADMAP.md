@@ -340,3 +340,22 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Verify the latest app tests, TypeScript check, and production build in GitHub Actions.
 - [ ] Add explicit statement payment reconciliation and statement-level actual minimum due entry; the current minimum remains an estimate based on the configured percentage.
 - [ ] Add statement history and support multiple statement cycles without double-counting repayments.
+
+
+## Implementation checkpoint — Phase 0: stable categories, Istanbul dates, and feature boundaries — 2026-12-10
+
+- [x] Replace category labels in transaction, budget, and recurring records with stable category IDs.
+- [x] Seed the 13 built-in categories with fixed IDs and metadata; preserve custom categories and create fallback entities for legacy labels.
+- [x] Add parent/child hierarchy, color, icon, order, archive state, and system-category metadata.
+- [x] Add category rename, archive, and merge operations; merge updates transaction, budget, and recurring references atomically.
+- [x] Block category merges that would create duplicate monthly budgets instead of silently producing ambiguous limits.
+- [x] Include descendant spending in a budget when the user enables that option.
+- [x] Upgrade IndexedDB to v11 with an atomic legacy name-to-ID migration; migrate pending outbox and conflict snapshots too.
+- [x] Upgrade portable backup format to v3 and convert v1/v2 category names during import.
+- [x] Add migration regression coverage for successful conversion and complete rollback on a forced failure.
+- [x] Add Europe/Istanbul calendar-day/month helpers and stable date-only timestamp conversion; replace production UTC-slice date extraction in the inspected domain, dashboard, backup, and app paths.
+- [x] Extract category management, category picker, transaction row/filtering, and local financial-data loading into feature components/hooks; keep transaction filtering pure in the domain layer.
+- [x] Add Vitest coverage for category IDs, descendant budgets, transaction filters, Istanbul day/month boundaries, legacy backup conversion, and migration rollback.
+- [x] Verify strict TypeScript/production build and test suite in GitHub Actions: 32 test files, 162 tests passed on commit 0b1199bf1097c140b10c2a59c52409eeec2357f0.
+- [ ] Continue decomposing remaining page-level JSX out of App.tsx before adding automation flows.
+- [ ] Device-check migration from an actual pre-v11 install and test export/restore on Android and iPhone PWA.
