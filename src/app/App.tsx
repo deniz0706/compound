@@ -719,7 +719,7 @@ function App() {
     setEntryCategory('')
     setInstallmentEnabled(false)
     setInstallmentCount('3')
-    setInstallmentFirstDueOn(new Date().toISOString().slice(0, 10))
+    setInstallmentFirstDueOn(localDateString())
     setError('')
     setShowTransactionForm(true)
     setShowAccountForm(false)
@@ -869,7 +869,7 @@ function App() {
           {tab === 'recurring' && !loading && <>
             <div className="section-heading section-heading-top">
               <div><h2>Tekrarlayan gelir ve giderler</h2><p>Maaş, kira, faturalar ve abonelikleri takvime bağla.</p></div>
-              <button className="primary-button" onClick={() => { setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? ''); setRecurringKind('expense'); setRecurringCategory(''); setRecurringFrequency('monthly'); setRecurringInterval('1'); setRecurringStartDate(new Date().toISOString().slice(0, 10)); setRecurringEndDate(''); setShowRecurringForm(value => !value) }}><Plus size={16}/> Şablon ekle</button>
+              <button className="primary-button" onClick={() => { setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? ''); setRecurringKind('expense'); setRecurringCategory(''); setRecurringFrequency('monthly'); setRecurringInterval('1'); setRecurringStartDate(localDateString()); setRecurringEndDate(''); setShowRecurringForm(value => !value) }}><Plus size={16}/> Şablon ekle</button>
             </div>
             <div className="budget-note">Vade geldiğinde “İşleme dönüştür” ile onaylarsın. Otomatik para hareketi oluşturulmaz; eski dönemler tek tek işlenir veya atlanır.</div>
             <section className="budget-summary recurring-forecast">
