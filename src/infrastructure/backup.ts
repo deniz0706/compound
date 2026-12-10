@@ -163,7 +163,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
 }
 
 export function validateCompoundBackup(value: unknown): CompoundBackup {
-  if (!isObject(value) || backupValue.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
+  if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
   let backupValue: Record<string, unknown> = value
   if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
   if (backupValue.formatVersion < BACKUP_FORMAT_VERSION) backupValue = normalizeLegacyCategoryBackup(backupValue)
