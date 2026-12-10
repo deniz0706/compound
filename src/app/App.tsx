@@ -170,6 +170,10 @@ function App() {
   const [transactionMaxAmount,setTransactionMaxAmount]=useState('')
   const [transactionPage,setTransactionPage]=useState(1)
   const [entryCategory, setEntryCategory] = useState('')
+  const [entryTags,setEntryTags]=useState('')
+  const [entrySplitEnabled,setEntrySplitEnabled]=useState(false)
+  const [entrySplitCategory,setEntrySplitCategory]=useState('')
+  const [entrySplitAmount,setEntrySplitAmount]=useState('')
   const [entryDate, setEntryDate] = useState(localDateString())
   const [installmentEnabled, setInstallmentEnabled] = useState(false)
   const [installmentCount, setInstallmentCount] = useState('3')
@@ -807,6 +811,14 @@ function App() {
       if (entryKind === 'transfer' && (!destination || destination.id === selected.id)) throw new Error('Farklı bir hedef hesap seçmelisin.')
       if (destination && destination.openingBalance.currency !== selected.openingBalance.currency) throw new Error('Şimdilik transferlerde iki hesap da aynı para biriminde olmalı.')
       const existing = editingTransactionId ? transactions.find(item => item.id === editingTransactionId) : undefined
+      const tags=[...new Set(entryTags.split(',').map(tag=>tag.trim()).filter(Boolean))].slice(0,20)
+      let splits: FinancialTransaction['splits']
+      if(entrySplitEnabled&&entryKind!=='transfer'){
+        if(!entrySplitCategory)throw new Error('İkinci kategori seçmelisin.')
+        const splitAmount=parseMoneyInput(entrySplitAmount,selected.openingBalance.currency).minorUnits
+        if(splitAmount<=0||splitAmount>=parsed.minorUnits)throw new Error('İkinci kategori tutarı toplam işlem tutarından küçük ve sıfırdan büyük olmalı.')
+        splits=[{categoryId:entryCategory||null,amountMinorUnits:parsed.minorUnits-splitAmount},{categoryId:entrySplitCategory,amountMinorUnits:splitAmount}]
+      }
       const metadata = existing ? { ...existing, updated_at: new Date().toISOString() } : newRecordMetadata()
       const transaction: FinancialTransaction = {
         ...metadata,
@@ -818,6 +830,8 @@ function App() {
         destinationAccountId: destination?.id ?? null,
         occurredAt: localDateNoonIso(entryDate),
         note: null,
+        tags,
+        ...(splits ? {splits} : existing?.splits ? {splits: undefined} : {}),
         ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
       }
       await transactionRepo.save(transaction)
@@ -833,6 +847,10 @@ function App() {
       setEntryAmount('')
       setEntryDestination('')
       setEntryCategory('')
+      setEntryTags('')
+      setEntrySplitEnabled(false)
+      setEntrySplitCategory('')
+      setEntrySplitAmount('')
       setInstallmentEnabled(false)
       setEditingTransactionId(null)
       setShowTransactionForm(false)
@@ -850,7 +868,11 @@ function App() {
     setEntryAmount(String(transaction.amount.minorUnits / (10 ** getCurrencyFractionDigits(transaction.amount.currency))).replace('.', ','))
     setEntryAccount(transaction.accountId)
     setEntryDestination(transaction.destinationAccountId ?? '')
-    setEntryCategory(transaction.categoryId ?? '')
+    setEntryCategory(transaction.splits?.[0]?.categoryId ?? transaction.categoryId ?? '')
+    setEntryTags((transaction.tags??[]).join(', '))
+    setEntrySplitEnabled(Boolean(transaction.splits?.length))
+    setEntrySplitCategory(transaction.splits?.[1]?.categoryId ?? '')
+    setEntrySplitAmount(transaction.splits?.[1] ? String(transaction.splits[1].amountMinorUnits/(10**getCurrencyFractionDigits(transaction.amount.currency))).replace('.',',') : '')
     setEntryDate(localDateString(new Date(transaction.occurredAt)))
     setInstallmentEnabled(Boolean(transaction.installmentPlan))
     if (transaction.installmentPlan) { setInstallmentCount(String(transaction.installmentPlan.count)); setInstallmentFirstDueOn(transaction.installmentPlan.firstDueOn) }
@@ -1081,6 +1103,11 @@ function App() {
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label>{!quickAddMode && <label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id} disabled={account.archivedAt != null}>{account.name}{account.archivedAt ? ' · Arşivli' : ''} ({account.openingBalance.currency})</option>)}</select></label>}</div>
               {entryKind !== 'transfer' && <><label>Kategori<CategoryPicker categories={customCategories} kind={entryKind} value={entryCategory} onChange={setEntryCategory} allowNone /></label>{categorySuggestion && categorySuggestion.categoryId !== entryCategory && <button type="button" className="category-suggestion" onClick={() => setEntryCategory(categorySuggestion.categoryId)}>Öneriyi uygula: {customCategories.find(item => item.id === categorySuggestion.categoryId)?.name ?? 'Kategori'} · %{Math.round(categorySuggestion.confidence * 100)}<small>{categorySuggestion.reason}</small></button>}{entryCategory && entryTitle.trim() && !editingTransactionId && <button type="button" className="text-button" onClick={() => void saveCategoryAutomationRule()}>Bunu hep uygula</button>}</>}
               {quickAddMode && !editingTransactionId && <button type="button" className="text-button" onClick={() => { const last = transactions[0]; if (!last) return; setEntryTitle(last.title); setEntryAmount(String(last.amount.minorUnits / (10 ** getCurrencyFractionDigits(last.amount.currency))).replace('.', ',')); setEntryAccount(last.accountId); setEntryKind(last.kind); setQuickAddMode(last.kind !== 'transfer'); setEntryDestination(last.destinationAccountId ?? ''); setEntryCategory(last.categoryId ?? '') }}>Son işlemi tekrar ekle</button>}
+              {entryKind!=='transfer'&&<div className="transaction-extra-fields">
+                <label className="check-label"><input type="checkbox" checked={entrySplitEnabled} onChange={event=>setEntrySplitEnabled(event.target.checked)}/> İşlemi iki kategoriye böl</label>
+                {entrySplitEnabled&&<div className="form-row"><label>İkinci kategori<CategoryPicker categories={customCategories} kind={entryKind} value={entrySplitCategory} onChange={setEntrySplitCategory} required/></label><label>İkinci kategori tutarı<input inputMode="decimal" value={entrySplitAmount} onChange={event=>setEntrySplitAmount(event.target.value)} placeholder="0,00" required/></label></div>}
+              </div>}
+              <label>Etiketler (virgülle ayır)<input value={entryTags} onChange={event=>setEntryTags(event.target.value)} placeholder="market, aile, iş" maxLength={200}/></label>
               {entryKind === 'expense' && accounts.find(account => account.id === entryAccount)?.type === 'credit' && <div className="installment-entry"><label className="check-label"><input type="checkbox" checked={installmentEnabled || Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} disabled={Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} onChange={event => setInstallmentEnabled(event.target.checked)} /> Taksitli alışveriş</label>{installmentEnabled && !editingTransactionId && <div className="form-row"><label>Taksit sayısı<select value={installmentCount} onChange={event => setInstallmentCount(event.target.value)}>{Array.from({ length: 35 }, (_, index) => index + 2).map(count => <option key={count} value={count}>{count} taksit</option>)}</select></label><label>İlk taksit tarihi<input type="date" value={installmentFirstDueOn} onChange={event => setInstallmentFirstDueOn(event.target.value)} required /></label></div>}{editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan && <p className="field-hint">Bu alışverişin taksit planı mevcut. Planı ödeme takviminden takip et.</p>}<p className="field-hint">Alışverişin tamamı kart borcuna bir kez eklenir. Kart ödemesini ayrıca banka → kart transferi olarak kaydet.</p></div>}
               {!quickAddMode && entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.archivedAt == null && account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
               {!quickAddMode && <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>}
