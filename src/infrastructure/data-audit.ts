@@ -121,8 +121,9 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
     budgetKeys.add(key)
   }
   for (const item of active<RecurringTransaction>('recurringTransactions')) {
-    checkAccount(item.accountId, item.amount.currency, 'recurringTransactions', item.id, 'Tekrarlayan işlem', false)
-    if (!categoryExists(item.categoryId, item.kind)) add('error', 'missing-category', 'recurringTransactions', item.id, 'Tekrarlayan işlem kategorisi bulunamadı veya türü uyuşmuyor.')
+    checkAccount(item.accountId, item.amount.currency, 'recurringTransactions', item.id, 'Tekrarlayan işlem', item.kind === 'expense')
+    if (item.kind !== 'transfer' && !categoryExists(item.categoryId, item.kind)) add('error', 'missing-category', 'recurringTransactions', item.id, 'Tekrarlayan işlem kategorisi bulunamadı veya türü uyuşmuyor.')
+    if (item.kind === 'transfer' && item.destinationAccountId) checkAccount(item.destinationAccountId, item.amount.currency, 'recurringTransactions', item.id, 'Tekrarlayan transfer hedefi', false)
   }
 
   const usedGoalAccounts = new Set<string>()
