@@ -1,26 +1,28 @@
 import 'fake-indexeddb/auto'
-import { afterAll, describe, expect, it } from 'vitest'
-import { closeDatabaseForTests } from './db'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { closeDatabaseForTests, getDatabase } from './db'
 import { IndexedDbObligationRepository } from './obligation-repository'
 import type { FinancialObligation } from '../../domain/obligation'
 
 const obligation: FinancialObligation = {
-  id: 'obligation-1',
-  created_at: '2026-12-09T10:00:00.000Z',
-  updated_at: '2026-12-09T10:00:00.000Z',
-  deleted_at: null,
-  owner_id: null,
-  title: 'Kira',
-  amount: { minorUnits: 1250000, currency: 'TRY' },
-  dueOn: '2026-12-15',
-  accountId: null,
-  status: 'pending',
-  note: null
+  id: 'obligation-1', created_at: '2026-12-09T10:00:00.000Z', updated_at: '2026-12-09T10:00:00.000Z',
+  deleted_at: null, owner_id: null, title: 'Kira',
+  amount: { minorUnits: 1250000, currency: 'TRY' }, dueOn: '2026-12-15',
+  accountId: null, status: 'pending', note: null
 }
 
 afterAll(async () => closeDatabaseForTests())
 
 describe('IndexedDbObligationRepository', () => {
+  beforeEach(async () => {
+    await closeDatabaseForTests()
+    const db = await getDatabase()
+    const tx = db.transaction(['accounts','obligations'], 'readwrite')
+    await tx.objectStore('accounts').clear()
+    await tx.objectStore('obligations').clear()
+    await tx.done
+  })
+
   it('saves and lists obligations by due date', async () => {
     const repository = new IndexedDbObligationRepository()
     await repository.save(obligation)
@@ -28,9 +30,24 @@ describe('IndexedDbObligationRepository', () => {
     expect((await repository.findActive()).map(item => item.title)).toEqual(['Elektrik', 'Kira'])
   })
 
+  it('requires a linked account to exist and use the same currency', async () => {
+    const repository = new IndexedDbObligationRepository()
+    const linked = { ...obligation, accountId: 'rent-account' }
+    await expect(repository.save(linked)).rejects.toThrow(/hesabı bulunamadı/)
+    const db = await getDatabase()
+    await db.put('accounts', {
+      id: 'rent-account', created_at: obligation.created_at, updated_at: obligation.updated_at,
+      deleted_at: null, owner_id: null, name: 'EUR hesabı', type: 'bank',
+      openingBalance: { minorUnits: 1000, currency: 'EUR' }, institution: null
+    })
+    await expect(repository.save(linked)).rejects.toThrow(/para birimleri eşleşmiyor/)
+    expect(await db.getAll('obligations')).toHaveLength(0)
+  })
+
   it('soft deletes an obligation', async () => {
     const repository = new IndexedDbObligationRepository()
+    await repository.save(obligation)
     await repository.softDelete(obligation.id, new Date('2026-12-09T11:00:00.000Z'))
-    expect(await repository.findActive()).toHaveLength(1)
+    expect(await repository.findActive()).toHaveLength(0)
   })
 })
