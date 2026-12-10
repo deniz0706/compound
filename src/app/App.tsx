@@ -849,7 +849,7 @@ function App() {
               onRename={id => void renameCategory(id)}
               onMerge={id => void mergeCategory(id)}
               onArchive={id => void deleteCategory(id)}
-            />  </section>
+            />
             {transactions.length ? <>
               <div className="transaction-filters">
                 <label className="search-field"><span>İşlem ara</span><input type="search" value={transactionSearch} onChange={event => setTransactionSearch(event.target.value)} placeholder="İsim, kategori veya hesap..." /></label>
