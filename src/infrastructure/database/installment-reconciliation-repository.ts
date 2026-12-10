@@ -69,11 +69,16 @@ export class IndexedDbInstallmentReconciliationRepository {
       const due = part.amountMinorUnits - paid
       if (due <= 0) continue
       const amount = Math.min(remaining, due)
-      const nextPayments = [...(part.payments ?? []), {
-        transactionId: payment.id,
-        amountMinorUnits: amount,
-        paidAt: payment.occurredAt
-      }]
+      const existingAllocation = (part.payments ?? []).find(item => item.transactionId === payment.id)
+      const nextPayments = existingAllocation
+        ? (part.payments ?? []).map(item => item.transactionId === payment.id
+          ? { ...item, amountMinorUnits: item.amountMinorUnits + amount }
+          : item)
+        : [...(part.payments ?? []), {
+          transactionId: payment.id,
+          amountMinorUnits: amount,
+          paidAt: payment.occurredAt
+        }]
       const nextPaid = paid + amount
       const updatedPart = {
         ...part,
