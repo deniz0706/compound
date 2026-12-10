@@ -6,7 +6,7 @@ This repository now contains the first server-side sync migration. The applicati
 
 1. Create a Supabase project and keep the project URL and publishable/anon key available for the later client integration.
 2. Enable the authentication provider selected for the app (email OTP is a suitable initial option).
-3. Apply `supabase/migrations/202612100001_initial_sync.sql` through the Supabase SQL Editor or Supabase CLI.
+3. Apply both migrations in order through the Supabase SQL Editor or Supabase CLI: `202612100001_initial_sync.sql`, then `202612100002_card_statements.sql`.
 4. Confirm both tables have Row Level Security enabled:
    - `public.compound_records`
    - `public.compound_sync_operations`
@@ -52,4 +52,4 @@ Do not enable production sync until these checks pass and the client has tests f
 
 ## Current implementation boundary
 
-The migration defines storage, RLS, the atomic push RPC, idempotency receipts, and a monotonic pull sequence. It does not yet include a Supabase client, auth screens, pull RPC/adapter, persisted pull cursor, background sync worker, or conflict-resolution UI. Those remain separate implementation steps.
+The migrations define storage, RLS, the atomic push RPC, idempotency receipts, and a monotonic pull sequence. The second migration extends the record-type allowlist for bank-confirmed card statements. It does not yet include a Supabase client, auth screens, pull RPC/adapter, persisted pull cursor, background sync worker, or conflict-resolution UI. Those remain separate implementation steps.
