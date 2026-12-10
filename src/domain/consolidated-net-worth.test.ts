@@ -40,7 +40,7 @@ describe('consolidated net worth', () => {
   it('flags FX rates older than five calendar days without hiding the calculated total', () => {
     const stale = rate('USD', 'TRY', 3_200_000_000, '2026-01-01T00:00:00.000Z')
     const result = calculateConsolidatedNetWorth([account('usd', 'USD', 10_000)], [], [stale], 'TRY', new Date('2026-01-07T00:00:00.000Z'))
-    expect(result).toMatchObject({ complete: true, staleCurrencies: ['USD'], netWorthMinorUnits: 32_000 })
+    expect(result).toMatchObject({ complete: true, staleCurrencies: ['USD'], netWorthMinorUnits: 320_000 })
   })
 
   it('does not flag a rate that is exactly five days old', () => {
