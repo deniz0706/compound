@@ -97,26 +97,26 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
       {kind !== 'transfer' && <label>Kategori<CategoryPicker categories={categories} kind={kind} value={categoryId} onChange={onCategoryChange} allowNone /></label>}
       {kind === 'transfer' && <label>Hedef hesap<select value={destinationAccountId} onChange={event => onDestinationChange(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(item => item.archivedAt == null && item.id !== accountId && item.type !== 'credit' && item.openingBalance.currency === accounts.find(account => account.id === accountId)?.openingBalance.currency).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
       <div className="form-row">
-        <label>Sıklık<select value={frequency} onChange={event => onFrequencyChange(event.target.value as RecurringFrequency)}><option value="weekly">Haftalık</option><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
-        <label>Her kaç {frequency === 'weekly' ? 'haftada' : frequency === 'monthly' ? 'ayda' : 'yılda'}?<input type="number" min="1" max="12" value={interval} onChange={event => onIntervalChange(event.target.value)} required/></label>
+        <label>Sıklık<select value={frequency} onChange={event => onFrequencyChange(event.target.value as RecurringFrequency)}><option value="once">Tek seferlik</option><option value="weekly">Haftalık</option><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
+        {frequency !== 'once' && <label>Her kaç {frequency === 'weekly' ? 'haftada' : frequency === 'monthly' ? 'ayda' : 'yılda'}?<input type="number" min="1" max="12" value={interval} onChange={event => onIntervalChange(event.target.value)} required/></label>}
       </div>
       <div className="form-row">
         <label>İlk vade<input type="date" value={startDate} onChange={event => onStartDateChange(event.target.value)} required/></label>
         <label>Bitiş tarihi (isteğe bağlı)<input type="date" value={endDate} onChange={event => onEndDateChange(event.target.value)}/></label>
       </div>
       <label className="check-label"><input type="checkbox" checked={autoPost} onChange={event => onAutoPostChange(event.target.checked)}/> Vade geldiğinde uygulama açılınca otomatik işle</label>
-      <p className="field-hint">Kaçırılan dönemlerde en fazla 3 vade geriye dönük işlenir. Her vade yinelenmeye karşı korunur.</p>
+      <p className="field-hint">Tek seferlik gelirleri (ör. freelance ödeme, prim veya dönemsel iş) beklenen tarihleriyle planlayabilirsin. Tekrarlayan şablonlarda kaçırılan dönemler en fazla 3 vade geriye dönük işlenir.</p>
       <div className="form-actions"><button type="button" className="secondary-button" onClick={onCloseForm}>Vazgeç</button><button className="primary-button" type="submit">Kaydet</button></div>
     </form>}
     {recurringItems.length ? <div className="recurring-list">{[...recurringItems].sort((a, b) => a.nextDueOn.localeCompare(b.nextDueOn)).map(item => {
       const account = accounts.find(candidate => candidate.id === item.accountId)
-      const frequencyLabel = item.frequency === 'weekly' ? 'hafta' : item.frequency === 'monthly' ? 'ay' : 'yıl'
-      const intervalLabel = item.interval === 1 ? 'Her' : 'Her ' + item.interval
+      const frequencyLabel = item.frequency === 'once' ? 'tek seferlik' : item.frequency === 'weekly' ? 'hafta' : item.frequency === 'monthly' ? 'ay' : 'yıl'
+      const intervalLabel = item.frequency === 'once' ? '' : item.interval === 1 ? 'Her' : 'Her ' + item.interval
       return <article className="recurring-item" key={item.id}>
         <div className={'recurring-mark ' + item.kind}>{item.kind === 'income' ? <ArrowDownLeft size={18}/> : <ArrowUpRight size={18}/>}</div>
         <div className="recurring-main">
           <div className="recurring-title"><b>{item.title}</b><span className={'recurring-status ' + item.status}>{item.status === 'active' ? 'Aktif' : item.status === 'paused' ? 'Duraklatıldı' : 'Tamamlandı'}</span></div>
-          <span>{account?.name ?? 'Hesap bulunamadı'} · {intervalLabel} {frequencyLabel} · Sonraki vade {item.nextDueOn}</span>
+          <span>{account?.name ?? 'Hesap bulunamadı'} · {intervalLabel ? intervalLabel + ' ' : ''}{frequencyLabel} · {item.frequency === 'once' ? 'Tarih' : 'Sonraki vade'} {item.nextDueOn}</span>
           <strong>{formatMoney(item.amount)}</strong>
         </div>
         <div className="recurring-actions">
