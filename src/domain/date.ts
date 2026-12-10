@@ -35,3 +35,19 @@ export function localDateTimeString(date = new Date(), timeZone = DEFAULT_TIME_Z
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
   return values.year + '-' + values.month + '-' + values.day + 'T' + values.hour + ':' + values.minute
 }
+
+/** YYYY-MM-DD takvim gününü Europe/Istanbul saatinde öğlen anına dönüştürür. */
+export function localDateNoonIso(value: string, timeZone = DEFAULT_TIME_ZONE): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) throw new TypeError('Tarih YYYY-MM-DD biçiminde olmalı.')
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3])
+  const check = new Date(Date.UTC(year, month - 1, day, 12))
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) throw new TypeError('Geçersiz takvim tarihi.')
+  const offsetText = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
+    .formatToParts(check).find(part => part.type === 'timeZoneName')?.value ?? 'GMT'
+  const offset = /^GMT(?:([+-])(\d{1,2})(?::?(\d{2}))?)?$/.exec(offsetText)
+  if (!offset) throw new TypeError('Saat dilimi farkı çözümlenemedi.')
+  const sign = offset[1] === '-' ? -1 : 1
+  const minutes = sign * ((Number(offset[2] ?? 0) * 60) + Number(offset[3] ?? 0))
+  return new Date(Date.UTC(year, month - 1, day, 12) - minutes * 60_000).toISOString()
+}
