@@ -47,6 +47,7 @@ import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenance
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
 import { RecurringTransactionsPanel } from '../features/recurring/RecurringTransactionsPanel'
+import { CapitalGoalsPanel } from '../features/goals/CapitalGoalsPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
@@ -1392,30 +1393,51 @@ function App() {
             </>
           })()}
 
-          {tab === 'goals' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>Sermaye havuzların</h2><p>Acil durum güvenliği ve uzun vadeli yatırım sermayesini ayrı takip et.</p></div><button className="primary-button" onClick={() => { setEditingGoalId(null); setGoalName(''); setGoalKind('emergency'); setGoalTarget(''); setGoalAccountId(''); setGoalTargetDate(''); setShowGoalForm(value => !value) }}><Plus size={16}/> Hedef oluştur</button></div>
-            <div className="budget-note">Bir hedefe bağladığın hesabı o havuz için ayrı tut. Hedefin mevcut tutarı, o hesabın gerçek bakiyesinden hesaplanır; aynı hesap iki hedefte sayılmaz.</div>
-            {showGoalForm && <form className="entry-form goal-form" onSubmit={saveCapitalGoal}>
-              <div className="form-heading"><div><h3>{editingGoalId ? 'Hedefi düzenle' : 'Yeni sermaye hedefi'}</h3><p>Hedefi özel bir hesaba bağla; bakiye işlemlerden otomatik güncellensin.</p></div><button type="button" className="icon-button" onClick={() => {setShowGoalForm(false);setEditingGoalId(null)}} aria-label="Formu kapat"><X size={16}/></button></div>
-              <label>Hedef adı<input value={goalName} onChange={event=>setGoalName(event.target.value)} placeholder="Örn. 6 aylık acil durum fonu" required maxLength={60}/></label>
-              <div className="form-grid">
-                <label>Hedef türü<select value={goalKind} onChange={event=>setGoalKind(event.target.value as CapitalGoalKind)}><option value="emergency">Acil durum rezervi</option><option value="investment">Yatırım sermayesi</option></select></label>
-                <label>Bağlı hesap<select value={goalAccountId} onChange={event=>setGoalAccountId(event.target.value)} required><option value="">Hesap seç</option>{accounts.filter(item=>item.archivedAt==null && item.type!=='credit' && !capitalGoals.some(goal=>goal.accountId===item.id && goal.id!==editingGoalId)).map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
-              </div>
-              <div className="form-grid">
-                <label>Hedef tutar<input value={goalTarget} onChange={event=>setGoalTarget(event.target.value)} placeholder="Örn. 100000" inputMode="decimal" required/></label>
-                <label>Hedef tarihi (isteğe bağlı)<input type="date" value={goalTargetDate} onChange={event=>setGoalTargetDate(event.target.value)}/></label>
-              </div>
-              <button className="primary-button" type="submit">Hedefi kaydet</button>
-            </form>}
-            {capitalGoals.length ? <div className="capital-goal-list">{capitalGoals.map(goal=>{const account=accounts.find(item=>item.id===goal.accountId);const progress=account?calculateCapitalGoalProgress(goal,account,calculateAccountBalance(account,transactions)):{currentMinorUnits:0,remainingMinorUnits:goal.target.minorUnits,progressPercent:0};const pace=calculateRequiredMonthlyContribution(goal,progress.currentMinorUnits);const history=account?calculateCapitalGoalHistory(goal,account,transactions).slice(-6):[];const historyMax=Math.max(1,...history.map(point=>point.balanceMinorUnits));const contributed=history.reduce((sum,point)=>sum+point.contributionsMinorUnits,0);const withdrawn=history.reduce((sum,point)=>sum+point.withdrawalsMinorUnits,0);const lastPoint=history[history.length-1];return <article className="capital-goal-card" key={goal.id}>
-              <div className="capital-goal-top"><div><span className="goal-kind-label">{goal.kind==='emergency'?'ACİL DURUM REZERVİ':'YATIRIM SERMAYESİ'}</span><h3>{goal.name}</h3><small>{account?.name??'Bağlı hesap bulunamadı'} · {goal.targetDate?new Intl.DateTimeFormat('tr-TR',{dateStyle:'medium'}).format(new Date(goal.targetDate+'T12:00:00')):'Hedef tarihi yok'}</small></div><div className="goal-actions"><button className="delete-button" onClick={()=>editCapitalGoal(goal)} aria-label="Hedefi düzenle"><Pencil size={14}/></button><button className="delete-button" onClick={()=>void deleteCapitalGoal(goal.id)} aria-label="Hedefi sil"><Trash2 size={14}/></button></div></div>
-              <div className="capital-goal-values"><strong>{formatMoney(createMoney(progress.currentMinorUnits,goal.target.currency))}</strong><span> / {formatMoney(goal.target)}</span></div>
-              <div className="budget-track"><span style={{width:progress.progressPercent+'%'}}/></div>
-              <div className="capital-goal-bottom"><span>%{progress.progressPercent.toFixed(1).replace('.',',')} tamamlandı</span><b>{progress.remainingMinorUnits===0?'Hedef tamamlandı':formatMoney(createMoney(progress.remainingMinorUnits,goal.target.currency))+' kaldı'}</b></div><div className="goal-history-block"><div className="goal-history-heading"><b>Son 6 ay</b><span>Hesap hareketlerinden</span></div><div className="goal-history-chart">{history.map(point=><div className="goal-history-column" key={point.month}><div className="goal-history-bar-wrap"><span className="goal-history-bar" style={{height:Math.max(5,point.balanceMinorUnits/historyMax*100)+'%'}} /></div><small>{new Intl.DateTimeFormat('tr-TR',{month:'short'}).format(new Date(point.month+'-01T12:00:00')).replace('.','')}</small></div>)}</div><div className="goal-history-totals"><span><i className="history-in-dot"/> Eklenen <b>{formatMoney(createMoney(contributed,goal.target.currency))}</b></span><span><i className="history-out-dot"/> Çekilen <b>{formatMoney(createMoney(withdrawn,goal.target.currency))}</b></span></div>{lastPoint&&<div className="goal-history-last">Son ay net değişim: <b className={lastPoint.netChangeMinorUnits>=0?'positive-text':'negative-text'}>{lastPoint.netChangeMinorUnits>0?'+':''}{formatMoney(createMoney(lastPoint.netChangeMinorUnits,goal.target.currency))}</b></div>}</div><div className="goal-monthly-pace">{progress.remainingMinorUnits===0?'Hedefe ulaşıldı':pace?`Hedef tarihine yetişmek için ayda ${formatMoney(createMoney(pace.minorUnits,goal.target.currency))} ayır.`:goal.targetDate?'Hedef tarihi geçmiş. Yeni tarih belirle.':'Hedef tarihi eklersen gerekli aylık katkıyı hesaplarım.'}</div>{pace&&pace.minorUnits>0&&account&&<button type="button" className="subtle-button goal-recurring-action" onClick={async()=>{const source=accounts.find(item=>item.id!==account.id&&item.type!=='credit'&&item.archivedAt==null&&item.openingBalance.currency===goal.target.currency);if(!source){setError('Bu hedef için aynı para biriminde ayrı bir kaynak hesap gerekli.');return}const todayKey=localDateString();const [,month,day]=todayKey.split('-').map(Number);const template:RecurringTransaction={...newRecordMetadata(),title:goal.name+' · aylık hedef katkısı',kind:'transfer',amount:createMoney(pace.minorUnits,goal.target.currency),accountId:source.id,destinationAccountId:account.id,categoryId:null,autoPost:false,frequency:'monthly',interval:1,nextDueOn:todayKey,anchorDay:day,anchorMonth:month,endDate:goal.targetDate,status:'active',note:'Sermaye hedefinin kalan tutarına göre önerilen aylık transfer. Otomatik kayıt kapalı.'};try{await recurringRepo.save(template);await reload();setError('Aylık hedef katkısı için tekrarlayan transfer şablonu oluşturuldu. Otomatik kayıt kapalı.')}catch(cause){setError(cause instanceof Error?cause.message:'Şablon oluşturulamadı.')}}}>Aylık katkı transfer şablonu oluştur</button>}
-            </article>})}</div> : <EmptyState icon={<Target size={21}/>} title="Henüz sermaye hedefin yok" detail="Acil durum fonu veya yatırım sermayesi için ilk hedefini oluştur."/>}
-          </>}
-
+          {tab === 'goals' && !loading && <CapitalGoalsPanel
+            goals={capitalGoals}
+            accounts={accounts}
+            transactions={transactions}
+            showForm={showGoalForm}
+            editingGoalId={editingGoalId}
+            name={goalName}
+            kind={goalKind}
+            target={goalTarget}
+            accountId={goalAccountId}
+            targetDate={goalTargetDate}
+            onStartCreate={() => { setEditingGoalId(null); setGoalName(''); setGoalKind('emergency'); setGoalTarget(''); setGoalAccountId(''); setGoalTargetDate(''); setShowGoalForm(value => !value) }}
+            onCloseForm={() => { setShowGoalForm(false); setEditingGoalId(null) }}
+            onSubmit={saveCapitalGoal}
+            onNameChange={setGoalName}
+            onKindChange={setGoalKind}
+            onTargetChange={setGoalTarget}
+            onAccountChange={setGoalAccountId}
+            onTargetDateChange={setGoalTargetDate}
+            onEdit={editCapitalGoal}
+            onDelete={id => void deleteCapitalGoal(id)}
+            onCreateRecurring={(goal, monthlyMinorUnits, account) => {
+              const source = accounts.find(item => item.id !== account.id && item.type !== 'credit' && item.archivedAt == null && item.openingBalance.currency === goal.target.currency)
+              if (!source) { setError('Bu hedef için aynı para biriminde ayrı bir kaynak hesap gerekli.'); return }
+              const todayKey = localDateString()
+              const [, month, day] = todayKey.split('-').map(Number)
+              const template: RecurringTransaction = {
+                ...newRecordMetadata(), title: goal.name + ' · aylık hedef katkısı', kind: 'transfer',
+                amount: createMoney(monthlyMinorUnits, goal.target.currency), accountId: source.id,
+                destinationAccountId: account.id, categoryId: null, autoPost: false, frequency: 'monthly',
+                interval: 1, nextDueOn: todayKey, anchorDay: day, anchorMonth: month,
+                endDate: goal.targetDate, status: 'active',
+                note: 'Sermaye hedefinin kalan tutarına göre önerilen aylık transfer. Otomatik kayıt kapalı.'
+              }
+              void (async () => {
+                try {
+                  await recurringRepo.save(template)
+                  await reload()
+                  setError('Aylık hedef katkısı için tekrarlayan transfer şablonu oluşturuldu. Otomatik kayıt kapalı.')
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : 'Şablon oluşturulamadı.')
+                }
+              })()
+            }}
+          />}
 
           {tab === 'settings' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Veri ve güvenlik</h2><p>Finansal kayıtların bu cihazda saklanır. Yedeklerini düzenli olarak dışarı aktar.</p></div></div>
