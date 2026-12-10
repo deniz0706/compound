@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildImportedTransactions, importRowHash, parseBankAmount, parseBankDate, parseDelimitedText, previewStatementImport, type BankProfile } from './statement-import'
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
+import { createSystemCategories } from './category'
+import type { CategoryRule } from './categorization'
 
 const account: FinancialAccount = { id:'a1',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z',deleted_at:null,owner_id:null,name:'Banka',type:'bank',openingBalance:{minorUnits:0,currency:'TRY'},institution:null }
 const profile: BankProfile = { id:'test',name:'Test Bankası',delimiter:';',columns:{date:0,title:1,amount:2},dateFormat:'dd.MM.yyyy',amountConvention:'signed' }
