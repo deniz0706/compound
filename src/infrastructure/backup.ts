@@ -229,8 +229,14 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     validateRecurringTransaction(row)
     if (row.categoryId) { const category = categoryMap.get(row.categoryId); if (!category || category.kind !== row.kind) throw new TypeError('Tekrarlayan işlem kategorisi yedekte bulunamadı veya türü uyuşmuyor.') }
     const account = accountMap.get(row.accountId)
-    if (!account || account.deleted_at !== null || account.type === 'credit' || account.openingBalance.currency !== row.amount.currency) {
+    if (!account || account.deleted_at !== null || (account.type === 'credit' && row.kind !== 'expense') || account.openingBalance.currency !== row.amount.currency) {
       throw new TypeError('Tekrarlayan işlem hesabı geçersiz.')
+    }
+    if (row.kind === 'transfer') {
+      const destination = accountMap.get(row.destinationAccountId ?? '')
+      if (!destination || destination.deleted_at !== null || destination.type === 'credit' || destination.openingBalance.currency !== row.amount.currency) {
+        throw new TypeError('Tekrarlayan transfer hedef hesabı geçersiz.')
+      }
     }
   })
   validateRows<ExchangeRate>(data.exchangeRates, 'Döviz kuru', validateExchangeRate)
