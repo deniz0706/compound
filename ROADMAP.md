@@ -57,7 +57,7 @@
 
 ### Reporting
 - [ ] Cash-flow and spending analytics.
-- [ ] Add a v1 compound-growth simulator with starting capital, recurring contributions, rate, duration, and a growth chart; clearly label outputs as hypothetical and exclude taxes, fees, and inflation unless explicitly modeled.
+- [x] Add a v1 compound-growth simulator with starting capital, monthly contributions, assumed annual return, duration, and an annual growth chart; label outputs as hypothetical and disclose excluded taxes, fees, and inflation.
 - [ ] Savings rate and goal progress.
 - [ ] TRY consolidated reporting and native-currency account views.
 
