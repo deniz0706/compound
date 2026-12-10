@@ -210,3 +210,15 @@ The first release is local-only: no sign-in, user-facing account system, Supabas
 - The remote snapshot contract includes `lastOperationId`. Matching `updated_at` alone is not sufficient to acknowledge a retry: only the exact operation ID plus matching record version is considered already applied. This prevents coincidental timestamp equality from silently dropping a distinct mutation.
 - The server must persist the last accepted operation ID with each record (or provide an equivalent durable idempotency ledger) before the future transport can use this resolver.
 - The outbox is still not a connected sync service. No user authentication, server mutation API, pull cursor, or background transport exists yet.
+
+
+## Category identity and calendar semantics — 2026-12-10
+
+- Every category, including built-in categories, is a persisted entity with a stable UUID, kind, optional parent, color, icon, sort order, archive timestamp, and system marker.
+- Built-in category IDs are deterministic constants. Transactions, budgets, and recurring templates reference category IDs, never display names.
+- IndexedDB schema v11 converts legacy name references to IDs in one versionchange transaction, enriches existing custom categories, seeds built-ins, and preserves unknown historical labels by creating migration categories. IndexedDB versionchange atomicity means a failed upgrade aborts rather than partially applying writes.
+- Backup format v3 emits full category entities. v1/v2 imports convert name references, seed built-ins, preserve unknown labels, and normalize legacy sync snapshots before restore.
+- Category rename preserves IDs; merge atomically rewrites transaction, budget, and recurring references and archives the source; archive preserves history; active child categories prevent archiving or merging their parent.
+- Monthly budgets can optionally include all descendant category IDs when calculating spend.
+- Calendar-only dates and month keys use explicit Europe/Istanbul helpers. Date-only transaction timestamps are anchored at Istanbul noon; UTC timestamps remain appropriate for record metadata and event instants.
+- src/features/categories owns category state/actions and reusable selection UI. src/features/dashboard owns the dashboard orchestration hook. Financial rules remain pure functions under src/domain.
