@@ -24,6 +24,11 @@ describe('IndexedDbBudgetRepository', () => {
     expect(await repository.findActive()).toContainEqual(budget)
   })
 
+  it('rejects a category name instead of a stable category ID', async () => {
+    const repository = new IndexedDbBudgetRepository()
+    await expect(repository.save({ ...budget, id: 'invalid-category-budget', categoryId: 'Market' })).rejects.toThrow('kategorisi')
+  })
+
   it('soft deletes a budget without removing its record', async () => {
     const repository = new IndexedDbBudgetRepository()
     await repository.softDelete(budget.id, new Date('2026-12-02T00:00:00.000Z'))
