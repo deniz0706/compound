@@ -6,7 +6,7 @@ import type { FinancialTransaction } from '../../domain/transaction'
 import type { CurrencyCode } from '../../domain/money'
 import { createMoney, formatMoney } from '../../domain/money'
 import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
-import type { RecurringTransaction } from '../../domain/recurring-transaction'
+import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
 import { AccountMaintenancePanel } from '../accounts/AccountMaintenancePanel'
 
 type ForecastRows = ReturnType<typeof forecastRecurringOccurrences>
@@ -47,7 +47,7 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
 
   return <>
     <div className="section-heading section-heading-top"><div><h2>Yaklaşan ödemeler</h2><p>Ödemelerini kaydet; bu tutarlar serbest bakiyenden ayrılsın.</p></div><button className="primary-button" onClick={onToggleForm}><CreditCard size={16} /> Ödeme ekle</button></div>
-    <AccountMaintenancePanel sections={['card-payments']} accounts={accounts} transactions={transactions} onSave={onSaveTransaction} onArchive={onArchiveAccount} onUnarchive={onUnarchiveAccount} onCreateRecurring={async (_suggestion: RecurringTransaction) => {}} />
+    <AccountMaintenancePanel sections={['card-payments']} accounts={accounts} transactions={transactions} onSave={onSaveTransaction} onArchive={onArchiveAccount} onUnarchive={onUnarchiveAccount} onCreateRecurring={async (_suggestion: SubscriptionSuggestion) => {}} />
     <div className="budget-note">Bekleyen ödemeler para birimi bazında ayrılır. Ödeme yaptığında “Ödendi” olarak işaretle ve gerçek hesap hareketini ayrıca işlem olarak kaydet.</div>
     {showForm && <form className="entry-form" onSubmit={onSubmit}>
       <div className="form-heading"><div><h3>Yeni ödeme</h3><p>Fatura, kira, taksit veya başka bir yükümlülük.</p></div><button type="button" className="icon-button" onClick={onCloseForm}><X size={17} /></button></div>
