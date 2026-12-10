@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, Circle
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import { simulateCompoundGrowth } from '../domain/compound-growth'
+import { calculateSavingsRate } from '../domain/analytics'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { forecastRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
@@ -172,7 +173,7 @@ function App() {
   const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
   const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
-  const monthSavingsRate = monthIncome > 0 ? (monthIncome - monthExpense) / monthIncome * 100 : null
+  const monthSavingsRate = calculateSavingsRate(createMoney(monthIncome, 'TRY'), monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount))
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const filteredTransactions = useMemo(() => {
     const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
