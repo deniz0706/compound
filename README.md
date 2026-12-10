@@ -4,7 +4,7 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 
 ## Stack
 - React + TypeScript + Vite
-- Capacitor Android shell (application ID: `com.compound.finance`)
+- Capacitor Android shell (application ID: `com.deniz0706.compound`)
 - Installable PWA for iPhone Safari
 - IndexedDB local persistence (repository abstraction)
 - Vitest for financial-domain and repository tests
@@ -47,11 +47,11 @@ Release signing must use a private keystore that is never committed to this repo
 
 
 ## Signed Android updates
-The Android package ID remains `com.compound.finance`. Every installable APK must be signed with the same private release keystore; never commit that keystore or its passwords.
+The Android package ID is `com.deniz0706.compound`. Every installable APK must be signed with the same private release keystore; never commit that keystore or its passwords.
 Add these GitHub Actions repository secrets once:
 - `COMPOUND_KEYSTORE_BASE64`: the Base64 contents of the private JKS keystore.
 - `COMPOUND_KEYSTORE_PASSWORD`: keystore password.
-- `COMPOUND_KEY_ALIAS`: `compoundrelease`.
-- `COMPOUND_KEY_PASSWORD`: private-key password (same as keystore password for the initial key).
+
+The workflow uses the fixed alias `compoundrelease` and the same password for the private key. The package ID is `com.deniz0706.compound`; keep it unchanged after the first distributed release.
 
 Pushes to `main` run tests only. To produce the single signed APK, run the **Verify and build signed Android APK** workflow manually or push a version tag such as `v0.1.1`. Download the sole `COMPOUND.apk` artifact and install it over the existing app. The workflow assigns an increasing Android versionCode. Keep an offline backup of the JKS file and its passwords: losing them prevents future in-place updates.
