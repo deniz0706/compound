@@ -1112,7 +1112,7 @@ function App() {
             onCardMinimumPercentChange={setCardMinimumPercent}
             onRestore={id => void restoreAccount(id)}
             onArchive={id => void deleteAccount(id)}
-            onDeletePermanently={id => void permanentlyDeleteAccount(id)}
+            onDeletePermanently={permanentlyDeleteAccount}
             onSaveTransaction={async item => { await transactionRepo.save(item); await reload() }}
             onArchiveAccount={async id => { await accountRepo.archive(id); await reload() }}
             onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
