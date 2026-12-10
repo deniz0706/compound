@@ -941,6 +941,8 @@ function App() {
     setEditingTransactionId(null)
     setQuickAddMode(false)
     setEntryDate(localDateString())
+    setEntryTitle('')
+    setEntryAmount('')
     setEntryKind('expense')
     setEntryCategory('')
     setEntryTags('')
