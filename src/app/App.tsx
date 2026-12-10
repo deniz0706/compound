@@ -26,7 +26,6 @@ import { IndexedDbTransactionRepository } from '../infrastructure/database/trans
 import { IndexedDbCategoryRuleRepository } from '../infrastructure/database/category-rule-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { useCategories } from '../features/categories/useCategories'
-import { CategoryPicker } from '../features/categories/CategoryPicker'
 import { CategoryManager } from '../features/categories/CategoryManager'
 import { useTransactionFilters } from '../features/transactions/useTransactionFilters'
 import { useFinancialData } from '../features/finance/useFinancialData'
@@ -43,6 +42,7 @@ import { auditLocalData, type DataAuditReport } from '../infrastructure/data-aud
 import { StatementImportPanel } from '../features/imports/StatementImportPanel'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
+import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenancePanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
@@ -1180,25 +1180,34 @@ function App() {
               onSubmit={saveTransaction}
             />
 
-            {transactions.length ? <>
-              <div className="transaction-filters transaction-filters-primary">
-                <label className="search-field"><span>İşlem ara</span><input type="search" value={transactionSearch} onChange={event => {setTransactionSearch(event.target.value);setTransactionPage(1)}} placeholder="İsim, kategori veya hesap..." /></label>
-                <label><span>Tür</span><select value={transactionKindFilter} onChange={event => {setTransactionKindFilter(event.target.value as 'all' | TransactionKind);setTransactionPage(1)}}><option value="all">Tüm işlemler</option><option value="income">Gelir</option><option value="expense">Gider</option><option value="transfer">Transfer</option></select></label>
-                <label><span>Hesap</span><select value={transactionAccountFilter} onChange={event => {setTransactionAccountFilter(event.target.value);setTransactionPage(1)}}><option value="all">Tüm hesaplar</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-              </div>
-              <details className="transaction-advanced-filters">
-                <summary>Gelişmiş filtreler <span>Tarih ve tutar aralığı</span></summary>
-                <div className="transaction-filters transaction-filters-advanced">
-                  <label><span>Başlangıç tarihi</span><input type="date" value={transactionFromDate} onChange={event=>{setTransactionFromDate(event.target.value);setTransactionPage(1)}} /></label>
-                  <label><span>Bitiş tarihi</span><input type="date" value={transactionToDate} onChange={event=>{setTransactionToDate(event.target.value);setTransactionPage(1)}} /></label>
-                  <label><span>Tutar para birimi</span><select value={transactionAmountCurrency} onChange={event=>{setTransactionAmountCurrency(event.target.value as CurrencyCode);setTransactionPage(1)}}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
-                  <label><span>En az tutar</span><input inputMode="decimal" value={transactionMinAmount} onChange={event=>{setTransactionMinAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
-                  <label><span>En fazla tutar</span><input inputMode="decimal" value={transactionMaxAmount} onChange={event=>{setTransactionMaxAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
-                </div>
-              </details>
-              <div className="panel-card transaction-list">{filteredTransactions.length ? transactionPageResult.items.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} categories={customCategories} onDelete={deleteTransaction} onEdit={editTransaction} />) : <EmptyState icon={<ArrowLeftRight size={21} />} title="Eşleşen işlem bulunamadı" detail="Arama veya filtrelerini değiştirerek tekrar dene." />}</div>
-              <div className="transaction-pagination"><span>{filteredTransactions.length} işlem · Sayfa {transactionPageResult.page}/{transactionPageResult.totalPages}</span><div><button type="button" className="secondary-button" disabled={transactionPageResult.page<=1} onClick={()=>setTransactionPage(value=>Math.max(1,value-1))}>Önceki</button><button type="button" className="secondary-button" disabled={transactionPageResult.page>=transactionPageResult.totalPages} onClick={()=>setTransactionPage(value=>Math.min(transactionPageResult.totalPages,value+1))}>Sonraki</button></div></div>
-            </> : <EmptyState icon={<ArrowLeftRight size={21} />} title="İşlem geçmişin boş" detail="Bir hesap oluşturduktan sonra ilk gelir veya giderini ekleyebilirsin." />} 
+            <TransactionListPanel
+              transactionsExist={transactions.length > 0}
+              accounts={accounts}
+              categories={customCategories}
+              pageItems={transactionPageResult.items}
+              filteredCount={filteredTransactions.length}
+              page={transactionPageResult.page}
+              totalPages={transactionPageResult.totalPages}
+              search={transactionSearch}
+              onSearchChange={value => { setTransactionSearch(value); setTransactionPage(1) }}
+              kindFilter={transactionKindFilter}
+              onKindFilterChange={value => { setTransactionKindFilter(value); setTransactionPage(1) }}
+              accountFilter={transactionAccountFilter}
+              onAccountFilterChange={value => { setTransactionAccountFilter(value); setTransactionPage(1) }}
+              fromDate={transactionFromDate}
+              onFromDateChange={value => { setTransactionFromDate(value); setTransactionPage(1) }}
+              toDate={transactionToDate}
+              onToDateChange={value => { setTransactionToDate(value); setTransactionPage(1) }}
+              amountCurrency={transactionAmountCurrency}
+              onAmountCurrencyChange={value => { setTransactionAmountCurrency(value); setTransactionPage(1) }}
+              minimumAmount={transactionMinAmount}
+              onMinimumAmountChange={value => { setTransactionMinAmount(value); setTransactionPage(1) }}
+              maximumAmount={transactionMaxAmount}
+              onMaximumAmountChange={value => { setTransactionMaxAmount(value); setTransactionPage(1) }}
+              onPageChange={setTransactionPage}
+              onDelete={deleteTransaction}
+              onEdit={editTransaction}
+            />
             <details className="transaction-utilities">
               <summary>İçe aktarma, otomasyon ve kategori yönetimi <span>CSV · SMS · Abonelik · Kategoriler</span></summary>
               <div className="transaction-tools-grid">
