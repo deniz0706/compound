@@ -20,9 +20,10 @@ describe('IndexedDbTransactionRepository', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions'], 'readwrite')
+    const tx = db.transaction(['accounts','transactions','syncOutbox'], 'readwrite')
     await tx.objectStore('accounts').clear()
     await tx.objectStore('transactions').clear()
+    await tx.objectStore('syncOutbox').clear()
     await tx.done
   })
 
@@ -32,6 +33,9 @@ describe('IndexedDbTransactionRepository', () => {
     const repository = new IndexedDbTransactionRepository()
     await repository.save(sample)
     expect((await repository.findActive()).some(record => record.id === sample.id)).toBe(true)
+    const queued = await db.getAll('syncOutbox')
+    expect(queued).toHaveLength(1)
+    expect(queued[0]).toMatchObject({ recordType: 'transactions', recordId: sample.id, baseUpdatedAt: null })
   })
 
   it('rejects a missing or currency-mismatched account', async () => {
