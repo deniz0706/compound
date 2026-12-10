@@ -14,12 +14,14 @@ import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, calculateCapitalGoalHistory, calculateRequiredMonthlyContribution, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
 import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
-import type { FinancialCategory, CategoryKind } from '../domain/category'
+import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
+import { localDateString, localDateTimeString, localMonthKey } from '../domain/date'
+import { calculateBudgetSpent } from '../domain/budget'
 import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
-import { IndexedDbCategoryRepository } from '../infrastructure/database/category-repository'
+import { useCategories } from '../features/categories/useCategories'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
@@ -56,16 +58,14 @@ const accountTypes: { value: AccountType; label: string }[] = [
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
 const budgetRepo = new IndexedDbBudgetRepository()
-const categoryRepo = new IndexedDbCategoryRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
 const recurringRepo = new IndexedDbRecurringTransactionRepository()
 const exchangeRateRepo = new IndexedDbExchangeRateRepository()
 
-const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
-
 function App() {
+  const { categories: customCategories, reloadCategories, saveCategory: persistCategory, renameCategory: renameCategoryRecord, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
   const [tab, setTab] = useState<Tab>('overview')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [growthInitial, setGrowthInitial] = useState('100.000')
@@ -79,11 +79,10 @@ function App() {
   const [rateBaseCurrency, setRateBaseCurrency] = useState('USD')
   const [rateQuoteCurrency, setRateQuoteCurrency] = useState('TRY')
   const [rateValue, setRateValue] = useState('')
-  const [rateEffectiveAt, setRateEffectiveAt] = useState(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16))
+  const [rateEffectiveAt, setRateEffectiveAt] = useState(localDateTimeString())
   const [rateSourceLabel, setRateSourceLabel] = useState('Manuel giriş')
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
-  const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
   const [obligations, setObligations] = useState<FinancialObligation[]>([])
   const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
   const [allocationAmount, setAllocationAmount] = useState('')
@@ -101,7 +100,7 @@ function App() {
   const [recurringCategory, setRecurringCategory] = useState('')
   const [recurringFrequency, setRecurringFrequency] = useState<RecurringFrequency>('monthly')
   const [recurringInterval, setRecurringInterval] = useState('1')
-  const [recurringStartDate, setRecurringStartDate] = useState(new Date().toISOString().slice(0, 10))
+  const [recurringStartDate, setRecurringStartDate] = useState(localDateString())
   const [recurringEndDate, setRecurringEndDate] = useState('')
   const [showGoalForm, setShowGoalForm] = useState(false)
   const [goalName, setGoalName] = useState('')
@@ -117,13 +116,17 @@ function App() {
   const [obligationTitle, setObligationTitle] = useState('')
   const [obligationAmount, setObligationAmount] = useState('')
   const [obligationCurrency, setObligationCurrency] = useState<CurrencyCode>('TRY')
-  const [obligationDueOn, setObligationDueOn] = useState(new Date().toISOString().slice(0, 10))
+  const [obligationDueOn, setObligationDueOn] = useState(localDateString())
   const [obligationAccount, setObligationAccount] = useState('')
   const [showCategoryForm, setShowCategoryForm] = useState(false)
   const [categoryName, setCategoryName] = useState('')
   const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense')
   const [showBudgetForm, setShowBudgetForm] = useState(false)
-  const [budgetCategory, setBudgetCategory] = useState(expenseCategories[0])
+  const [budgetCategory, setBudgetCategory] = useState(SYSTEM_CATEGORIES.find(item => item.kind === 'expense')!.id)
+  const [budgetIncludeDescendants, setBudgetIncludeDescendants] = useState(false)
+  const [categoryParentId, setCategoryParentId] = useState('')
+  const [categoryColor, setCategoryColor] = useState('#9299A3')
+  const [categoryIcon, setCategoryIcon] = useState('shapes')
   const [budgetAmount, setBudgetAmount] = useState('')
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null)
   const [showAccountForm, setShowAccountForm] = useState(false)
@@ -145,10 +148,10 @@ function App() {
   const [transactionKindFilter, setTransactionKindFilter] = useState<'all' | TransactionKind>('all')
   const [transactionAccountFilter, setTransactionAccountFilter] = useState('all')
   const [entryCategory, setEntryCategory] = useState('')
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10))
+  const [entryDate, setEntryDate] = useState(localDateString())
   const [installmentEnabled, setInstallmentEnabled] = useState(false)
   const [installmentCount, setInstallmentCount] = useState('3')
-  const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(new Date().toISOString().slice(0, 10))
+  const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(localDateString())
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [backupBusy, setBackupBusy] = useState(false)
@@ -181,7 +184,7 @@ function App() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = 'compound-yedek-' + new Date().toISOString().slice(0, 10) + '.json'
+      link.download = 'compound-yedek-' + localDateString() + '.json'
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -232,22 +235,21 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
         budgetRepo.findActive(),
-        categoryRepo.findActive(),
         obligationRepo.findActive(),
         allocationRepo.findActive(),
         capitalGoalRepo.findActive(),
         recurringRepo.findActive(),
         exchangeRateRepo.findActive()
       ])
+      await reloadCategories()
       setAccounts(nextAccounts)
       setExchangeRates(nextExchangeRates)
       setTransactions(nextTransactions)
       setBudgets(nextBudgets)
-      setCustomCategories(nextCategories)
       setObligations(nextObligations)
       setCapitalGoals(nextCapitalGoals)
       setRecurringItems(nextRecurringItems)
@@ -259,7 +261,7 @@ function App() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [reloadCategories])
 
   useEffect(() => { void reload() }, [reload])
 
@@ -268,8 +270,8 @@ function App() {
   const totalCardDebt = accounts.filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY').reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
   const spendablePositions = calculateSpendableByCurrency(accounts.filter(account => account.type !== 'credit').map(account => ({ currency: account.openingBalance.currency, minorUnits: calculateAccountBalance(account, transactions) })), obligations)
   const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
-    const monthPrefix = new Date().toISOString().slice(0, 7)
-  const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
+    const monthPrefix = localMonthKey()
+  const monthTransactions = transactions.filter(transaction => localMonthKey(new Date(transaction.occurredAt)) === monthPrefix && transaction.amount.currency === 'TRY')
   const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthSavingsRate = calculateSavingsRate(createMoney(monthIncome, 'TRY'), monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount))
@@ -278,16 +280,16 @@ function App() {
   const filteredTransactions = useMemo(() => {
     const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
     return transactions.filter(item => {
-      const matchesSearch = !query || item.title.toLocaleLowerCase('tr-TR').includes(query) || (item.categoryId ?? '').toLocaleLowerCase('tr-TR').includes(query) || (accounts.find(account => account.id === item.accountId)?.name ?? '').toLocaleLowerCase('tr-TR').includes(query)
+      const matchesSearch = !query || item.title.toLocaleLowerCase('tr-TR').includes(query) || (customCategories.find(category => category.id === item.categoryId)?.name ?? '').toLocaleLowerCase('tr-TR').includes(query) || (accounts.find(account => account.id === item.accountId)?.name ?? '').toLocaleLowerCase('tr-TR').includes(query)
       const matchesKind = transactionKindFilter === 'all' || item.kind === transactionKindFilter
       const matchesAccount = transactionAccountFilter === 'all' || item.accountId === transactionAccountFilter || item.destinationAccountId === transactionAccountFilter
       return matchesSearch && matchesKind && matchesAccount
     })
-  }, [transactions, accounts, transactionSearch, transactionKindFilter, transactionAccountFilter])
+  }, [transactions, accounts, customCategories, transactionSearch, transactionKindFilter, transactionAccountFilter])
   const forecastStart = new Date()
   const forecastEnd = new Date(forecastStart)
   forecastEnd.setDate(forecastEnd.getDate() + 90)
-  const forecastRows = forecastRecurringOccurrences(recurringItems, forecastStart.toISOString().slice(0, 10), forecastEnd.toISOString().slice(0, 10))
+  const forecastRows = forecastRecurringOccurrences(recurringItems, localDateString(forecastStart), localDateString(forecastEnd))
   const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
     currency,
     income: forecastRows.filter(row => row.kind === 'income' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0),
@@ -373,10 +375,11 @@ function App() {
     setError('')
     try {
       const name = categoryName.trim()
-      const builtIns = categoryKind === 'expense' ? expenseCategories : ['Maaş', 'Serbest gelir', 'Yatırım getirisi', 'Diğer']
-      if (builtIns.some(item => item.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) throw new Error('Bu isim zaten hazır kategoriler arasında bulunuyor.')
-      const category: FinancialCategory = { ...newRecordMetadata(), name, kind: categoryKind }
-      await categoryRepo.save(category)
+      const category: FinancialCategory = { ...newRecordMetadata(), name, kind: categoryKind, parentId: categoryParentId || null, color: categoryColor, icon: categoryIcon, sortOrder: customCategories.filter(item => item.kind === categoryKind).length + 1, archivedAt: null, isSystem: false }
+      await persistCategory(category)
+      setCategoryParentId('')
+      setCategoryColor('#9299A3')
+      setCategoryIcon('shapes')
       setCategoryName('')
       setShowCategoryForm(false)
       await reload()
@@ -386,15 +389,29 @@ function App() {
   }
 
   async function deleteCategory(id: string) {
+    try { await archiveCategoryRecord(id); await reload() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategori arşivlenemedi.') }
+  }
+
+  async function renameCategory(id: string) {
     const category = customCategories.find(item => item.id === id)
     if (!category) return
-    const inUse = transactions.some(item => item.categoryId === category.name) || budgets.some(item => item.categoryId === category.name) || recurringItems.some(item => item.categoryId === category.name)
-    if (inUse) {
-      setError('Bu kategori geçmiş işlemlerde veya bütçelerde kullanılıyor. Veri geçmişini korumak için silinemez.')
-      return
-    }
-    await categoryRepo.softDelete(id)
-    await reload()
+    const name = window.prompt('Yeni kategori adı', category.name)?.trim()
+    if (!name || name === category.name) return
+    try { await renameCategoryRecord(id, name); await reload() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategori adı değiştirilemedi.') }
+  }
+
+  async function mergeCategory(id: string) {
+    const source = customCategories.find(item => item.id === id)
+    if (!source || source.isSystem) return
+    const targetName = window.prompt('Birleştirilecek hedef kategori adını yaz')
+    if (!targetName) return
+    const target = customCategories.find(item => item.kind === source.kind && item.id !== id && item.archivedAt === null && item.name.toLocaleLowerCase('tr-TR') === targetName.trim().toLocaleLowerCase('tr-TR'))
+    if (!target) { setError('Aynı türde aktif hedef kategori bulunamadı.'); return }
+    if (!window.confirm(source.name + ' kategorisindeki tüm kayıtlar ' + target.name + ' kategorisine taşınacak. Devam edilsin mi?')) return
+    try { await mergeCategories(id, target.id); await reload() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategoriler birleştirilemedi.') }
   }
 
 
@@ -515,7 +532,7 @@ function App() {
       const parsed = parseMoneyInput(budgetAmount, 'TRY')
       if (parsed.minorUnits <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
       const now = new Date()
-      const startsOn = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01'
+      const startsOn = localMonthKey(now) + '-01'
       const editing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
       const duplicate = budgets.find(item => item.startsOn.slice(0, 7) === monthPrefix && item.categoryId === budgetCategory && item.id !== editingBudgetId)
       if (duplicate && editing) throw new Error('Bu kategori için zaten bir bütçe var. Önce mevcut bütçeyi düzenle.')
@@ -525,10 +542,12 @@ function App() {
         categoryId: budgetCategory,
         amount: parsed,
         period: 'monthly',
-        startsOn
+        startsOn,
+        includeDescendants: budgetIncludeDescendants
       }
       await budgetRepo.save(budget)
       setBudgetAmount('')
+      setBudgetIncludeDescendants(false)
       setEditingBudgetId(null)
       setShowBudgetForm(false)
       await reload()
@@ -540,6 +559,7 @@ function App() {
   function editBudget(budget: CategoryBudget) {
     setEditingBudgetId(budget.id)
     setBudgetCategory(budget.categoryId)
+    setBudgetIncludeDescendants(Boolean(budget.includeDescendants))
     setBudgetAmount(String(budget.amount.minorUnits / 100).replace('.', ','))
     setShowBudgetForm(true)
     setError('')
@@ -650,7 +670,7 @@ function App() {
     setEntryAccount(transaction.accountId)
     setEntryDestination(transaction.destinationAccountId ?? '')
     setEntryCategory(transaction.categoryId ?? '')
-    setEntryDate(transaction.occurredAt.slice(0, 10))
+    setEntryDate(localDateString(new Date(transaction.occurredAt)))
     setInstallmentEnabled(Boolean(transaction.installmentPlan))
     if (transaction.installmentPlan) { setInstallmentCount(String(transaction.installmentPlan.count)); setInstallmentFirstDueOn(transaction.installmentPlan.firstDueOn) }
     setShowTransactionForm(true)
@@ -822,7 +842,7 @@ function App() {
               <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => setEntryKind('expense')}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => setEntryKind('income')}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => setEntryKind('transfer')}><ArrowLeftRight size={16} /> Transfer</button></div>
               <label>İşlem adı<input value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /></label>
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label><label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label></div>
-              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(entryKind === 'expense' ? [...expenseCategories, ...customCategories.filter(item => item.kind === 'expense').map(item => item.name)] : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer', ...customCategories.filter(item => item.kind === 'income').map(item => item.name)]).map(category => <option key={category} value={category}>{category}</option>)}</select></label>}
+              {entryKind !== 'transfer' && <label>Kategori<select value={entryCategory} onChange={event => setEntryCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{customCategories.filter(category => category.kind === entryKind && category.archivedAt === null).map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>}
               {entryKind === 'expense' && accounts.find(account => account.id === entryAccount)?.type === 'credit' && <div className="installment-entry"><label className="check-label"><input type="checkbox" checked={installmentEnabled || Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} disabled={Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} onChange={event => setInstallmentEnabled(event.target.checked)} /> Taksitli alışveriş</label>{installmentEnabled && !editingTransactionId && <div className="form-row"><label>Taksit sayısı<select value={installmentCount} onChange={event => setInstallmentCount(event.target.value)}>{Array.from({ length: 35 }, (_, index) => index + 2).map(count => <option key={count} value={count}>{count} taksit</option>)}</select></label><label>İlk taksit tarihi<input type="date" value={installmentFirstDueOn} onChange={event => setInstallmentFirstDueOn(event.target.value)} required /></label></div>}{editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan && <p className="field-hint">Bu alışverişin taksit planı mevcut. Planı ödeme takviminden takip et.</p>}<p className="field-hint">Alışverişin tamamı kart borcuna bir kez eklenir. Kart ödemesini ayrıca banka → kart transferi olarak kaydet.</p></div>}
               {entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
               <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>
@@ -831,8 +851,8 @@ function App() {
             </form>}
             <section className="category-manager panel-card">
               <div className="panel-title"><div><h2>Kategoriler</h2><p>İşlemlerinde kullanacağın özel kategorileri oluştur.</p></div><button className="subtle-button" onClick={() => setShowCategoryForm(value => !value)}><Plus size={14} /> Kategori ekle</button></div>
-              {showCategoryForm && <form className="category-form" onSubmit={saveCategory}><label>Kategori adı<input value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="Örn. Evcil hayvan" maxLength={32} minLength={2} required /></label><label>Tür<select value={categoryKind} onChange={event => setCategoryKind(event.target.value as CategoryKind)}><option value="expense">Gider</option><option value="income">Gelir</option></select></label><button className="primary-button" type="submit">Kaydet</button></form>}
-              {customCategories.length ? <div className="category-chips">{customCategories.map(category => <span className="category-chip" key={category.id}>{category.name}<small>{category.kind === 'expense' ? 'Gider' : 'Gelir'}</small><button className="delete-button" onClick={() => void deleteCategory(category.id)} aria-label={category.name + ' kategorisini sil'}><X size={13} /></button></span>)}</div> : <p className="category-empty">Henüz özel kategori eklemedin.</p>}
+              {showCategoryForm && <form className="category-form" onSubmit={saveCategory}><label>Kategori adı<input value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="Örn. Evcil hayvan" maxLength={32} minLength={2} required /></label><label>Tür<select value={categoryKind} onChange={event => { setCategoryKind(event.target.value as CategoryKind); setCategoryParentId('') }}><option value="expense">Gider</option><option value="income">Gelir</option></select></label><label>Üst kategori<select value={categoryParentId} onChange={event => setCategoryParentId(event.target.value)}><option value="">Ana kategori</option>{customCategories.filter(item => item.kind === categoryKind && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><div className="form-row"><label>Renk<input type="color" value={categoryColor} onChange={event => setCategoryColor(event.target.value)} /></label><label>İkon adı<input value={categoryIcon} onChange={event => setCategoryIcon(event.target.value)} maxLength={48} required /></label></div><button className="primary-button" type="submit">Kaydet</button></form>}
+              {customCategories.filter(category => category.archivedAt === null).length ? <div className="category-chips">{customCategories.filter(category => category.archivedAt === null).map(category => <span className="category-chip" key={category.id}>{category.name}<small>{category.isSystem ? 'Hazır' : category.parentId ? 'Alt kategori' : 'Özel'} · {category.kind === 'expense' ? 'Gider' : 'Gelir'}</small><button className="delete-button" onClick={() => void renameCategory(category.id)} aria-label={category.name + ' kategorisini yeniden adlandır'}><Pencil size={13} /></button>{!category.isSystem && <><button className="delete-button" onClick={() => void mergeCategory(category.id)} aria-label={category.name + ' kategorisini birleştir'}><ArrowLeftRight size={13} /></button><button className="delete-button" onClick={() => void deleteCategory(category.id)} aria-label={category.name + ' kategorisini arşivle'}><X size={13} /></button></>}</span>)}</div> : <p className="category-empty">Henüz kategori yok.</p>}
             </section>
             {transactions.length ? <>
               <div className="transaction-filters">
@@ -869,7 +889,7 @@ function App() {
                 <label>Tutar<input inputMode="decimal" value={recurringAmount} onChange={event => setRecurringAmount(event.target.value)} placeholder="0,00" required/></label>
                 <label>Hesap<select value={recurringAccount} onChange={event => setRecurringAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.filter(item => item.type !== 'credit').map(item => <option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
               </div>
-              <label>Kategori<select value={recurringCategory} onChange={event => setRecurringCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{(recurringKind === 'expense' ? [...expenseCategories, ...customCategories.filter(item => item.kind === 'expense').map(item => item.name)] : ['Maaş','Serbest gelir','Yatırım getirisi','Diğer',...customCategories.filter(item => item.kind === 'income').map(item => item.name)]).map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+              <label>Kategori<select value={recurringCategory} onChange={event => setRecurringCategory(event.target.value)}><option value="">Kategori seçilmedi</option>{customCategories.filter(category => category.kind === recurringKind && category.archivedAt === null).map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
               <div className="form-row">
                 <label>Sıklık<select value={recurringFrequency} onChange={event => setRecurringFrequency(event.target.value as RecurringFrequency)}><option value="weekly">Haftalık</option><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
                 <label>Her kaç {recurringFrequency === 'weekly' ? 'haftada' : recurringFrequency === 'monthly' ? 'ayda' : 'yılda'}?<input type="number" min="1" max="12" value={recurringInterval} onChange={event => setRecurringInterval(event.target.value)} required/></label>
@@ -930,22 +950,22 @@ function App() {
             <div className="budget-note">Bütçeler şu an TRY ve takvim ayı bazında çalışır. Harcamalar, işlemlerde seçtiğin kategoriye göre hesaplanır.</div>
             {showBudgetForm && <form className="entry-form" onSubmit={saveBudget}>
               <div className="form-heading"><div><h3>{editingBudgetId ? 'Bütçeyi düzenle' : 'Yeni aylık bütçe'}</h3><p>Bu ay için kategori harcama limiti belirle.</p></div><button type="button" className="icon-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}><X size={17} /></button></div>
-              <label>Kategori<select value={budgetCategory} onChange={event => setBudgetCategory(event.target.value)}>{[...expenseCategories, ...customCategories.filter(item => item.kind === 'expense').map(item => item.name)].map(category => <option key={category} value={category}>{category}</option>)}</select></label>
-              <label>Aylık limit (TRY)<input inputMode="decimal" value={budgetAmount} onChange={event => setBudgetAmount(event.target.value)} placeholder="Örn. 5.000,00" required /></label>
+              <label>Kategori<select value={budgetCategory} onChange={event => setBudgetCategory(event.target.value)}>{customCategories.filter(category => category.kind === 'expense' && category.archivedAt === null).map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+              <label>Aylık limit (TRY)<input inputMode="decimal" value={budgetAmount} onChange={event => setBudgetAmount(event.target.value)} placeholder="Örn. 5.000,00" required /></label><label className="check-label"><input type="checkbox" checked={budgetIncludeDescendants} onChange={event => setBudgetIncludeDescendants(event.target.checked)} /> Alt kategorilerin harcamalarını da dahil et</label>
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}>Vazgeç</button><button className="primary-button" type="submit">{editingBudgetId ? 'Değişiklikleri kaydet' : 'Bütçeyi kaydet'}</button></div>
             </form>}
             {(() => {
               const monthBudgets = budgets.filter(item => item.startsOn.slice(0, 7) === monthPrefix && item.amount.currency === 'TRY')
-              const monthExpenses = transactions.filter(item => item.kind === 'expense' && item.occurredAt.slice(0, 7) === monthPrefix && item.amount.currency === 'TRY')
+              const monthExpenses = transactions.filter(item => item.kind === 'expense' && localMonthKey(new Date(item.occurredAt)) === monthPrefix && item.amount.currency === 'TRY')
               const totalLimit = monthBudgets.reduce((sum, item) => sum + item.amount.minorUnits, 0)
-              const totalSpent = monthBudgets.reduce((sum, item) => sum + monthExpenses.filter(expense => expense.categoryId === item.categoryId).reduce((subtotal, expense) => subtotal + expense.amount.minorUnits, 0), 0)
+              const totalSpent = monthBudgets.reduce((sum, item) => sum + calculateBudgetSpent(item, customCategories, monthExpenses), 0)
               return <>
                 {monthBudgets.length > 0 && <div className="budget-summary"><div><span>Toplam limit</span><b>{formatMoney(createMoney(totalLimit, 'TRY'))}</b></div><div><span>Bu kategorilerde harcanan</span><b>{formatMoney(createMoney(totalSpent, 'TRY'))}</b></div><div><span>Kalan</span><b className={totalLimit - totalSpent < 0 ? 'amount-negative' : 'amount-positive'}>{formatMoney(createMoney(totalLimit - totalSpent, 'TRY'))}</b></div></div>}
                 {monthBudgets.length ? <div className="budget-list">{monthBudgets.map(budget => {
-                  const spent = monthExpenses.filter(item => item.categoryId === budget.categoryId).reduce((sum, item) => sum + item.amount.minorUnits, 0)
+                  const spent = calculateBudgetSpent(budget, customCategories, monthExpenses)
                   const remaining = budget.amount.minorUnits - spent
                   const percent = Math.round(spent / budget.amount.minorUnits * 100)
-                  return <article className="budget-item" key={budget.id}><div className="budget-item-top"><div><b>{budget.categoryId}</b><span>{formatMoney(createMoney(spent, 'TRY'))} / {formatMoney(budget.amount)}</span></div><strong className={remaining < 0 ? 'amount-negative' : 'amount-positive'}>{remaining < 0 ? 'Limit aşıldı' : formatMoney(createMoney(remaining, 'TRY')) + ' kaldı'}</strong></div><div className="budget-track"><span className={percent > 100 ? 'over' : ''} style={{ width: Math.min(percent, 100) + '%' }} /></div><div className="budget-item-bottom"><span>{percent}% kullanıldı</span><div><button className="delete-button" onClick={() => editBudget(budget)} aria-label={budget.categoryId + ' bütçesini düzenle'}><Pencil size={14} /></button><button className="delete-button" onClick={() => void deleteBudget(budget.id)} aria-label={budget.categoryId + ' bütçesini sil'}><Trash2 size={14} /></button></div></div></article>
+                  return <article className="budget-item" key={budget.id}><div className="budget-item-top"><div><b>{customCategories.find(category => category.id === budget.categoryId)?.name ?? budget.categoryId}</b><span>{formatMoney(createMoney(spent, 'TRY'))} / {formatMoney(budget.amount)}</span></div><strong className={remaining < 0 ? 'amount-negative' : 'amount-positive'}>{remaining < 0 ? 'Limit aşıldı' : formatMoney(createMoney(remaining, 'TRY')) + ' kaldı'}</strong></div><div className="budget-track"><span className={percent > 100 ? 'over' : ''} style={{ width: Math.min(percent, 100) + '%' }} /></div><div className="budget-item-bottom"><span>{percent}% kullanıldı</span><div><button className="delete-button" onClick={() => editBudget(budget)} aria-label={budget.categoryId + ' bütçesini düzenle'}><Pencil size={14} /></button><button className="delete-button" onClick={() => void deleteBudget(budget.id)} aria-label={budget.categoryId + ' bütçesini sil'}><Trash2 size={14} /></button></div></div></article>
                 })}</div> : <EmptyState icon={<CreditCard size={21} />} title="Bu ay için bütçe yok" detail="İlk kategori limitini belirle; harcamaların otomatik takip edilsin." />}
               </>
             })()}
@@ -1142,7 +1162,7 @@ function TransactionRow({ item, accounts, onDelete, onEdit }: { item: FinancialT
   const destination = accounts.find(candidate => candidate.id === item.destinationAccountId)
   return <div className="transaction-row">
     <div className={'transaction-symbol ' + (transfer ? 'transfer' : income ? 'income' : 'expense')}>{transfer ? <ArrowLeftRight size={17} /> : income ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</div>
-    <div className="transaction-info"><b>{item.title}</b><span>{transfer ? (account?.name ?? 'Hesap') + ' → ' + (destination?.name ?? 'Hedef hesap') : (account?.name ?? 'Hesap')}{item.categoryId ? ' · ' + item.categoryId : ''} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
+    <div className="transaction-info"><b>{item.title}</b><span>{transfer ? (account?.name ?? 'Hesap') + ' → ' + (destination?.name ?? 'Hedef hesap') : (account?.name ?? 'Hesap')}{item.categoryId ? ' · ' + (customCategories.find(category => category.id === item.categoryId)?.name ?? item.categoryId) : ''} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
     <strong className={transfer ? 'amount-transfer' : income ? 'amount-positive' : 'amount-negative'}>{transfer ? '' : income ? '+' : '−'}{formatMoney(item.amount)}</strong>
     <button className="delete-button" onClick={() => onEdit(item)} aria-label={item.title + ' işlemini düzenle'}><Pencil size={14} /></button>
     <button className="delete-button" onClick={() => onDelete(item.id)} aria-label={item.title + ' işlemini sil'}><Trash2 size={15} /></button>
