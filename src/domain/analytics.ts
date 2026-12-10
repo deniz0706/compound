@@ -44,7 +44,8 @@ export function calculateNetWorthHistory(
     const monthDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth() - offset, 1, 12)
     const month = monthDate.getFullYear() + '-' + String(monthDate.getMonth() + 1).padStart(2, '0')
     const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 12)
-    const cutoff = monthEnd.getFullYear() + '-' + String(monthEnd.getMonth() + 1).padStart(2, '0') + '-' + String(monthEnd.getDate()).padStart(2, '0')
+    const cutoffDate = offset === 0 ? referenceDate : monthEnd
+    const cutoff = cutoffDate.getFullYear() + '-' + String(cutoffDate.getMonth() + 1).padStart(2, '0') + '-' + String(cutoffDate.getDate()).padStart(2, '0')
     const visibleTransactions = transactions.filter(item => item.deleted_at === null && item.occurredAt.slice(0, 10) <= cutoff)
     let assetsMinorUnits = 0
     let liabilitiesMinorUnits = 0
