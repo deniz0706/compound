@@ -117,8 +117,12 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   for (const item of active<FinancialObligation>('obligations')) {
     if (item.accountId) checkAccount(item.accountId, item.amount.currency, 'obligations', item.id, 'Ödeme yükümlülüğü')
   }
+  const budgetKeys = new Set<string>()
   for (const item of active<CategoryBudget>('budgets')) {
     if (!categoryExists(item.categoryId, 'expense')) add('error', 'missing-budget-category', 'budgets', item.id, 'Bütçe kategorisi etkin bir gider kategorisi değil.')
+    const key = normalize(item.categoryId) + ':' + item.period + ':' + item.startsOn.slice(0, 7)
+    if (budgetKeys.has(key)) add('error', 'duplicate-monthly-budget', 'budgets', item.id, 'Aynı kategori ve ay için birden fazla etkin bütçe kaydı var.')
+    budgetKeys.add(key)
   }
   for (const item of active<RecurringTransaction>('recurringTransactions')) {
     checkAccount(item.accountId, item.amount.currency, 'recurringTransactions', item.id, 'Tekrarlayan işlem', false)
