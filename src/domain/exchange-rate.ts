@@ -31,19 +31,30 @@ export function validateExchangeRate(rate: ExchangeRate): void {
 /** Convert using the exact rate snapshot supplied by the caller; rounds half away from zero to the target currency's minor unit. */
 export function convertMoney(amount: Money, rate: ExchangeRate): Money {
   validateExchangeRate(rate)
-  if (amount.currency !== rate.baseCurrency) throw new TypeError('Amount currency must match the exchange-rate base currency.')
   if (!Number.isSafeInteger(amount.minorUnits)) throw new RangeError('Amount must use safe integer minor units.')
-  const sourceDigits = getCurrencyFractionDigits(amount.currency)
+  const baseDigits = getCurrencyFractionDigits(rate.baseCurrency)
   const quoteDigits = getCurrencyFractionDigits(rate.quoteCurrency)
-  const numerator = BigInt(amount.minorUnits) * BigInt(rate.rateScaled) * (10n ** BigInt(quoteDigits))
-  const denominator = BigInt(EXCHANGE_RATE_SCALE) * (10n ** BigInt(sourceDigits))
+  let numerator: bigint
+  let denominator: bigint
+  let targetCurrency: string
+  if (amount.currency === rate.baseCurrency) {
+    numerator = BigInt(amount.minorUnits) * BigInt(rate.rateScaled) * (10n ** BigInt(quoteDigits))
+    denominator = BigInt(EXCHANGE_RATE_SCALE) * (10n ** BigInt(baseDigits))
+    targetCurrency = rate.quoteCurrency
+  } else if (amount.currency === rate.quoteCurrency) {
+    numerator = BigInt(amount.minorUnits) * BigInt(EXCHANGE_RATE_SCALE) * (10n ** BigInt(baseDigits))
+    denominator = BigInt(rate.rateScaled) * (10n ** BigInt(quoteDigits))
+    targetCurrency = rate.baseCurrency
+  } else {
+    throw new TypeError('Amount currency must match either currency in the exchange-rate pair.')
+  }
   const rounded = numerator >= 0n
     ? (numerator + denominator / 2n) / denominator
     : -((-numerator + denominator / 2n) / denominator)
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER) || rounded < BigInt(Number.MIN_SAFE_INTEGER)) {
     throw new RangeError('Converted amount exceeds the safe integer range.')
   }
-  return createMoney(Number(rounded), rate.quoteCurrency)
+  return createMoney(Number(rounded), targetCurrency)
 }
 
 export function parseExchangeRateInput(input: string): number {
