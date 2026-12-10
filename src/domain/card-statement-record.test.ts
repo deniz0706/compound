@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getCardStatementPaidMinorUnits, getCardStatementRemainingMinorUnits, validateCardStatementRecord, type CardStatementRecord } from './card-statement-record'
+import { getCardStatementPaidMinorUnits, getCardStatementRemainingMinorUnits, getCardStatementMinimumDueRemainingMinorUnits, validateCardStatementRecord, type CardStatementRecord } from './card-statement-record'
 import { newRecordMetadata } from './record'
 
 const statement: CardStatementRecord = {
@@ -13,6 +13,7 @@ describe('bank-confirmed card statement records', () => {
   it('calculates reconciled and remaining statement amounts', () => {
     expect(getCardStatementPaidMinorUnits(statement)).toBe(30000)
     expect(getCardStatementRemainingMinorUnits(statement)).toBe(70000)
+    expect(getCardStatementMinimumDueRemainingMinorUnits(statement)).toBe(0)
   })
 
   it('accepts a valid statement and rejects a minimum due above the statement balance', () => {
