@@ -4,9 +4,8 @@ import { getDatabase } from '../database/db'
 import type { SyncableStore, SyncOutboxEntry, SyncConflictEntry, SyncOutboxRepository } from './sync-storage'
 
 /**
- * Atomically stores a local financial record and its pending sync operation.
- * This is an infrastructure primitive; existing feature repositories are
- * migrated to use it in a separate, store-by-store change.
+ * Atomically stores a standalone local financial record and its pending sync operation.
+ * Multi-store repositories use createSyncOutboxEntry inside their existing transaction.
  */
 export function createSyncOutboxEntry<T extends RecordMetadata>(
   storeName: SyncableStore,
@@ -25,6 +24,25 @@ export function createSyncOutboxEntry<T extends RecordMetadata>(
     lastAttemptAt: null,
     lastError: null
   }
+}
+
+export function orderPendingMutations(entries: SyncOutboxEntry[]): SyncOutboxEntry[] {
+  const remaining = [...entries]
+  const ordered: SyncOutboxEntry[] = []
+  while (remaining.length > 0) {
+    const candidates = remaining.filter(entry => !remaining.some(other =>
+      other.recordType === entry.recordType &&
+      other.recordId === entry.recordId &&
+      other.operationId !== entry.operationId &&
+      other.record.updated_at === entry.baseUpdatedAt
+    ))
+    const pool = candidates.length > 0 ? candidates : remaining
+    pool.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.operationId.localeCompare(b.operationId))
+    const next = pool[0]
+    ordered.push(next)
+    remaining.splice(remaining.findIndex(entry => entry.operationId === next.operationId), 1)
+  }
+  return ordered
 }
 
 export async function persistLocalMutation<T extends RecordMetadata>(
@@ -49,9 +67,7 @@ export async function persistLocalMutation<T extends RecordMetadata>(
 export class IndexedDbSyncOutboxRepository implements SyncOutboxRepository {
   async listPending(): Promise<SyncOutboxEntry[]> {
     const database = await getDatabase()
-    return (await database.getAll('syncOutbox')).sort((a, b) =>
-      a.createdAt.localeCompare(b.createdAt) || a.operationId.localeCompare(b.operationId)
-    )
+    return orderPendingMutations(await database.getAll('syncOutbox'))
   }
 
   async recordAttempt(operationId: string, attemptedAt = new Date(), error: string | null = null): Promise<void> {
