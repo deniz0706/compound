@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { FinancialAccount } from '../../domain/account'
 import type { AllocationRule } from '../../domain/allocation'
+import type { CategoryBudget } from '../../domain/budget'
 import type { CapitalGoal } from '../../domain/capital-goal'
 import type { ExchangeRate } from '../../domain/exchange-rate'
 import type { FinancialObligation } from '../../domain/obligation'
