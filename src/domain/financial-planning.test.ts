@@ -16,11 +16,24 @@ describe('buildCashflowForecast',()=>{
   expect(result.days.find(day=>day.date==='2026-12-12')?.closingBalanceMinorUnits).toBe(120000)
   expect(result.days.find(day=>day.date==='2026-12-15')?.closingBalanceMinorUnits).toBe(110000)
  })
+ it('does not count a recurring expense twice when the same payment is a pending obligation',()=>{
+  const recurringRent=recurring('Kira','expense',30000,'bank','2026-12-12')
+  const rentObligation={...obligation('Kira',30000,'2026-12-12'),title:'Kira',accountId:'bank'}
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[],recurring:[recurringRent],obligations:[rentObligation],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:5})[0]
+  expect(result.events.filter(item=>item.date==='2026-12-12'&&item.direction==='out')).toHaveLength(1)
+  expect(result.days.find(day=>day.date==='2026-12-12')?.closingBalanceMinorUnits).toBe(70000)
+ })
  it('adds card statement due date as a projected cash outflow',()=>{
   const card=account('card','credit',25000,{statementClosingDay:10,paymentDueDay:20})
   const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:45})[0]
   expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2026-12-20')).toBe(false)
   expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2027-01-20')).toBe(true)
+ })
+ it('does not add a second card-statement event when a matching obligation is linked to the card',()=>{
+  const card=account('card','credit',25000,{statementClosingDay:10,paymentDueDay:20})
+  const cardObligation={...obligation('Kart borcu',25000,'2026-12-20'),accountId:'card'}
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[cardObligation],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:15})[0]
+  expect(result.events.filter(item=>item.source==='card-statement')).toHaveLength(0)
  })
  it('moves future recurring credit-card charges to the estimated statement payment date',()=>{
   const card=account('card','credit',0,{statementClosingDay:10,paymentDueDay:20})
