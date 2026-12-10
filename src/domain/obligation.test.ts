@@ -36,4 +36,15 @@ describe('financial obligations', () => {
   it('shows negative spendable money when obligations exceed balances', () => {
     expect(calculateSpendableByCurrency([{ currency: 'TRY', minorUnits: 1000 }], [base])[0].spendableMinorUnits).toBe(-1249000)
   })
+
+  it('rejects unsafe input and aggregate overflow instead of silently rounding balances', () => {
+    expect(() => calculateSpendableByCurrency([{ currency: 'TRY', minorUnits: Number.MAX_SAFE_INTEGER + 1 }], [])).toThrow(RangeError)
+    expect(() => calculateSpendableByCurrency([
+      { currency: 'TRY', minorUnits: Number.MAX_SAFE_INTEGER },
+      { currency: 'TRY', minorUnits: 1 }
+    ], [])).toThrow(RangeError)
+    expect(() => calculateSpendableByCurrency([
+      { currency: 'TRY', minorUnits: Number.MAX_SAFE_INTEGER }
+    ], [{ ...base, amount: { minorUnits: Number.MAX_SAFE_INTEGER, currency: 'TRY' } }])).toThrow(RangeError)
+  })
 })
