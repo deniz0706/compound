@@ -835,6 +835,18 @@ function App() {
                   <button className="primary-button" type="submit" disabled={!allocationSourceAccount || !allocationAmount}>Dağılımı hesaplara aktar</button>
                 </form>
               })()}
+              {transactions.some(item => item.kind === 'transfer' && item.note?.includes('Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.')) && <>
+                <div className="section-heading"><div><h2>Gerçekleşen sermaye aktarımları</h2><p>Bu ekrandan onayladığın ve hesap hareketlerine kaydedilen transferler.</p></div></div>
+                <div className="panel-card obligation-list">{transactions.filter(item => item.kind === 'transfer' && item.note?.includes('Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.')).slice(0, 8).map(item => {
+                  const source = accounts.find(account => account.id === item.accountId)
+                  const destination = accounts.find(account => account.id === item.destinationAccountId)
+                  return <article className="obligation-row" key={item.id}>
+                    <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', {day:'2-digit'}).format(new Date(item.occurredAt))}</b><small>{new Intl.DateTimeFormat('tr-TR', {month:'short'}).format(new Date(item.occurredAt))}</small></div>
+                    <div className="obligation-info"><b>{item.title}</b><span>{source?.name ?? 'Kaynak hesap'} → {destination?.name ?? 'Hedef hesap'}</span></div>
+                    <strong>{formatMoney(item.amount)}</strong>
+                  </article>
+                })}</div>
+              </>}
               <div className="budget-note">Aylık simülasyon geçmiş gelirleri gösterir; gerçek aktarım formu ise senin girdiğin tutar üzerinden çalışır. Aynı aylık geliri otomatik olarak yeniden dağıtmaz.</div>
             </>
           })()}
