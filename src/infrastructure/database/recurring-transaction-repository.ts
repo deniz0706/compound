@@ -55,7 +55,7 @@ export class IndexedDbRecurringTransactionRepository {
     }
     if (transaction.kind !== item.kind || transaction.accountId !== item.accountId ||
       transaction.destinationAccountId !== (item.destinationAccountId ?? null) ||
-      transaction.amount.minorUnits !== item.amount.minorUnits || transaction.amount.currency !== item.amount.currency ||
+      transaction.amount.currency !== item.amount.currency ||
       transaction.categoryId !== (item.kind === 'transfer' ? null : item.categoryId)) throw new TypeError('Generated transaction does not match its template.')
     if (item.categoryId) {
       const category = await tx.objectStore('categories').get(item.categoryId)
