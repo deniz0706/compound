@@ -1,5 +1,7 @@
 import type { Money } from './money'
 import type { RecordMetadata } from './record'
+import type { FinancialAccount } from './account'
+import type { RecurringForecastOccurrence } from './recurring-transaction'
 
 export type ObligationStatus = 'pending' | 'paid' | 'cancelled'
 
@@ -44,22 +46,51 @@ function safeSum(values: number[], label: string): number {
 /** Pending obligations reserve money in their own currency; no implicit FX conversion occurs. */
 export function calculateSpendableByCurrency(
   balances: Array<{ currency: Money['currency']; minorUnits: number }>,
-  obligations: FinancialObligation[]
+  obligations: FinancialObligation[],
+  recurringReservations: Money[] = []
 ): CurrencyPosition[] {
   const activePending = obligations.filter(item => item.status === 'pending' && item.deleted_at === null)
   for (const obligation of activePending) validateObligation(obligation)
-  const currencies = new Set([...balances.map(item => item.currency), ...activePending.map(item => item.amount.currency)])
+  for (const reservation of recurringReservations) if (!Number.isSafeInteger(reservation.minorUnits) || reservation.minorUnits < 0) throw new RangeError('Recurring reservation must use non-negative safe integer minor units.')
+  const currencies = new Set([...balances.map(item => item.currency), ...activePending.map(item => item.amount.currency), ...recurringReservations.map(item => item.currency)])
   return [...currencies].map(currency => {
     const balanceMinorUnits = safeSum(
       balances.filter(item => item.currency === currency).map(item => item.minorUnits),
       `${currency} balances`
     )
     const reservedMinorUnits = safeSum(
-      activePending.filter(item => item.amount.currency === currency).map(item => item.amount.minorUnits),
+      [...activePending.filter(item => item.amount.currency === currency).map(item => item.amount.minorUnits), ...recurringReservations.filter(item => item.currency === currency).map(item => item.minorUnits)],
       `${currency} obligations`
     )
     const spendableMinorUnits = balanceMinorUnits - reservedMinorUnits
     if (!Number.isSafeInteger(spendableMinorUnits)) throw new RangeError(`${currency} spendable balance exceeds the safe integer range.`)
     return { currency, balanceMinorUnits, reservedMinorUnits, spendableMinorUnits }
   }).sort((a, b) => a.currency.localeCompare(b.currency))
+}
+
+/** Creates soft reserves for upcoming recurring expenses, excluding credit-card expenses and obligations already represented separately. */
+export function calculateRecurringSoftReservations(
+  occurrences: RecurringForecastOccurrence[],
+  obligations: FinancialObligation[],
+  accounts: FinancialAccount[],
+  today: string,
+  throughDate: string
+): Money[] {
+  if (throughDate < today) throw new RangeError('Reservation end date cannot precede today.')
+  const activeObligations = obligations.filter(item => item.status === 'pending' && item.deleted_at === null)
+  const normalize = (value: string) => value.trim().toLocaleLowerCase('tr-TR').replace(/\\s+/g, ' ')
+  const result: Money[] = []
+  for (const occurrence of occurrences) {
+    if (occurrence.kind !== 'expense' || occurrence.dueOn < today || occurrence.dueOn > throughDate) continue
+    const account = accounts.find(item => item.id === occurrence.accountId)
+    if (!account || account.type === 'credit' || account.deleted_at !== null) continue
+    const alreadyReserved = activeObligations.some(item =>
+      item.dueOn === occurrence.dueOn &&
+      item.amount.currency === occurrence.amount.currency &&
+      item.amount.minorUnits === occurrence.amount.minorUnits &&
+      normalize(item.title) === normalize(occurrence.title)
+    )
+    if (!alreadyReserved) result.push(occurrence.amount)
+  }
+  return result
 }
