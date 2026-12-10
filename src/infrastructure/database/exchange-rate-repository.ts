@@ -17,21 +17,24 @@ export class IndexedDbExchangeRateRepository {
       if (rate.source !== 'provider') throw new TypeError('Provider snapshots may contain only provider rates.')
     }
     const database = await getDatabase()
-    const transaction = database.transaction('exchangeRates', 'readwrite')
+    const transaction = database.transaction(['exchangeRates', 'syncOutbox'], 'readwrite')
     const store = transaction.objectStore('exchangeRates')
+    const outbox = transaction.objectStore('syncOutbox')
     const existing = await store.getAll()
     for (const incoming of rates) {
       const prior = existing.find(rate => rate.deleted_at === null && rate.source === 'provider' &&
         rate.baseCurrency === incoming.baseCurrency && rate.quoteCurrency === incoming.quoteCurrency &&
         rate.effectiveAt === incoming.effectiveAt)
-      await store.put(prior ? {
+      const saved = prior ? {
         ...incoming,
         id: prior.id,
         created_at: prior.created_at,
         updated_at: now.toISOString(),
         deleted_at: null,
         owner_id: prior.owner_id
-      } : incoming)
+      } : incoming
+      await store.put(saved)
+      await outbox.add(createSyncOutboxEntry('exchangeRates', saved, prior, now))
     }
     await transaction.done
   }
