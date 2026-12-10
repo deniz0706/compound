@@ -53,7 +53,7 @@ export class IndexedDbCardStatementRepository {
     await tx.done
   }
 
-  async reconcilePayment(statementId: string, payment: FinancialTransaction): Promise<void> {
+  async reconcilePayment(statementId: string, payment: FinancialTransaction, amountMinorUnits = payment.amount.minorUnits): Promise<void> {
     if (payment.kind !== 'transfer' || !payment.destinationAccountId) throw new TypeError('Mutabakat için karta yapılmış bir geri ödeme transferi seç.')
     if (payment.deleted_at !== null) throw new TypeError('Silinmiş bir işlem ekstreyle mutabık kılınamaz.')
     const paidAt = new Date(payment.occurredAt)
@@ -81,21 +81,23 @@ export class IndexedDbCardStatementRepository {
         ledgerPayment.amount.currency !== statement.currency || ledgerPayment.occurredAt !== payment.occurredAt) {
       throw new TypeError('Seçilen geri ödeme işlemi defterde doğrulanamadı.')
     }
-    if (payment.amount.currency !== statement.currency || payment.amount.minorUnits <= 0) {
-      throw new TypeError('Geri ödeme tutarı ekstre para birimiyle eşleşmeli ve sıfırdan büyük olmalı.')
+    if (payment.amount.currency !== statement.currency || !Number.isSafeInteger(amountMinorUnits) || amountMinorUnits <= 0 || amountMinorUnits > payment.amount.minorUnits) {
+      throw new TypeError('Mutabakat tutarı geri ödeme para birimiyle eşleşmeli ve sıfırdan büyük olmalı; transfer tutarını aşamaz.')
     }
     if (localDateString(paidAt) < statement.closingDate) throw new TypeError('Ekstre kesim tarihinden önceki geri ödeme bu ekstreyle eşleştirilemez.')
     const allStatements = await statements.getAll()
-    if (allStatements.some(item => item.deleted_at === null && item.payments.some(row => row.transactionId === payment.id))) {
-      throw new TypeError('Bu geri ödeme daha önce başka bir ekstreyle mutabık kılınmış.')
+    const alreadyAllocated = allStatements.filter(item => item.deleted_at === null).flatMap(item => item.payments)
+      .filter(row => row.transactionId === payment.id).reduce((sum, row) => sum + row.amountMinorUnits, 0)
+    if (alreadyAllocated + amountMinorUnits > payment.amount.minorUnits) {
+      throw new TypeError('Bu geri ödemenin kullanılabilir tutarı aşılıyor; aynı transferin kalan kısmını kullanabilirsin.')
     }
     const paid = statement.payments.reduce((sum, row) => sum + row.amountMinorUnits, 0)
-    if (paid + payment.amount.minorUnits > statement.statementBalanceMinorUnits) {
+    if (paid + amountMinorUnits > statement.statementBalanceMinorUnits) {
       throw new TypeError('Geri ödeme tutarı ekstrede kalan borcu aşıyor. Kısmi ödeme kaydı henüz desteklenmiyor.')
     }
     const updated: CardStatementRecord = {
       ...statement,
-      payments: [...statement.payments, { transactionId: payment.id, amountMinorUnits: payment.amount.minorUnits, paidAt: payment.occurredAt }],
+      payments: [...statement.payments, { transactionId: payment.id, amountMinorUnits, paidAt: payment.occurredAt }],
       updated_at: new Date().toISOString()
     }
     validateCardStatementRecord(updated)
