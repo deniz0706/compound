@@ -22,6 +22,10 @@ This repository now contains the first server-side sync migration. The applicati
 - `change_sequence` is a server-generated pull cursor. The client must persist its last fully applied cursor and pull pages in sequence order.
 - Never put a Supabase service-role key in the browser, PWA, Android app, repository, or client environment. The future client uses only the project URL and publishable/anon key; RLS is the security boundary.
 
+## Automated database tests
+
+A pgTAP test file is included at `supabase/tests/compound_sync_rls.test.sql`. With the Supabase CLI and local Docker stack available, run `supabase start` followed by `supabase test db`. It checks owner isolation, same-UUID separation across users, exact retry behavior, idempotency-key misuse, and rejection of direct client inserts. The test file is committed but has not yet been executed against a local or hosted Supabase instance.
+
 ## Required verification before connecting real financial data
 
 Use two separate authenticated test users, A and B.
