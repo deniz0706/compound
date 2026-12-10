@@ -7,6 +7,10 @@ interface SettingsPanelProps {
   localRemindersEnabled: boolean
   isNativePlatform: boolean
   onToggleReminders: () => void
+  reminderDaysBefore: 0 | 1 | 3 | 7
+  reminderTime: string
+  onReminderDaysBeforeChange: (value: 0 | 1 | 3 | 7) => void
+  onReminderTimeChange: (value: string) => void
   backupBusy: boolean
   onDownloadBackup: () => void
   auditBusy: boolean
@@ -23,6 +27,7 @@ interface SettingsPanelProps {
 export function SettingsPanel(props: SettingsPanelProps) {
   const {
     localReminderStatus, localRemindersEnabled, isNativePlatform, onToggleReminders,
+    reminderDaysBefore, reminderTime, onReminderDaysBeforeChange, onReminderTimeChange,
     backupBusy, onDownloadBackup, auditBusy, auditReport, onRunAudit, backupInputRef,
     onInspectBackup, backupFileName, pendingBackup, onApplyBackup, backupMessage
   } = props
@@ -32,6 +37,10 @@ export function SettingsPanel(props: SettingsPanelProps) {
     <section className="panel-card notification-settings">
       <div className="panel-title"><div><h2>Hatırlatmalar</h2><p>Vade, bütçe ve aylık yedek hatırlatmaları. Banka bağlantısı veya sunucu gerekmez.</p></div></div>
       <p className="budget-note">{localReminderStatus}. Android'de bildirim izni yalnızca sen etkinleştirdiğinde istenir. PWA'da bildirim yerine uygulama içi hatırlatma bandı gösterilir.</p>
+      <div className="form-grid">
+        <label>Ödemeden önce<select value={reminderDaysBefore} onChange={event => onReminderDaysBeforeChange(Number(event.target.value) as 0 | 1 | 3 | 7)}><option value={0}>Ödeme günü</option><option value={1}>1 gün önce</option><option value={3}>3 gün önce</option><option value={7}>7 gün önce</option></select></label>
+        <label>Hatırlatma saati<input type="time" value={reminderTime} onChange={event => onReminderTimeChange(event.target.value)} /></label>
+      </div>
       {isNativePlatform ? <button type="button" className="primary-button" onClick={onToggleReminders}>{localRemindersEnabled ? 'Bildirimleri kapat' : 'Android bildirimlerini etkinleştir'}</button> : <span className="tool-count">PWA · Uygulama içi bant</span>}
     </section>
     <section className="panel-card">
