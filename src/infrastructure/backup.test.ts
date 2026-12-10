@@ -20,7 +20,7 @@ describe('compound backup', () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
     const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules'], 'readwrite')
-    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts'] as const) await tx.objectStore(name).clear()
+    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
 
@@ -33,6 +33,7 @@ describe('compound backup', () => {
     expect(backup.data.exchangeRates).toEqual([])
     expect(backup.data.syncOutbox).toEqual([])
     expect(backup.data.syncConflicts).toEqual([])
+    expect(backup.data.categoryRules).toEqual([])
     expect(validateCompoundBackup(backup)).toEqual(backup)
   })
 
