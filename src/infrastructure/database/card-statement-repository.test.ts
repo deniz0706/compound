@@ -73,10 +73,11 @@ describe('IndexedDbCardStatementRepository', () => {
   it('splits one repayment transfer across multiple statements without over-allocating it', async () => {
     const repository = new IndexedDbCardStatementRepository()
     await repository.save(statement)
-    await repository.reconcilePayment(statement.id, payment, 10000)
+    await repository.reconcilePayment(statement.id, payment, 5000)
     const other = { ...statement, id: 'statement-split', closingDate: '2026-12-16', paymentDueDate: '2027-01-05', statementBalanceMinorUnits: 50000, actualMinimumPaymentMinorUnits: 10000 }
     await repository.save(other)
     await repository.reconcilePayment(other.id, payment, 20000)
+    await repository.reconcilePayment(statement.id, payment, 5000)
     const rows = await repository.findByAccount(card.id)
     expect(rows.find(item => item.id === statement.id)?.payments[0].amountMinorUnits).toBe(10000)
     expect(rows.find(item => item.id === other.id)?.payments[0].amountMinorUnits).toBe(20000)
