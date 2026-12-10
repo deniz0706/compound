@@ -60,13 +60,17 @@ function validateRows<T>(rows: unknown[], label: string, validator: (row: T) => 
 
 export function validateCompoundBackup(value: unknown): CompoundBackup {
   if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
-  if (value.formatVersion !== BACKUP_FORMAT_VERSION) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (value.formatVersion !== 1 && value.formatVersion !== BACKUP_FORMAT_VERSION) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
   if (typeof value.databaseVersion !== 'number' || value.databaseVersion > BACKUP_DATABASE_VERSION || value.databaseVersion < 1) {
     throw new TypeError('Bu yedek dosyası uygulamanın bu sürümüyle uyumlu değil.')
   }
   if (typeof value.exportedAt !== 'string' || !Number.isFinite(Date.parse(value.exportedAt))) throw new TypeError('Yedek tarihi geçersiz.')
   if (!isObject(value.data)) throw new TypeError('Yedek verileri bulunamadı.')
-  for (const store of BACKUP_STORES) if (!Array.isArray(value.data[store])) throw new TypeError('Yedekte ' + store + ' verileri eksik veya bozuk.')
+  for (const store of BACKUP_STORES) {
+    const legacySyncStore = value.formatVersion === 1 && (store === 'syncOutbox' || store === 'syncConflicts')
+    if (legacySyncStore && value.data[store] === undefined) value.data[store] = []
+    if (!Array.isArray(value.data[store])) throw new TypeError('Yedekte ' + store + ' verileri eksik veya bozuk.')
+  }
 
   const data = value.data as Record<BackupStoreName, unknown[]>
   const accounts = validateRows<FinancialAccount>(data.accounts, 'Hesap', row => {
