@@ -42,6 +42,7 @@ describe('IndexedDB v11 migration', () => {
     })
     await legacy.put('categories', { id: 'legacy-pet-category', name: 'Evcil hayvan', kind: 'expense', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
     await legacy.put('transactions', { id: 'legacy-tx', kind: 'expense', categoryId: 'Evcil hayvan', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
+    await legacy.put('transactions', { id: 'legacy-unknown-tx', kind: 'expense', categoryId: 'Eski etiket', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
     await legacy.put('budgets', { id: 'legacy-budget', categoryId: 'Evcil hayvan', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
     await legacy.put('recurringTransactions', { id: 'legacy-recurring', kind: 'expense', categoryId: 'Evcil hayvan', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
     await legacy.put('accounts', {
@@ -64,6 +65,8 @@ describe('IndexedDB v11 migration', () => {
     const migratedCategory = (await upgraded.getAll('categories')).find(item => item.name === 'Evcil hayvan')!
     expect(migratedCategory).toMatchObject({ parentId: null, color: '#9299A3', icon: 'shapes', isSystem: false, archivedAt: null })
     expect((await upgraded.get('transactions', 'legacy-tx'))?.categoryId).toBe(migratedCategory.id)
+    const fallbackCategory = (await upgraded.getAll('categories')).find(item => item.name === 'Eski etiket')!
+    expect((await upgraded.get('transactions', 'legacy-unknown-tx'))?.categoryId).toBe(fallbackCategory.id)
     expect((await upgraded.get('budgets', 'legacy-budget'))?.categoryId).toBe(migratedCategory.id)
     expect((await upgraded.get('recurringTransactions', 'legacy-recurring'))?.categoryId).toBe(migratedCategory.id)
     expect((await upgraded.getAll('categories')).some(item => item.name === 'Market' && item.isSystem)).toBe(true)
