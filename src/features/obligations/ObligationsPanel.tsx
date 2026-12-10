@@ -36,6 +36,7 @@ interface ObligationsPanelProps {
   onAccountChange: (value: string) => void
   onUpdateInstallment: (transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') => void
   onReconcileInstallmentPayment: (transaction: FinancialTransaction) => Promise<{ allocatedMinorUnits: number; installmentCount: number }>
+  onUnreconcileInstallmentPayment: (transaction: FinancialTransaction) => Promise<number>
   onUpdateObligation: (item: FinancialObligation, status: FinancialObligation['status']) => void
   onDeleteObligation: (id: string) => void
   onSaveTransaction: (item: FinancialTransaction) => Promise<void>
@@ -49,7 +50,7 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
   const {
     accounts, transactions, obligations, forecastRows, showForm, title, amount, currency, dueOn, accountId,
     onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
-    onUpdateInstallment, onReconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
+    onUpdateInstallment, onReconcileInstallmentPayment, onUnreconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
   const [cardStatements, setCardStatements] = useState<CardStatementRecord[]>([])
   const [installmentMatchMessage, setInstallmentMatchMessage] = useState('')
@@ -58,6 +59,10 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
     void cardStatementRepository.findAll().then(rows => { if (active) setCardStatements(rows) })
     return () => { active = false }
   }, [])
+  const matchedInstallmentPayments = useMemo(() => {
+    const ids = new Set(transactions.flatMap(item => item.installmentPlan?.installments ?? []).flatMap(part => part.payments ?? []).map(payment => payment.transactionId))
+    return transactions.filter(item => ids.has(item.id) && item.kind === 'transfer')
+  }, [transactions])
   const cardStatementDues = useMemo(() => cardStatements.flatMap(statement => {
     const remaining = getCardStatementMinimumDueRemainingMinorUnits(statement)
     return remaining > 0 ? [{ statement, remaining }] : []
@@ -105,6 +110,11 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
         <strong>{formatMoney(payment.amount)}</strong>
         <button className="secondary-button" onClick={() => { void (async () => { try { const result = await onReconcileInstallmentPayment(payment); setInstallmentMatchMessage(result.allocatedMinorUnits > 0 ? formatMoney(createMoney(result.allocatedMinorUnits, payment.amount.currency)) + ' tutar ' + result.installmentCount + ' taksit parçasına eşleştirildi.' : 'Bu transfer için eşleştirilecek vadesi gelmiş taksit bulunamadı veya tutarın tamamı daha önce eşleştirildi.') } catch (cause) { setInstallmentMatchMessage(cause instanceof Error ? cause.message : 'Taksit mutabakatı yapılamadı.') } })() }}>Taksitleri eşleştir</button>
       </article>)}</div>
+      {matchedInstallmentPayments.length > 0 && <div className="panel-card obligation-list">{matchedInstallmentPayments.map(payment => <article className="obligation-row" key={'matched-installment-' + payment.id}>
+        <div className="obligation-info"><b>{payment.title}</b><span>{localDateString(new Date(payment.occurredAt))} · Taksit eşleştirmesi</span></div>
+        <strong>{formatMoney(payment.amount)}</strong>
+        <button className="subtle-button" onClick={() => { void (async () => { try { const count = await onUnreconcileInstallmentPayment(payment); setInstallmentMatchMessage(count > 0 ? 'Bu transferin taksit eşleştirmesi kaldırıldı; transfer defterde korundu.' : 'Kaldırılacak eşleştirme bulunamadı.') } catch (cause) { setInstallmentMatchMessage(cause instanceof Error ? cause.message : 'Taksit eşleştirmesi kaldırılamadı.') } })() }}>Eşleşmeyi kaldır</button>
+      </article>)}</div>}
       {installmentMatchMessage && <p className="field-hint" role="status">{installmentMatchMessage}</p>}
       <div className="section-heading"><div><h2>Taksit takvimi</h2><p>Kart alışverişlerinin gelecek ödeme parçaları.</p></div></div>
       <div className="budget-note">Satın alma tutarı kart borcuna zaten tam olarak yansıtılmıştır. Ödemeyi yaptığında banka hesabından karta transfer kaydet.</div>
