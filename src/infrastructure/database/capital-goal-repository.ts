@@ -2,7 +2,7 @@ import type { FinancialAccount } from '../../domain/account'
 import type { CapitalGoal } from '../../domain/capital-goal'
 import { validateCapitalGoal } from '../../domain/capital-goal'
 import { markDeleted } from '../../domain/record'
-import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
+import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbCapitalGoalRepository {
@@ -22,8 +22,13 @@ export class IndexedDbCapitalGoalRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const goal = await database.get('capitalGoals', id)
-    if (!goal || goal.deleted_at !== null) return
-    await database.put('capitalGoals', markDeleted(goal, now))
+    const tx = database.transaction(['capitalGoals', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('capitalGoals')
+    const goal = await store.get(id)
+    if (!goal || goal.deleted_at !== null) { await tx.done; return }
+    const deleted = markDeleted(goal, now)
+    await store.put(deleted)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('capitalGoals', deleted, goal, now))
+    await tx.done
   }
 }
