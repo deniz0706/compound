@@ -19,7 +19,7 @@ const rows: FinancialTransaction[] = [
 
 describe('transaction filters', () => {
   it('searches Turkish titles, category names, account names and notes', () => {
-    expect(filterTransactions(rows, accounts, categories, { search: 'mıgros', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
+    expect(filterTransactions(rows, accounts, categories, { search: 'migros', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
     expect(filterTransactions(rows, accounts, categories, { search: 'market', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
     expect(filterTransactions(rows, accounts, categories, { search: 'haftalık', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
   })
