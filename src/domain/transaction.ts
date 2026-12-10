@@ -4,6 +4,8 @@ import { validateInstallmentPlan, type InstallmentPlan } from './installment-pla
 
 export type TransactionKind = 'income' | 'expense' | 'transfer'
 
+export interface TransactionSplit { categoryId: string | null; amountMinorUnits: number; note?: string | null }
+
 export interface FinancialTransaction extends RecordMetadata {
   kind: TransactionKind
   amount: Money
@@ -19,6 +21,8 @@ export interface FinancialTransaction extends RecordMetadata {
   /** Local import batch reference; enables a single-step rollback of an imported statement. */
   importBatchId?: string
   importHash?: string
+  tags?: string[]
+  splits?: TransactionSplit[]
 }
 
 export function validateTransaction(transaction: FinancialTransaction): void {
@@ -40,5 +44,16 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.recurringTemplateId && (!/^\d{4}-\d{2}-\d{2}$/.test(transaction.recurringOccurrenceDate!))) throw new TypeError('Invalid recurring transaction occurrence.')
   if (transaction.importBatchId !== undefined && !transaction.importBatchId.trim()) throw new TypeError('Import batch ID cannot be empty.')
   if (transaction.importHash !== undefined && !transaction.importHash.trim()) throw new TypeError('Import hash cannot be empty.')
+  if (transaction.tags && (transaction.tags.length > 20 || transaction.tags.some(tag => !tag.trim() || tag.length > 30))) throw new TypeError('Transaction tags must contain up to 20 non-empty labels of at most 30 characters.')
+  if (transaction.splits) {
+    if (transaction.kind === 'transfer' || transaction.splits.length < 2 || transaction.splits.length > 20) throw new TypeError('Only income or expense transactions can have 2 to 20 splits.')
+    let splitTotal = 0
+    for (const split of transaction.splits) {
+      if (!Number.isSafeInteger(split.amountMinorUnits) || split.amountMinorUnits <= 0) throw new RangeError('Split amounts must be positive integer minor units.')
+      splitTotal += split.amountMinorUnits
+      if (!Number.isSafeInteger(splitTotal)) throw new RangeError('Split total exceeds the safe integer range.')
+    }
+    if (splitTotal !== transaction.amount.minorUnits) throw new RangeError('Split amounts must equal the transaction amount.')
+  }
   if (Boolean(transaction.importBatchId) !== Boolean(transaction.importHash)) throw new TypeError('Import batch and hash must be provided together.')
 }
