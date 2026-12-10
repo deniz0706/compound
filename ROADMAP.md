@@ -280,5 +280,6 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Include pending mutations and unresolved conflicts in portable backup/restore, with backup format v2.
 - [x] Add tests for create/edit base versions, retry attempts, acknowledgements, and conflict retention.
 - [ ] Migrate every financial repository write and soft-delete to the atomic persistence primitive (including grouped transfer batches and provider imports).
-- [ ] Run CI and verify schema migration from v9 with existing local data; add a dedicated migration regression test.
+- [x] Add a dedicated v9-to-v10 migration regression test proving existing account data survives and both sync stores are created.
+- [ ] Run CI and verify the migration test on the latest commit.
 - [ ] Add authenticated server transport, idempotent server mutation endpoint, pull cursor, and explicit conflict review UI.
