@@ -69,11 +69,12 @@ describe('IndexedDbCategoryRepository', () => {
     const target = system[0]
     await repository.save(category)
     const metadata = newRecordMetadata()
-    await db.put('transactions', { ...metadata, kind: 'expense', amount: { minorUnits: 100, currency: 'TRY' }, title: 'Mama', categoryId: category.id, accountId: 'a', destinationAccountId: null, occurredAt: '2026-12-10T10:00:00.000Z', note: null })
+    await db.put('transactions', { ...metadata, kind: 'expense', amount: { minorUnits: 100, currency: 'TRY' }, title: 'Mama', categoryId: category.id, splits: [{ categoryId: category.id, amountMinorUnits: 60 }, { categoryId: target.id, amountMinorUnits: 40 }], accountId: 'a', destinationAccountId: null, occurredAt: '2026-12-10T10:00:00.000Z', note: null })
     await db.put('budgets', { ...newRecordMetadata(), categoryId: category.id, amount: { minorUnits: 1000, currency: 'TRY' }, period: 'monthly', startsOn: '2026-12-01' })
     await db.put('recurringTransactions', { ...newRecordMetadata(), title: 'Mama', kind: 'expense', amount: { minorUnits: 100, currency: 'TRY' }, accountId: 'a', categoryId: category.id, frequency: 'monthly', interval: 1, nextDueOn: '2026-12-20', anchorDay: 20, anchorMonth: 12, endDate: null, status: 'active', note: null })
     await repository.merge(category.id, target.id)
     expect((await db.get('transactions', metadata.id))?.categoryId).toBe(target.id)
+    expect((await db.get('transactions', metadata.id))?.splits?.every(split => split.categoryId === target.id)).toBe(true)
     expect((await db.getAll('budgets'))[0].categoryId).toBe(target.id)
     expect((await db.getAll('recurringTransactions'))[0].categoryId).toBe(target.id)
     expect((await repository.findAll()).find(item => item.id === category.id)?.archivedAt).not.toBeNull()
