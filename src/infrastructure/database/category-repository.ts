@@ -98,12 +98,13 @@ export class IndexedDbCategoryRepository {
       const records = await store.getAll()
       for (const record of records) {
         const hasPrimaryReference = record.categoryId === sourceId
-        const hasSplitReference = storeName === 'transactions' && Array.isArray(record.splits) && record.splits.some(split => split.categoryId === sourceId)
+        const transactionRecord = record as import('../../domain/transaction').FinancialTransaction
+        const hasSplitReference = storeName === 'transactions' && Boolean(transactionRecord.splits?.some(split => split.categoryId === sourceId))
         if (!hasPrimaryReference && !hasSplitReference) continue
         const updated = {
           ...record,
           ...(hasPrimaryReference ? { categoryId: targetId } : {}),
-          ...(hasSplitReference ? { splits: record.splits.map(split => split.categoryId === sourceId ? { ...split, categoryId: targetId } : split) } : {}),
+          ...(hasSplitReference ? { splits: transactionRecord.splits?.map(split => split.categoryId === sourceId ? { ...split, categoryId: targetId } : split) } : {}),
           updated_at: timestamp
         }
         await store.put(updated)
