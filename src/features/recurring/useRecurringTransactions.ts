@@ -135,7 +135,7 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
     try {
       const actualAmount = parseMoneyInput(amountInput, item.amount.currency)
       if (actualAmount.minorUnits <= 0) throw new Error('Gerçekleşen tutar sıfırdan büyük olmalı.')
-      const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(actualDate)
+            const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(actualDate)
       const dateCheck = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))) : null
       if (!dateParts || !dateCheck || dateCheck.toISOString().slice(0, 10) !== actualDate) throw new Error('Gerçekleşme tarihi geçersiz.')
       const transaction: FinancialTransaction = {
