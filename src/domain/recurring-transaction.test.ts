@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { advanceRecurringTemplate, forecastRecurringOccurrences, validateRecurringTransaction, type RecurringTransaction } from './recurring-transaction'
+import { advanceRecurringTemplate, forecastRecurringOccurrences, getDueRecurringOccurrences, validateRecurringTransaction, type RecurringTransaction } from './recurring-transaction'
 const base: RecurringTransaction = { id:'r1',created_at:'2026-12-01T00:00:00.000Z',updated_at:'2026-12-01T00:00:00.000Z',deleted_at:null,owner_id:null,title:'Kira',kind:'expense',amount:{minorUnits:100000,currency:'TRY'},accountId:'a1',categoryId:'Konut',frequency:'monthly',interval:1,nextDueOn:'2027-01-31',anchorDay:31,anchorMonth:1,endDate:null,status:'active',note:null }
 describe('recurring transactions',()=>{
  it('preserves month-end anchors',()=>{const feb=advanceRecurringTemplate(base);const mar=advanceRecurringTemplate(feb);expect(feb.nextDueOn).toBe('2027-02-28');expect(mar.nextDueOn).toBe('2027-03-31')})
  it('supports weekly and leap-year annual schedules',()=>{expect(advanceRecurringTemplate({...base,frequency:'weekly',nextDueOn:'2027-01-01'}).nextDueOn).toBe('2027-01-08');expect(advanceRecurringTemplate({...base,frequency:'yearly',nextDueOn:'2028-02-29',anchorDay:29,anchorMonth:2}).nextDueOn).toBe('2029-02-28')})
  it('completes after end date',()=>{const a=advanceRecurringTemplate({...base,endDate:'2027-02-28'});expect(a.status).toBe('active');expect(advanceRecurringTemplate(a).status).toBe('completed')})
  it('rejects invalid schedule data',()=>{expect(()=>validateRecurringTransaction({...base,interval:0})).toThrow();expect(()=>validateRecurringTransaction({...base,nextDueOn:'2027-02-30'})).toThrow();expect(()=>validateRecurringTransaction({...base,amount:{minorUnits:0,currency:'TRY'}})).toThrow()})
+})
+describe('recurring auto-post due schedule', () => {
+ it('returns due occurrences only for enabled templates and caps catch-up at three', () => {
+  const enabled = { ...base, autoPost: true, nextDueOn: '2026-09-30' }
+  const rows = getDueRecurringOccurrences([enabled, { ...base, id: 'manual', autoPost: false }], '2026-12-10')
+  expect(rows.map(row => row.dueOn)).toEqual(['2026-09-30','2026-10-31','2026-11-30'])
+ })
+ it('does not include future, paused or deleted templates', () => {
+  expect(getDueRecurringOccurrences([
+   { ...base, autoPost: true, nextDueOn: '2027-01-31' },
+   { ...base, id: 'paused', autoPost: true, status: 'paused' },
+   { ...base, id: 'deleted', autoPost: true, deleted_at: '2026-12-02T00:00:00.000Z' }
+  ], '2026-12-10')).toEqual([])
+ })
+ it('validates the catch-up bound and calendar date', () => {
+  expect(() => getDueRecurringOccurrences([base], '2026-02-30')).toThrow()
+  expect(() => getDueRecurringOccurrences([base], '2026-12-10', 13)).toThrow()
+ })
 })
 describe('recurring cash-flow forecast',()=> {
  it('expands active schedules inside the requested date range',()=> {
