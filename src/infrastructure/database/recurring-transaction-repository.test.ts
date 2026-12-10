@@ -37,3 +37,16 @@ describe('recurring repository',()=>{
  it('prevents duplicate generation',async()=>{const repo=new IndexedDbRecurringTransactionRepository(),db=await getDatabase();await repo.save(template);await repo.recordNextDue(template.id,occurrence);await expect(repo.recordNextDue(template.id,{...occurrence,id:'duplicate'})).rejects.toThrow();expect((await db.getAll('transactions')).filter(x=>x.recurringTemplateId===template.id)).toHaveLength(1)})
  it('skips a due date without a transaction',async()=>{const repo=new IndexedDbRecurringTransactionRepository();await repo.save(template);await repo.skipNextDue(template.id);const db=await getDatabase();expect((await db.get('recurringTransactions',template.id))?.nextDueOn).toBe('2027-01-15')})
 })
+describe('one-time income repository flow', () => {
+ it('records a planned irregular income once and completes its template atomically', async () => {
+  const db = await getDatabase()
+  const repo = new IndexedDbRecurringTransactionRepository()
+  const oneTime: RecurringTransaction = { ...template, id: 'one-time-income', title: 'Serbest iş ödemesi', kind: 'income', categoryId: null, frequency: 'once', nextDueOn: '2026-12-20', autoPost: false }
+  const income: FinancialTransaction = { ...occurrence, id: 'one-time-income-tx', title: oneTime.title, kind: 'income', categoryId: null, occurredAt: '2026-12-20T09:00:00.000Z', recurringTemplateId: oneTime.id, recurringOccurrenceDate: oneTime.nextDueOn }
+  await repo.save(oneTime)
+  await repo.recordNextDue(oneTime.id, income)
+  expect((await db.get('recurringTransactions', oneTime.id))?.status).toBe('completed')
+  expect((await db.get('transactions', income.id))?.kind).toBe('income')
+  await expect(repo.recordNextDue(oneTime.id, { ...income, id: 'one-time-income-duplicate' })).rejects.toThrow('not active')
+ })
+})
