@@ -3,6 +3,7 @@ import { validateCardStatementRecord } from '../../domain/card-statement-record'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
+import { localDateString } from '../../domain/date'
 
 export class IndexedDbCardStatementRepository {
   async findByAccount(accountId: string): Promise<CardStatementRecord[]> {
@@ -62,12 +63,13 @@ export class IndexedDbCardStatementRepository {
     if (!ledgerPayment || ledgerPayment.deleted_at !== null || ledgerPayment.kind !== 'transfer' ||
         ledgerPayment.destinationAccountId !== card.id || ledgerPayment.accountId !== source.id ||
         ledgerPayment.amount.minorUnits !== payment.amount.minorUnits ||
-        ledgerPayment.amount.currency !== statement.currency) {
+        ledgerPayment.amount.currency !== statement.currency || ledgerPayment.occurredAt !== payment.occurredAt) {
       throw new TypeError('Seçilen geri ödeme işlemi defterde doğrulanamadı.')
     }
     if (payment.amount.currency !== statement.currency || payment.amount.minorUnits <= 0) {
       throw new TypeError('Geri ödeme tutarı ekstre para birimiyle eşleşmeli ve sıfırdan büyük olmalı.')
     }
+    if (localDateString(paidAt) < statement.closingDate) throw new TypeError('Ekstre kesim tarihinden önceki geri ödeme bu ekstreyle eşleştirilemez.')
     const allStatements = await statements.getAll()
     if (allStatements.some(item => item.deleted_at === null && item.payments.some(row => row.transactionId === payment.id))) {
       throw new TypeError('Bu geri ödeme daha önce başka bir ekstreyle mutabık kılınmış.')
