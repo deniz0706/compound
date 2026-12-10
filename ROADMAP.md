@@ -23,7 +23,7 @@
 - [ ] Manual entry, editing, categories, notes, dates, and filters.
 - [ ] Preserve original currency and historical exchange-rate snapshot.
 - [x] Add fixed-precision historical exchange-rate model, provenance, local persistence, and exact currency conversion helper.
-- [ ] Add FX account conversion and historical-rate consolidated reporting.
+- [x] Add FX account conversion and historical-rate consolidated TRY net-worth reporting with explicit missing-rate warnings.
 
 ### Cash-flow planning
 - [ ] Irregular-income support.
