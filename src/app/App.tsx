@@ -283,8 +283,16 @@ function App() {
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
   const learnedCategoryMap = buildCategoryLearningMap(transactions)
-  const ruleSuggestion = entryKind === 'transfer' ? null : matchCategoryRule(entryTitle, { kind: entryKind, accountId: entryAccount }, categoryRules)
+  let entryAmountMinorUnits: number | undefined
+  try {
+    const selectedEntryAccount = accounts.find(item => item.id === entryAccount)
+    if (selectedEntryAccount && entryAmount.trim()) entryAmountMinorUnits = parseMoneyInput(entryAmount, selectedEntryAccount.openingBalance.currency).minorUnits
+  } catch { /* Incomplete amount input does not block title-based rules. */ }
+  const ruleSuggestion = entryKind === 'transfer' ? null : matchCategoryRule(entryTitle, { kind: entryKind, accountId: entryAccount, amountMinorUnits: entryAmountMinorUnits }, categoryRules)
   const categorySuggestion = ruleSuggestion ?? (entryKind === 'transfer' ? null : suggestCategory(entryTitle, { kind: entryKind, accountId: entryAccount }, learnedCategoryMap))
+  useEffect(() => {
+    if (ruleSuggestion && !entryCategory && !editingTransactionId) setEntryCategory(ruleSuggestion.categoryId)
+  }, [ruleSuggestion?.categoryId, entryCategory, editingTransactionId])
   const retroactiveMatches = retroactiveRule ? transactions.filter(item => item.kind === retroactiveRule.kind && item.categoryId === null && matchCategoryRule(item.title, { kind: item.kind, accountId: item.accountId, amountMinorUnits: item.amount.minorUnits }, [retroactiveRule]) !== null) : []
   const unassignedExpenses = transactions.filter(item => item.kind === 'expense' && item.categoryId === null)
   const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
