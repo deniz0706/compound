@@ -17,9 +17,10 @@ This repository now contains the first server-side sync migration. The applicati
 - Authenticated clients can read only their own records and operation receipts.
 - Direct client INSERT, UPDATE and DELETE privileges are revoked.
 - Mutations must go through `apply_compound_mutation`, which derives the owner from the authenticated JWT; the caller cannot choose another owner.
-- The RPC serializes concurrent mutations per user/record, checks the exact base version, stores an idempotency receipt, and returns either an accepted result or both conflict context and remote snapshot.
+- The RPC serializes all writes for one owner (and additionally locks the target record), checks the exact base version, stores an idempotency receipt, and returns either an accepted result or both conflict context and remote snapshot.
+- The owner-wide transaction lock is intentional: a per-record lock alone would allow a lower sequence number to commit after a higher one, which can make a paginated pull cursor skip data.
 - Tombstones remain rows with `deleted_at`; do not physically delete financial records during normal sync.
-- `change_sequence` is a server-generated pull cursor. The client must persist its last fully applied cursor and pull pages in sequence order.
+- `change_sequence` is a server-generated, per-owner commit-ordered pull cursor. The client must persist its last fully applied cursor and pull pages in ascending sequence order; only advance the cursor after every row in the page has been applied locally.
 - Never put a Supabase service-role key in the browser, PWA, Android app, repository, or client environment. The future client uses only the project URL and publishable/anon key; RLS is the security boundary.
 
 ## Automated database tests
