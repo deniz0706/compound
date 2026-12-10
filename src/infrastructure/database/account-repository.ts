@@ -60,19 +60,20 @@ export class IndexedDbAccountRepository {
   /** Physical-history deletion remains guarded; use archive for normal account closure. */
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'cardStatements', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const account = await accounts.get(id)
     if (!account || account.deleted_at !== null) { await tx.done; return }
-    const [transactions, obligations, goals, recurring] = await Promise.all([
+    const [transactions, obligations, goals, recurring, statements] = await Promise.all([
       tx.objectStore('transactions').getAll(), tx.objectStore('obligations').getAll(),
-      tx.objectStore('capitalGoals').getAll(), tx.objectStore('recurringTransactions').getAll()
+      tx.objectStore('capitalGoals').getAll(), tx.objectStore('recurringTransactions').getAll(), tx.objectStore('cardStatements').getAll()
     ])
     const referenced =
       transactions.some(item => item.deleted_at === null && (item.accountId === id || item.destinationAccountId === id)) ||
       obligations.some(item => item.deleted_at === null && item.accountId === id) ||
       goals.some(item => item.deleted_at === null && item.accountId === id) ||
-      recurring.some(item => item.deleted_at === null && item.accountId === id)
+      recurring.some(item => item.deleted_at === null && item.accountId === id) ||
+      statements.some(item => item.deleted_at === null && item.accountId === id)
     if (referenced) throw new TypeError('Bu hesap aktif finansal kayıtlara bağlı. Silmek yerine arşivleyebilirsin.')
     const deleted = markDeleted(account, now)
     await accounts.put(deleted)
@@ -96,7 +97,8 @@ export class IndexedDbAccountRepository {
       { name: 'transactions' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id || item.destinationAccountId === id },
       { name: 'obligations' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id },
       { name: 'capitalGoals' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id },
-      { name: 'recurringTransactions' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id || item.destinationAccountId === id }
+      { name: 'recurringTransactions' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id || item.destinationAccountId === id },
+      { name: 'cardStatements' as const, matches: (item: { accountId?: string | null }) => item.accountId === id }
     ]
     for (const linked of linkedStores) {
       const store = tx.objectStore(linked.name)
