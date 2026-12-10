@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { buildImportedTransactions, previewStatementImport, type BankProfile, type StatementPreview } from '../../domain/statement-import'
@@ -15,13 +15,27 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
   const [csv,setCsv]=useState('')
   const [delimiter,setDelimiter]=useState<';'|','|'\t'>(';')
   const [dateFormat,setDateFormat]=useState<'dd.MM.yyyy'|'yyyy-MM-dd'>('dd.MM.yyyy')
-  const [dateColumn,setDateColumn]=useState('0'),[titleColumn,setTitleColumn]=useState('1'),[amountColumn,setAmountColumn]=useState('2')
+  const [dateColumn,setDateColumn]=useState('0'),[titleColumn,setTitleColumn]=useState('1'),[amountColumn,setAmountColumn]=useState('2'),[kindColumn,setKindColumn]=useState('')
+  const [amountConvention,setAmountConvention]=useState<'signed'|'separate-kind'>('signed')
+  const [profileName,setProfileName]=useState('')
+  const [savedProfiles,setSavedProfiles]=useState<BankProfile[]>([])
+  const [selectedProfile,setSelectedProfile]=useState('')
+  useEffect(()=>{try{const raw=localStorage.getItem('compound-bank-profiles');if(raw){const parsed=JSON.parse(raw) as BankProfile[];if(Array.isArray(parsed))setSavedProfiles(parsed.filter(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&item.columns))}}catch{setSavedProfiles([])}},[])
   const [preview,setPreview]=useState<StatementPreview|null>(null)
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
   const [lastBatch,setLastBatch]=useState('')
   const account=accounts.find(item=>item.id===accountId)
-  const profile:BankProfile=useMemo(()=>({id:'custom',name:'Özel banka profili',delimiter,columns:{date:Number(dateColumn),title:Number(titleColumn),amount:Number(amountColumn)},dateFormat,amountConvention:'signed'}),[delimiter,dateColumn,titleColumn,amountColumn,dateFormat])
+  const profile:BankProfile=useMemo(()=>({id:'custom',name:'Özel banka profili',delimiter,columns:{date:Number(dateColumn),title:Number(titleColumn),amount:Number(amountColumn),...(kindColumn.trim()?{kind:Number(kindColumn)}:{})},dateFormat,amountConvention}),[delimiter,dateColumn,titleColumn,amountColumn,kindColumn,dateFormat,amountConvention])
+  function saveProfile() {
+    if(!profileName.trim()){setMessage('Profil adı gerekli.');return}
+    const next=[...savedProfiles.filter(item=>item.id!==selectedProfile&&item.name!==profileName.trim()),{...profile,id:selectedProfile||crypto.randomUUID(),name:profileName.trim()}]
+    setSavedProfiles(next);localStorage.setItem('compound-bank-profiles',JSON.stringify(next));setSelectedProfile(next[next.length-1].id);setMessage('Banka profili bu cihazda kaydedildi.')
+  }
+  function loadProfile(id:string) {
+    setSelectedProfile(id);const saved=savedProfiles.find(item=>item.id===id);if(!saved)return
+    setProfileName(saved.name);setDelimiter(saved.delimiter);setDateFormat(saved.dateFormat);setDateColumn(String(saved.columns.date));setTitleColumn(String(saved.columns.title));setAmountColumn(String(saved.columns.amount));setKindColumn(saved.columns.kind===undefined?'':String(saved.columns.kind));setAmountConvention(saved.amountConvention);setPreview(null)
+  }
   function inspect() {
     setMessage('')
     try {
@@ -56,6 +70,9 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
     <label>Hedef hesap<select value={accountId} onChange={event=>{setAccountId(event.target.value);setPreview(null)}}><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit').map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
     <label>CSV dosyası seç<input type="file" accept=".csv,text/csv,text/plain" onChange={async event=>{const file=event.target.files?.[0];if(file){setCsv(await file.text());setPreview(null);setMessage(file.name+' yüklendi. Sütunları kontrol edip önizleme oluştur.')}}}/></label>
     <label>Ekstre metni<textarea rows={6} value={csv} onChange={event=>{setCsv(event.target.value);setPreview(null)}} placeholder={'Tarih;Açıklama;Tutar\n01.12.2026;Market;1.234,56\n02.12.2026;Kira;-12.000,00'}/></label>
+    <label>Kaydedilmiş banka profili<select value={selectedProfile} onChange={event=>loadProfile(event.target.value)}><option value="">Özel eşleme</option>{savedProfiles.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <div className="form-grid"><label>Profil adı<input value={profileName} onChange={event=>setProfileName(event.target.value)} placeholder="Örn. Ana banka CSV"/></label><label>Tutar düzeni<select value={amountConvention} onChange={event=>setAmountConvention(event.target.value as typeof amountConvention)}><option value="signed">İşaretli tutar (+ gelir / - gider)</option><option value="separate-kind">Tür sütununu kullan</option></select></label></div>
+    <button className="subtle-button" type="button" onClick={saveProfile}>Profil eşlemesini kaydet</button>
     <div className="form-grid">
       <label>Ayraç<select value={delimiter} onChange={event=>setDelimiter(event.target.value as typeof delimiter)}><option value=";">Noktalı virgül (;)</option><option value=",">Virgül (,)</option><option value="\t">Sekme</option></select></label>
       <label>Tarih biçimi<select value={dateFormat} onChange={event=>setDateFormat(event.target.value as typeof dateFormat)}><option value="dd.MM.yyyy">gg.aa.yyyy</option><option value="yyyy-MM-dd">yyyy-aa-gg</option></select></label>
@@ -64,6 +81,7 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
       <label>Tarih sütunu (0'dan)<input type="number" min="0" value={dateColumn} onChange={event=>setDateColumn(event.target.value)}/></label>
       <label>Açıklama sütunu<input type="number" min="0" value={titleColumn} onChange={event=>setTitleColumn(event.target.value)}/></label>
       <label>Tutar sütunu<input type="number" min="0" value={amountColumn} onChange={event=>setAmountColumn(event.target.value)}/></label>
+      <label>Tür sütunu (isteğe bağlı)<input type="number" min="0" value={kindColumn} onChange={event=>setKindColumn(event.target.value)} placeholder="Boş bırak"/></label>
     </div>
     <div className="form-actions"><button className="subtle-button" type="button" disabled={!csv.trim()||busy} onClick={inspect}>Önizlemeyi oluştur</button><button className="primary-button" type="button" disabled={!preview||preview.readyCount===0||busy} onClick={()=>void importRows()}>{busy?'İşleniyor…':(preview?.readyCount??0)+' işlemi içe aktar'}</button></div>
     {preview&&<div className="import-preview">
