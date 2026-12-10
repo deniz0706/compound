@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { openDB } from 'idb'
 import { closeDatabaseForTests, getDatabase } from './db'
 
 const MIGRATION_DATABASE = 'compound-migration-test'
+const FAILURE_DATABASE = 'compound-migration-failure-test'
 
 describe('IndexedDB v11 migration', () => {
   beforeAll(async () => {
@@ -18,12 +19,14 @@ describe('IndexedDB v11 migration', () => {
 
   afterAll(async () => {
     await closeDatabaseForTests()
-    await new Promise<void>(resolve => {
-      const request = indexedDB.deleteDatabase(MIGRATION_DATABASE)
-      request.onsuccess = () => resolve()
-      request.onerror = () => resolve()
-      request.onblocked = () => resolve()
-    })
+    for (const name of [MIGRATION_DATABASE, FAILURE_DATABASE]) {
+      await new Promise<void>(resolve => {
+        const request = indexedDB.deleteDatabase(name)
+        request.onsuccess = () => resolve()
+        request.onerror = () => resolve()
+        request.onblocked = () => resolve()
+      })
+    }
   })
 
   it('preserves v9 financial records and creates sync stores', async () => {
@@ -83,4 +86,42 @@ describe('IndexedDB v11 migration', () => {
     expect((await upgraded.get('recurringTransactions', 'legacy-recurring'))?.categoryId).toBe(migratedCategory.id)
     expect((await upgraded.getAll('categories')).some(item => item.name === 'Market' && item.isSystem)).toBe(true)
   })
+  it('aborts the entire migration when a legacy category cannot be generated', async () => {
+    const legacyCategory = {
+      id: 'rollback-category', name: 'Eski kategori', kind: 'expense',
+      created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+      deleted_at: null, owner_id: null
+    }
+    const legacy = await openDB(FAILURE_DATABASE, 9, {
+      upgrade(database) {
+        database.createObjectStore('transactions', { keyPath: 'id' })
+        database.createObjectStore('budgets', { keyPath: 'id' })
+        database.createObjectStore('categories', { keyPath: 'id' })
+        database.createObjectStore('recurringTransactions', { keyPath: 'id' })
+      }
+    })
+    await legacy.put('categories', legacyCategory)
+    await legacy.put('transactions', {
+      id: 'rollback-transaction', kind: 'expense', categoryId: 'Bilinmeyen kategori',
+      created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+      deleted_at: null, owner_id: null
+    })
+    legacy.close()
+
+    const randomUUID = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw new Error('forced migration failure')
+    })
+    try {
+      await expect(getDatabase(FAILURE_DATABASE)).rejects.toBeDefined()
+    } finally {
+      randomUUID.mockRestore()
+    }
+
+    const unchanged = await openDB(FAILURE_DATABASE)
+    expect(unchanged.version).toBe(9)
+    expect(await unchanged.getAll('categories')).toEqual([legacyCategory])
+    expect((await unchanged.get('transactions', 'rollback-transaction'))?.categoryId).toBe('Bilinmeyen kategori')
+    unchanged.close()
+  })
+
 })
