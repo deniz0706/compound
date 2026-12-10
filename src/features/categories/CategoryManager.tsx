@@ -66,7 +66,7 @@ export function CategoryManager(props: CategoryManagerProps) {
         const parent = category.parentId ? props.categories.find(item => item.id === category.parentId) : undefined
         return <article className="category-list-item" key={category.id}>
           <span className="category-icon-preview" style={{ color: category.color, backgroundColor: category.color + '20' }}><Icon size={17}/></span>
-          <span className="category-list-name"><b>{category.name}</b><small>{parent ? parent.name + ' alt kategorisi' : category.isSystem ? 'Standart kategori' : 'Ana kategori'}</small></span>
+          <span className="category-list-name"><b>{category.name}</b><small>{parent ? parent.name + ' alt kategorisi' : 'Ana kategori'}</small></span>
           <button className="delete-button" onClick={() => props.onEdit(category)} aria-label={category.name + ' kategorisini düzenle'} title="Düzenle"><Pencil size={14}/></button>
           {!category.isSystem && <>
             <button className="delete-button" onClick={() => props.onMerge(category.id)} aria-label={category.name + ' kategorisini birleştir'} title="Birleştir"><ArrowLeftRight size={14}/></button>
