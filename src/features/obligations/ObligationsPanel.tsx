@@ -9,7 +9,7 @@ import { forecastRecurringOccurrences } from '../../domain/recurring-transaction
 import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
 import { AccountMaintenancePanel } from '../accounts/AccountMaintenancePanel'
 import type { CardStatementRecord } from '../../domain/card-statement-record'
-import { getCardStatementPaidMinorUnits } from '../../domain/card-statement-record'
+import { getCardStatementMinimumDueRemainingMinorUnits, type CardStatementRecord } from '../../domain/card-statement-record'
 import { IndexedDbCardStatementRepository } from '../../infrastructure/database/card-statement-repository'
 import { localDateString } from '../../domain/date'
 
@@ -57,7 +57,7 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
     return () => { active = false }
   }, [])
   const cardStatementDues = useMemo(() => cardStatements.flatMap(statement => {
-    const remaining = Math.max(0, statement.actualMinimumPaymentMinorUnits - getCardStatementPaidMinorUnits(statement))
+    const remaining = getCardStatementMinimumDueRemainingMinorUnits(statement)
     return remaining > 0 ? [{ statement, remaining }] : []
   }).sort((a, b) => a.statement.paymentDueDate.localeCompare(b.statement.paymentDueDate)), [cardStatements])
 
