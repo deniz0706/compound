@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import 'fake-indexeddb/auto'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup } from './backup'
 import { closeDatabaseForTests, getDatabase } from './database/db'
 import { newRecordMetadata } from '../domain/record'
@@ -13,6 +14,7 @@ const account = {
 }
 
 describe('compound backup', () => {
+  afterAll(async () => closeDatabaseForTests())
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
