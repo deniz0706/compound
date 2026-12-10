@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { filterTransactions, recentTransactions } from './transaction-filters'
+import { createSystemCategories } from './category'
+import { newRecordMetadata } from './record'
+import type { FinancialAccount } from './account'
+import type { FinancialTransaction } from './transaction'
+
+const accounts: FinancialAccount[] = [
+  { ...newRecordMetadata(), id: 'bank', name: 'Günlük hesap', type: 'bank', openingBalance: { minorUnits: 10000, currency: 'TRY' }, institution: null },
+  { ...newRecordMetadata(), id: 'cash', name: 'Cüzdan', type: 'cash', openingBalance: { minorUnits: 5000, currency: 'TRY' }, institution: null }
+]
+const categories = createSystemCategories()
+const market = categories.find(item => item.name === 'Market' && item.kind === 'expense')!
+const rows: FinancialTransaction[] = [
+  { ...newRecordMetadata(), id: 'market', kind: 'expense', amount: { minorUnits: 1250, currency: 'TRY' }, title: 'Migros alışveriş', categoryId: market.id, accountId: 'bank', destinationAccountId: null, occurredAt: '2026-12-10T10:00:00.000Z', note: 'Haftalık' },
+  { ...newRecordMetadata(), id: 'salary', kind: 'income', amount: { minorUnits: 50000, currency: 'TRY' }, title: 'Maaş', categoryId: categories.find(item => item.name === 'Maaş')!.id, accountId: 'bank', destinationAccountId: null, occurredAt: '2026-12-09T10:00:00.000Z', note: null },
+  { ...newRecordMetadata(), id: 'transfer', kind: 'transfer', amount: { minorUnits: 1000, currency: 'TRY' }, title: 'Cüzdana', categoryId: null, accountId: 'bank', destinationAccountId: 'cash', occurredAt: '2026-12-08T10:00:00.000Z', note: null }
+]
+
+describe('transaction filters', () => {
+  it('searches Turkish titles, category names, account names and notes', () => {
+    expect(filterTransactions(rows, accounts, categories, { search: 'mıgros', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
+    expect(filterTransactions(rows, accounts, categories, { search: 'market', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
+    expect(filterTransactions(rows, accounts, categories, { search: 'haftalık', kind: 'all', accountId: 'all' }).map(item => item.id)).toEqual(['market'])
+  })
+
+  it('filters by kind and either side of a transfer account', () => {
+    expect(filterTransactions(rows, accounts, categories, { search: '', kind: 'income', accountId: 'all' }).map(item => item.id)).toEqual(['salary'])
+    expect(filterTransactions(rows, accounts, categories, { search: '', kind: 'all', accountId: 'cash' }).map(item => item.id)).toEqual(['transfer'])
+  })
+
+  it('returns a bounded recent slice and rejects invalid limits', () => {
+    expect(recentTransactions(rows, 2).map(item => item.id)).toEqual(['market', 'salary'])
+    expect(() => recentTransactions(rows, -1)).toThrow()
+  })
+})
