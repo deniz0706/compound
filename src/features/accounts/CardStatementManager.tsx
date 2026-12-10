@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { createMoney, formatMoney, parseMoneyInput } from '../../domain/money'
+import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
@@ -24,6 +24,7 @@ export function CardStatementManager({ account, transactions }: Props) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [selectedPayments, setSelectedPayments] = useState<Record<string, string>>({})
+  const [selectedPaymentAmounts, setSelectedPaymentAmounts] = useState<Record<string, string>>({})
 
   async function reload() {
     setStatements(await repository.findByAccount(account.id))
@@ -35,11 +36,15 @@ export function CardStatementManager({ account, transactions }: Props) {
     return () => { alive = false }
   }, [account.id])
 
-  const reconciledIds = useMemo(() => new Set(statements.flatMap(item => item.payments.map(payment => payment.transactionId))), [statements])
+  const allocatedAmounts = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const statement of statements) for (const payment of statement.payments) totals.set(payment.transactionId, (totals.get(payment.transactionId) ?? 0) + payment.amountMinorUnits)
+    return totals
+  }, [statements])
   const availablePayments = transactions.filter(item =>
     item.deleted_at === null && item.kind === 'transfer' &&
     item.destinationAccountId === account.id && item.amount.currency === account.openingBalance.currency &&
-    !reconciledIds.has(item.id)
+    (allocatedAmounts.get(item.id) ?? 0) < item.amount.minorUnits
   ).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -84,9 +89,11 @@ export function CardStatementManager({ account, transactions }: Props) {
     setBusy(true)
     setMessage('')
     try {
-      await repository.reconcilePayment(statement.id, payment)
+      const amount = parseMoneyInput(selectedPaymentAmounts[statement.id] ?? '', statement.currency)
+      await repository.reconcilePayment(statement.id, payment, amount.minorUnits)
       await reload()
       setSelectedPayments(current => ({ ...current, [statement.id]: '' }))
+      setSelectedPaymentAmounts(current => ({ ...current, [statement.id]: '' }))
       setMessage('Geri ödeme, ekstreyle mutabık kılındı. Hesap bakiyesi zaten defter transferinden hesaplanır; ikinci kez düşülmez.')
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Ödeme mutabakatı yapılamadı.')
@@ -130,7 +137,7 @@ export function CardStatementManager({ account, transactions }: Props) {
         const remaining = getCardStatementRemainingMinorUnits(statement)
         const ledgerBalance = calculateCardStatementBalance(account, transactions, statement.closingDate)
         const balanceDifference = statement.statementBalanceMinorUnits - ledgerBalance
-        const choices = availablePayments.filter(item => item.occurredAt.slice(0, 10) >= statement.closingDate && item.amount.minorUnits <= remaining)
+        const choices = availablePayments.filter(item => item.occurredAt.slice(0, 10) >= statement.closingDate).map(item => ({ item, available: item.amount.minorUnits - (allocatedAmounts.get(item.id) ?? 0) })).filter(choice => choice.available > 0)
         return <article className="card-statement-record" key={statement.id}>
           <div className="card-statement-record-heading"><b>{statement.closingDate} ekstresi</b><span>Son ödeme {statement.paymentDueDate}</span></div>
           <div className="card-statement-record-values">
@@ -147,11 +154,20 @@ export function CardStatementManager({ account, transactions }: Props) {
             return <div className="card-statement-payment" key={payment.transactionId}><small>✓ {tx?.title ?? 'Geri ödeme'} · {payment.paidAt.slice(0, 10)} · {formatMoney(createMoney(payment.amountMinorUnits, statement.currency))}</small><button type="button" className="subtle-button" disabled={busy} onClick={() => void unreconcile(statement, payment.transactionId)}>Eşleşmeyi kaldır</button></div>
           })}
           {remaining > 0 && choices.length > 0 && <div className="card-statement-reconcile">
-            <select value={selectedPayments[statement.id] ?? ''} onChange={event => setSelectedPayments(current => ({ ...current, [statement.id]: event.target.value }))}>
+            <select value={selectedPayments[statement.id] ?? ''} onChange={event => {
+              const id = event.target.value
+              setSelectedPayments(current => ({ ...current, [statement.id]: id }))
+              const choice = choices.find(item => item.item.id === id)
+              if (choice) {
+                const digits = getCurrencyFractionDigits(statement.currency)
+                setSelectedPaymentAmounts(current => ({ ...current, [statement.id]: (Math.min(choice.available, remaining) / (10 ** digits)).toFixed(digits).replace('.', ',') }))
+              } else setSelectedPaymentAmounts(current => ({ ...current, [statement.id]: '' }))
+            }}>
               <option value="">Karta yapılmış geri ödemeyi seç</option>
-              {choices.map(item => <option key={item.id} value={item.id}>{item.occurredAt.slice(0, 10)} · {item.title} · {formatMoney(item.amount)}</option>)}
+              {choices.map(({ item, available }) => <option key={item.id} value={item.id}>{item.occurredAt.slice(0, 10)} · {item.title} · Kullanılabilir {formatMoney(createMoney(available, statement.currency))}</option>)}
             </select>
-            <button type="button" className="secondary-button" disabled={busy || !selectedPayments[statement.id]} onClick={() => void reconcile(statement)}>Ödemeyi eşleştir</button>
+            <input inputMode="decimal" aria-label="Bu ekstreye ayrılacak geri ödeme tutarı" placeholder="Bu ekstreye ayrılacak tutar" value={selectedPaymentAmounts[statement.id] ?? ''} onChange={event => setSelectedPaymentAmounts(current => ({ ...current, [statement.id]: event.target.value }))} />
+            <button type="button" className="secondary-button" disabled={busy || !selectedPayments[statement.id] || !selectedPaymentAmounts[statement.id]} onClick={() => void reconcile(statement)}>Tutarı eşleştir</button>
           </div>}
         </article>
       })}</div>}
