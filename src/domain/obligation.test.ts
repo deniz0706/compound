@@ -43,8 +43,12 @@ describe('financial obligations', () => {
       { currency: 'TRY', minorUnits: Number.MAX_SAFE_INTEGER },
       { currency: 'TRY', minorUnits: 1 }
     ], [])).toThrow(RangeError)
-    expect(() => calculateSpendableByCurrency([
-      { currency: 'TRY', minorUnits: Number.MAX_SAFE_INTEGER }
-    ], [{ ...base, amount: { minorUnits: Number.MAX_SAFE_INTEGER, currency: 'TRY' } }])).toThrow(RangeError)
+    expect(() => calculateSpendableByCurrency(
+      [{ currency: 'TRY', minorUnits: Number.MAX_SAFE_INTEGER }],
+      [
+        { ...base, id: 'huge-1', amount: { minorUnits: Number.MAX_SAFE_INTEGER, currency: 'TRY' } },
+        { ...base, id: 'huge-2', amount: { minorUnits: 1, currency: 'TRY' } }
+      ]
+    )).toThrow(RangeError)
   })
 })
