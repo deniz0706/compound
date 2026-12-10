@@ -7,7 +7,6 @@ import { getDatabase } from './db'
 export class IndexedDbExchangeRateRepository {
   async save(rate: ExchangeRate): Promise<void> {
     validateExchangeRate(rate)
-    const database = await getDatabase()
     await persistLocalMutation('exchangeRates', rate)
   }
 
