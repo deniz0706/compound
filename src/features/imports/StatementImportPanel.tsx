@@ -44,7 +44,7 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
     setMessage('')
     try {
       if(!account) throw new Error('Önce aktif bir hesap seç.')
-      const result=previewStatementImport(csv,profile,account,transactions,categories,rules)
+      const result=previewStatementImport(csv,profile,account,transactions,categories,rules,transactions)
       setPreview(result)
       setMessage('Önizleme hazır: '+result.readyCount+' yeni, '+result.duplicateCount+' yinelenen, '+result.invalidCount+' hatalı satır.')
     } catch(error) { setPreview(null);setMessage(error instanceof Error?error.message:'Ekstre okunamadı.') }
