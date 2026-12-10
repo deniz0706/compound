@@ -79,4 +79,36 @@ export class IndexedDbAccountRepository {
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('accounts', deleted, account, now))
     await tx.done
   }
+
+  /** Permanently removes an account from totals and tombstones all records tied to it. */
+  async deletePermanently(id: string, now = new Date()): Promise<void> {
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'syncOutbox'], 'readwrite')
+    const accounts = tx.objectStore('accounts')
+    const account = await accounts.get(id)
+    if (!account || account.deleted_at !== null) { await tx.done; return }
+    const outbox = tx.objectStore('syncOutbox')
+    const accountDeleted = markDeleted(account, now)
+    await accounts.put(accountDeleted)
+    await outbox.add(createSyncOutboxEntry('accounts', accountDeleted, account, now))
+
+    const linkedStores = [
+      { name: 'transactions' as const, matches: (item: { accountId?: string; destinationAccountId?: string }) => item.accountId === id || item.destinationAccountId === id },
+      { name: 'obligations' as const, matches: (item: { accountId?: string }) => item.accountId === id },
+      { name: 'capitalGoals' as const, matches: (item: { accountId?: string }) => item.accountId === id },
+      { name: 'recurringTransactions' as const, matches: (item: { accountId?: string; destinationAccountId?: string }) => item.accountId === id || item.destinationAccountId === id }
+    ]
+    for (const linked of linkedStores) {
+      const store = tx.objectStore(linked.name)
+      const rows = await store.getAll()
+      for (const row of rows) {
+        if (row.deleted_at !== null || !linked.matches(row)) continue
+        const deleted = markDeleted(row, now)
+        await store.put(deleted)
+        await outbox.add(createSyncOutboxEntry(linked.name, deleted, row, now))
+      }
+    }
+    await tx.done
+  }
+
 }
