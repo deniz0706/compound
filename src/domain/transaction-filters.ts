@@ -10,6 +10,7 @@ export interface TransactionFilterOptions {
   toDate?: string
   minimumMinorUnits?: number | null
   maximumMinorUnits?: number | null
+  amountCurrency?: string
 }
 
 export function filterTransactions(
@@ -23,6 +24,7 @@ export function filterTransactions(
     const date = item.occurredAt.slice(0, 10)
     if (options.fromDate && date < options.fromDate) return false
     if (options.toDate && date > options.toDate) return false
+    if ((options.minimumMinorUnits != null || options.maximumMinorUnits != null) && options.amountCurrency && item.amount.currency !== options.amountCurrency) return false
     if (options.minimumMinorUnits != null && item.amount.minorUnits < options.minimumMinorUnits) return false
     if (options.maximumMinorUnits != null && item.amount.minorUnits > options.maximumMinorUnits) return false
     if (options.kind !== 'all' && item.kind !== options.kind) return false
@@ -31,7 +33,8 @@ export function filterTransactions(
     const categoryName = categories.find(category => category.id === item.categoryId)?.name ?? ''
     const sourceName = accounts.find(account => account.id === item.accountId)?.name ?? ''
     const destinationName = accounts.find(account => account.id === item.destinationAccountId)?.name ?? ''
-    return [item.title, categoryName, sourceName, destinationName, item.note ?? '', ...(item.tags ?? [])]
+    const splitCategoryNames = (item.splits ?? []).map(split => categories.find(category => category.id === split.categoryId)?.name ?? '')
+    return [item.title, categoryName, ...splitCategoryNames, sourceName, destinationName, item.note ?? '', ...(item.tags ?? [])]
       .some(value => value.toLocaleLowerCase('tr-TR').includes(query))
   })
 }
