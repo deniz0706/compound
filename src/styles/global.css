@@ -158,11 +158,15 @@
 @media(min-width:761px){
   .sidebar{
     position:sticky;
+    inset:auto;
     top:0;
     align-self:flex-start;
+    flex:0 0 248px;
+    height:100vh;
     height:100dvh;
     overflow-y:auto;
     overscroll-behavior:contain;
+    transform:none;
   }
   .mobile-menu-toggle,.sidebar-backdrop{display:none!important}
 }
