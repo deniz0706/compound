@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
-import { newRecordMetadata } from '../../domain/record'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { CardStatementDebtKind, CardStatementRecord } from '../../domain/card-statement-record'
