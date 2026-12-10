@@ -12,9 +12,15 @@ export class IndexedDbRecurringTransactionRepository {
     const db = await getDatabase()
     const tx = db.transaction(['accounts', 'categories', 'recurringTransactions', 'syncOutbox'], 'readwrite')
     const account = await tx.objectStore('accounts').get(item.accountId)
-    if (!account || account.deleted_at !== null || account.type === 'credit') throw new TypeError('A valid non-credit account is required.')
+    if (!account || account.deleted_at !== null || (account.type === 'credit' && item.kind !== 'expense')) throw new TypeError('Kredi kartı hesabı yalnızca tekrarlayan gider için kullanılabilir.')
     if (account.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring currency must match account currency.')
-    if (item.categoryId) {
+    if (item.kind === 'transfer') {
+      const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)
+      if (!destination || destination.deleted_at !== null || destination.type === 'credit' || destination.openingBalance.currency !== item.amount.currency) {
+        throw new TypeError('Recurring transfer destination must be an active same-currency non-credit account.')
+      }
+    }
+    if (item.kind === 'transfer') {\n      const source = await tx.objectStore('accounts').get(item.accountId)\n      const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)\n      if (!source || source.deleted_at !== null || !destination || destination.deleted_at !== null || source.openingBalance.currency !== item.amount.currency || destination.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring transfer accounts are invalid.')\n    }\n    if (item.categoryId) {
       const category = await tx.objectStore('categories').get(item.categoryId)
       if (!category || category.deleted_at !== null || category.kind !== item.kind) throw new TypeError('Recurring category is missing or has the wrong type.')
     }
@@ -35,15 +41,16 @@ export class IndexedDbRecurringTransactionRepository {
   async recordNextDue(id: string, transaction: FinancialTransaction): Promise<void> {
     validateTransaction(transaction)
     const db = await getDatabase()
-    const tx = db.transaction(['categories', 'recurringTransactions', 'transactions', 'syncOutbox'], 'readwrite')
+    const tx = db.transaction(['accounts', 'categories', 'recurringTransactions', 'transactions', 'syncOutbox'], 'readwrite')
     const templates = tx.objectStore('recurringTransactions')
     const transactions = tx.objectStore('transactions')
     const item = await templates.get(id)
     if (!item || item.deleted_at !== null || item.status !== 'active') throw new TypeError('Recurring template is not active.')
     if (transaction.recurringTemplateId !== id || transaction.recurringOccurrenceDate !== item.nextDueOn) throw new TypeError('Occurrence does not match the next due date.')
     if (transaction.kind !== item.kind || transaction.accountId !== item.accountId ||
+      transaction.destinationAccountId !== (item.destinationAccountId ?? null) ||
       transaction.amount.minorUnits !== item.amount.minorUnits || transaction.amount.currency !== item.amount.currency ||
-      transaction.categoryId !== item.categoryId) throw new TypeError('Generated transaction does not match its template.')
+      transaction.categoryId !== (item.kind === 'transfer' ? null : item.categoryId)) throw new TypeError('Generated transaction does not match its template.')
     if (item.categoryId) {
       const category = await tx.objectStore('categories').get(item.categoryId)
       if (!category || category.deleted_at !== null || category.kind !== item.kind) throw new TypeError('Recurring category is missing or has the wrong type.')
