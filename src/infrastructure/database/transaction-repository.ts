@@ -19,114 +19,111 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     const tx = database.transaction(['accounts', 'categories', 'transactions', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const source = await accounts.get(transaction.accountId)
-    if (!source || source.deleted_at !== null) throw new TypeError('İşlem hesabı bulunamadı veya etkin değil.')
+    if (!source || source.deleted_at !== null || source.archivedAt != null) throw new TypeError('İşlem hesabı bulunamadı veya arşivlenmiş.')
     if (source.openingBalance.currency !== transaction.amount.currency) throw new TypeError('İşlem ve hesap para birimleri eşleşmiyor.')
     if (transaction.categoryId) {
       const category = await tx.objectStore('categories').get(transaction.categoryId)
-      if (!category || category.deleted_at !== null || category.kind !== (transaction.kind === 'income' ? 'income' : 'expense')) {
-        throw new TypeError('İşlem kategorisi bulunamadı veya işlem türüyle eşleşmiyor.')
-      }
+      if (!category || category.deleted_at !== null || category.kind !== (transaction.kind === 'income' ? 'income' : 'expense')) throw new TypeError('İşlem kategorisi bulunamadı veya işlem türüyle eşleşmiyor.')
     }
     if (transaction.kind === 'transfer') {
       const destination = await accounts.get(transaction.destinationAccountId!)
-      if (!destination || destination.deleted_at !== null) throw new TypeError('Transfer hedef hesabı bulunamadı veya etkin değil.')
+      if (!destination || destination.deleted_at !== null || destination.archivedAt != null) throw new TypeError('Transfer hedef hesabı bulunamadı veya arşivlenmiş.')
       if (destination.openingBalance.currency !== transaction.amount.currency) throw new TypeError('Transfer tutarı ve hedef hesap para birimleri eşleşmiyor.')
     }
-    const transactionStore = tx.objectStore('transactions')
-    const previous = await transactionStore.get(transaction.id)
-    const entry = createSyncOutboxEntry('transactions', transaction, previous)
-    await transactionStore.put(transaction)
-    await tx.objectStore('syncOutbox').add(entry)
+    const store = tx.objectStore('transactions')
+    const previous = await store.get(transaction.id)
+    await store.put(transaction)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('transactions', transaction, previous))
     await tx.done
   }
 
-  /** Persist a group of goal-allocation transfers atomically after validating account ownership, currency, and available source balances. */
   async saveTransfers(transfers: FinancialTransaction[]): Promise<void> {
     if (transfers.length === 0) return
-    for (const transfer of transfers) {
-      validateTransaction(transfer)
-      if (transfer.kind !== 'transfer') throw new TypeError('Only transfer transactions can be saved in a transfer batch.')
-    }
+    for (const transfer of transfers) { validateTransaction(transfer); if (transfer.kind !== 'transfer') throw new TypeError('Only transfer transactions can be saved in a transfer batch.') }
     const database = await getDatabase()
     const tx = database.transaction(['accounts', 'transactions', 'syncOutbox'], 'readwrite')
-    const accountStore = tx.objectStore('accounts')
-    const transactionStore = tx.objectStore('transactions')
+    const accountStore = tx.objectStore('accounts'), transactionStore = tx.objectStore('transactions')
     const [allAccounts, existingTransactions] = await Promise.all([accountStore.getAll(), transactionStore.getAll()])
-    const activeAccounts = new Map(allAccounts.filter(account => account.deleted_at === null).map(account => [account.id, account]))
+    const activeAccounts = new Map(allAccounts.filter(account => account.deleted_at === null && account.archivedAt == null).map(account => [account.id, account]))
     const outgoing = new Map<string, number>()
     for (const transfer of transfers) {
-      const source = activeAccounts.get(transfer.accountId)
-      const destination = activeAccounts.get(transfer.destinationAccountId!)
+      const source = activeAccounts.get(transfer.accountId), destination = activeAccounts.get(transfer.destinationAccountId!)
       if (!source || !destination) throw new TypeError('Transfer accounts must both exist and be active.')
       if (source.type === 'credit' || destination.type === 'credit') throw new TypeError('Goal allocation transfers require non-credit accounts.')
-      if (source.openingBalance.currency !== transfer.amount.currency || destination.openingBalance.currency !== transfer.amount.currency) {
-        throw new TypeError('Transfer amount and both accounts must use the same currency.')
-      }
+      if (source.openingBalance.currency !== transfer.amount.currency || destination.openingBalance.currency !== transfer.amount.currency) throw new TypeError('Transfer amount and both accounts must use the same currency.')
       const next = (outgoing.get(source.id) ?? 0) + transfer.amount.minorUnits
       if (!Number.isSafeInteger(next)) throw new RangeError('Transfer total exceeds the safe integer range.')
       outgoing.set(source.id, next)
     }
     for (const [sourceId, total] of outgoing) {
       const source = activeAccounts.get(sourceId)!
-      const balance = calculateAccountBalance(source, existingTransactions)
-      if (balance < total) throw new RangeError('Source account does not have enough available balance for these transfers.')
+      if (calculateAccountBalance(source, existingTransactions) < total) throw new RangeError('Source account does not have enough available balance for these transfers.')
     }
     const outbox = tx.objectStore('syncOutbox')
-    for (const transfer of transfers) {
-      const previous = await transactionStore.get(transfer.id)
-      const entry = createSyncOutboxEntry('transactions', transfer, previous)
-      await transactionStore.add(transfer)
-      await outbox.add(entry)
-    }
+    for (const transfer of transfers) { await transactionStore.add(transfer); await outbox.add(createSyncOutboxEntry('transactions', transfer, undefined)) }
     await tx.done
   }
 
-  /** Saves a group of categorized transactions and sync outbox entries in one IndexedDB transaction. */
   async saveMany(items: FinancialTransaction[]): Promise<void> {
     if (items.length === 0) return
     for (const item of items) validateTransaction(item)
     const database = await getDatabase()
     const tx = database.transaction(['accounts', 'categories', 'transactions', 'syncOutbox'], 'readwrite')
     try {
-      const accounts = tx.objectStore('accounts')
-      const categories = tx.objectStore('categories')
-      const store = tx.objectStore('transactions')
-      const outbox = tx.objectStore('syncOutbox')
+      const accounts = tx.objectStore('accounts'), categories = tx.objectStore('categories'), store = tx.objectStore('transactions'), outbox = tx.objectStore('syncOutbox')
+      const batchHashes = new Set<string>()
       for (const item of items) {
         const account = await accounts.get(item.accountId)
-        if (!account || account.deleted_at !== null || account.openingBalance.currency !== item.amount.currency) {
-          throw new TypeError('İşlem hesabı bulunamadı veya para birimi eşleşmiyor.')
-        }
+        if (!account || account.deleted_at !== null || account.archivedAt != null || account.openingBalance.currency !== item.amount.currency) throw new TypeError('İşlem hesabı bulunamadı, arşivlenmiş veya para birimi eşleşmiyor.')
         if (item.categoryId) {
           const category = await categories.get(item.categoryId)
-          if (!category || category.deleted_at !== null || category.kind !== (item.kind === 'income' ? 'income' : 'expense')) {
-            throw new TypeError('İşlem kategorisi bulunamadı veya türü eşleşmiyor.')
-          }
+          if (!category || category.deleted_at !== null || category.kind !== (item.kind === 'income' ? 'income' : 'expense')) throw new TypeError('İşlem kategorisi bulunamadı veya türü eşleşmiyor.')
         }
         if (item.kind === 'transfer') {
           const destination = await accounts.get(item.destinationAccountId!)
-          if (!destination || destination.deleted_at !== null || destination.openingBalance.currency !== item.amount.currency) {
-            throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi eşleşmiyor.')
-          }
+          if (!destination || destination.deleted_at !== null || destination.archivedAt != null || destination.openingBalance.currency !== item.amount.currency) throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi eşleşmiyor.')
+        }
+        if (item.importHash) {
+          if (batchHashes.has(item.importHash)) throw new TypeError('İçe aktarma dosyasında yinelenen satır bulundu.')
+          batchHashes.add(item.importHash)
+          const existing = await store.getAll()
+          if (existing.some(row => row.deleted_at === null && row.importHash === item.importHash)) throw new TypeError('Bu ekstre satırı daha önce içe aktarılmış.')
         }
         const previous = await store.get(item.id)
-        await store.put(item)
+        await store.add(item)
         await outbox.add(createSyncOutboxEntry('transactions', item, previous))
       }
       await tx.done
     } catch (error) {
-      try { tx.abort() } catch { /* The transaction may already be inactive. */ }
-      try { await tx.done } catch { /* Preserve the original validation or storage error. */ }
+      try { tx.abort() } catch { /* Already inactive. */ }
+      try { await tx.done } catch { /* Preserve original error. */ }
       throw error
     }
   }
 
+  async importBatch(items: FinancialTransaction[]): Promise<void> {
+    if (items.some(item => !item.importBatchId || !item.importHash)) throw new TypeError('İçe aktarma kayıtlarında batch ID ve hash gerekli.')
+    await this.saveMany(items)
+  }
+
+  async undoImportBatch(batchId: string, now = new Date()): Promise<number> {
+    if (!batchId.trim()) throw new TypeError('İçe aktarma grubu kimliği gerekli.')
+    const database = await getDatabase()
+    const tx = database.transaction(['transactions', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('transactions'), outbox = tx.objectStore('syncOutbox')
+    const rows = (await store.getAll()).filter(item => item.importBatchId === batchId && item.deleted_at === null)
+    for (const item of rows) {
+      const deleted = markDeleted(item, now)
+      await store.put(deleted)
+      await outbox.add(createSyncOutboxEntry('transactions', deleted, item, now))
+    }
+    await tx.done
+    return rows.length
+  }
+
   async findActive(): Promise<FinancialTransaction[]> {
     const database = await getDatabase()
-    const all = await database.getAll('transactions')
-    return all
-      .filter(transaction => transaction.deleted_at === null)
-      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    return (await database.getAll('transactions')).filter(item => item.deleted_at === null).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt))
   }
 
   async findById(id: string): Promise<FinancialTransaction | undefined> {
@@ -137,16 +134,11 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
     const tx = database.transaction(['transactions', 'syncOutbox'], 'readwrite')
-    const store = tx.objectStore('transactions')
-    const transaction = await store.get(id)
-    if (!transaction || transaction.deleted_at !== null) {
-      await tx.done
-      return
-    }
+    const store = tx.objectStore('transactions'), transaction = await store.get(id)
+    if (!transaction || transaction.deleted_at !== null) { await tx.done; return }
     const deleted = markDeleted(transaction, now)
-    const entry = createSyncOutboxEntry('transactions', deleted, transaction, now)
     await store.put(deleted)
-    await tx.objectStore('syncOutbox').add(entry)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('transactions', deleted, transaction, now))
     await tx.done
   }
 }
