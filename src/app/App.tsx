@@ -168,6 +168,7 @@ function App() {
   const [transactionToDate,setTransactionToDate]=useState('')
   const [transactionMinAmount,setTransactionMinAmount]=useState('')
   const [transactionMaxAmount,setTransactionMaxAmount]=useState('')
+  const [transactionAmountCurrency,setTransactionAmountCurrency]=useState<CurrencyCode>('TRY')
   const [transactionPage,setTransactionPage]=useState(1)
   const [entryCategory, setEntryCategory] = useState('')
   const [entryTags,setEntryTags]=useState('')
@@ -912,7 +913,7 @@ function App() {
   const { recent, filteredTransactions } = useTransactionFilters(transactions, accounts, customCategories, {
     search: transactionSearch, kind: transactionKindFilter, accountId: transactionAccountFilter,
     fromDate: transactionFromDate || undefined, toDate: transactionToDate || undefined,
-    minimumMinorUnits: minimumTransactionMinorUnits, maximumMinorUnits: maximumTransactionMinorUnits
+    minimumMinorUnits: minimumTransactionMinorUnits, maximumMinorUnits: maximumTransactionMinorUnits, amountCurrency: transactionAmountCurrency
   })
   const transactionPageResult = paginate(filteredTransactions,transactionPage,50)
 
@@ -1147,8 +1148,9 @@ function App() {
                 <label><span>Hesap</span><select value={transactionAccountFilter} onChange={event => {setTransactionAccountFilter(event.target.value);setTransactionPage(1)}}><option value="all">Tüm hesaplar</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
                 <label><span>Başlangıç tarihi</span><input type="date" value={transactionFromDate} onChange={event=>{setTransactionFromDate(event.target.value);setTransactionPage(1)}} /></label>
                 <label><span>Bitiş tarihi</span><input type="date" value={transactionToDate} onChange={event=>{setTransactionToDate(event.target.value);setTransactionPage(1)}} /></label>
-                <label><span>En az tutar (TRY)</span><input inputMode="decimal" value={transactionMinAmount} onChange={event=>{setTransactionMinAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
-                <label><span>En fazla tutar (TRY)</span><input inputMode="decimal" value={transactionMaxAmount} onChange={event=>{setTransactionMaxAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
+                <label><span>Tutar para birimi</span><select value={transactionAmountCurrency} onChange={event=>{setTransactionAmountCurrency(event.target.value as CurrencyCode);setTransactionPage(1)}}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+                <label><span>En az tutar</span><input inputMode="decimal" value={transactionMinAmount} onChange={event=>{setTransactionMinAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
+                <label><span>En fazla tutar</span><input inputMode="decimal" value={transactionMaxAmount} onChange={event=>{setTransactionMaxAmount(event.target.value);setTransactionPage(1)}} placeholder="0,00" /></label>
               </div>
               <div className="panel-card transaction-list">{filteredTransactions.length ? transactionPageResult.items.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} categories={customCategories} onDelete={deleteTransaction} onEdit={editTransaction} />) : <EmptyState icon={<ArrowLeftRight size={21} />} title="Eşleşen işlem bulunamadı" detail="Arama veya filtrelerini değiştirerek tekrar dene." />}</div>
               <div className="transaction-pagination"><span>{filteredTransactions.length} işlem · Sayfa {transactionPageResult.page}/{transactionPageResult.totalPages}</span><div><button type="button" className="secondary-button" disabled={transactionPageResult.page<=1} onClick={()=>setTransactionPage(value=>Math.max(1,value-1))}>Önceki</button><button type="button" className="secondary-button" disabled={transactionPageResult.page>=transactionPageResult.totalPages} onClick={()=>setTransactionPage(value=>Math.min(transactionPageResult.totalPages,value+1))}>Sonraki</button></div></div>
