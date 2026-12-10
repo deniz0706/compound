@@ -4,6 +4,11 @@ import { auditLocalData } from './data-audit'
 import { closeDatabaseForTests, getDatabase } from './database/db'
 import type { FinancialAccount } from '../domain/account'
 import type { FinancialTransaction } from '../domain/transaction'
+import { createSystemCategories } from '../domain/category'
+
+const systemCategories = createSystemCategories()
+const marketCategoryId = systemCategories.find(item => item.name === 'Market' && item.kind === 'expense')!.id
+const housingCategoryId = systemCategories.find(item => item.name === 'Konut' && item.kind === 'expense')!.id
 
 const metadata = {
   created_at: '2026-12-10T08:00:00.000Z',
@@ -18,7 +23,7 @@ const account: FinancialAccount = {
 const transaction: FinancialTransaction = {
   ...metadata, id: 'audit-transaction', kind: 'expense',
   amount: { minorUnits: 2500, currency: 'TRY' }, title: 'Market',
-  categoryId: 'Market', accountId: account.id, destinationAccountId: null,
+  categoryId: marketCategoryId, accountId: account.id, destinationAccountId: null,
   occurredAt: '2026-12-10T08:00:00.000Z', note: null
 }
 
@@ -32,6 +37,7 @@ describe('auditLocalData', () => {
     const tx = db.transaction(names as never, 'readwrite')
     for (const name of names) await tx.objectStore(name as never).clear()
     await tx.done
+    for (const category of systemCategories) await db.put('categories', category)
   })
 
   it('reports a clean database without changing records', async () => {
@@ -39,7 +45,7 @@ describe('auditLocalData', () => {
     await db.put('accounts', account)
     await db.put('transactions', transaction)
     const report = await auditLocalData(new Date('2026-12-10T09:00:00.000Z'))
-    expect(report.recordsChecked).toBe(2)
+    expect(report.recordsChecked).toBe(15)
     expect(report.errors).toBe(0)
     expect(report.warnings).toBe(0)
     expect(await db.get('transactions', transaction.id)).toEqual(transaction)
@@ -66,7 +72,7 @@ describe('auditLocalData', () => {
   it('detects duplicate active monthly budgets for the same category', async () => {
     const db = await getDatabase()
     const budget = {
-      ...metadata, id: 'budget-one', categoryId: 'Market',
+      ...metadata, id: 'budget-one', categoryId: marketCategoryId,
       amount: { minorUnits: 50000, currency: 'TRY' }, period: 'monthly' as const,
       startsOn: '2026-12-01'
     }
@@ -81,7 +87,7 @@ describe('auditLocalData', () => {
     const recurringBase = {
       ...metadata, id: 'recurring-a', title: 'Kira', kind: 'expense' as const,
       amount: { minorUnits: 10000, currency: 'TRY' }, accountId: account.id,
-      categoryId: 'Konut', frequency: 'monthly' as const, interval: 1,
+      categoryId: housingCategoryId, frequency: 'monthly' as const, interval: 1,
       nextDueOn: '2026-12-10', anchorDay: 10, anchorMonth: 12,
       endDate: null, status: 'active' as const, note: null
     }
