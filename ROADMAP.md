@@ -7,7 +7,8 @@
 - [ ] Finalize requirements and financial definitions.
 - [ ] Validate shared React + TypeScript app and Capacitor Android packaging.
 - [ ] Confirm iPhone PWA installation path and test on target device.
-- [ ] Define stable Android application ID, release signing/key backup plan, and versioning before first distributed APK.
+- [x] Finalize Android application ID as `com.deniz0706.compound` before the first distributed APK; keep it stable thereafter.
+- [x] Define release signing/key backup plan and monotonically increasing Android versionCode.
 - [ ] Define local/cloud data model, sync contract, currency precision, and date/time conventions.
 - [ ] Establish Monarch-inspired (not copied) design tokens and responsive navigation.
 - [ ] Start with free cloud/hosting tiers; verify current quotas, inactivity behavior, backups, and upgrade triggers.
@@ -56,6 +57,7 @@
 
 ### Reporting
 - [ ] Cash-flow and spending analytics.
+- [ ] Add a v1 compound-growth simulator with starting capital, recurring contributions, rate, duration, and a growth chart; clearly label outputs as hypothetical and exclude taxes, fees, and inflation unless explicitly modeled.
 - [ ] Savings rate and goal progress.
 - [ ] TRY consolidated reporting and native-currency account views.
 
@@ -95,7 +97,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Record local-only v1 boundary and sync-ready record contract (UUID, timestamps, soft-delete tombstone, future owner ID).
 - [x] Define currency minor-unit storage and RLS requirement before any cloud data is introduced.
 - [x] Commit React + TypeScript + Vite application scaffold and responsive COMPOUND dashboard shell.
-- [x] Add Capacitor configuration with stable Android application ID `com.compound.finance`.
+- [x] Add Capacitor configuration with finalized Android application ID `com.deniz0706.compound`.
 - [x] Add PWA manifest/service-worker setup for browser and iPhone Home Screen installation.
 - [x] Add integer-minor-unit money primitives and initial unit tests.
 - [x] Add IndexedDB schema and transaction repository with soft-delete support.
