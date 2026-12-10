@@ -23,6 +23,7 @@ interface ObligationsPanelProps {
   dueOn: string
   accountId: string
   onToggleForm: () => void
+  onCloseForm: () => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onTitleChange: (value: string) => void
   onAmountChange: (value: string) => void
@@ -40,7 +41,7 @@ interface ObligationsPanelProps {
 export function ObligationsPanel(props: ObligationsPanelProps) {
   const {
     accounts, transactions, obligations, forecastRows, showForm, title, amount, currency, dueOn, accountId,
-    onToggleForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
+    onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
     onUpdateInstallment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
 
@@ -49,11 +50,11 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
     <AccountMaintenancePanel sections={['card-payments']} accounts={accounts} transactions={transactions} onSave={onSaveTransaction} onArchive={onArchiveAccount} onUnarchive={onUnarchiveAccount} onCreateRecurring={async (_suggestion: RecurringTransaction) => {}} />
     <div className="budget-note">Bekleyen ödemeler para birimi bazında ayrılır. Ödeme yaptığında “Ödendi” olarak işaretle ve gerçek hesap hareketini ayrıca işlem olarak kaydet.</div>
     {showForm && <form className="entry-form" onSubmit={onSubmit}>
-      <div className="form-heading"><div><h3>Yeni ödeme</h3><p>Fatura, kira, taksit veya başka bir yükümlülük.</p></div><button type="button" className="icon-button" onClick={onToggleForm}><X size={17} /></button></div>
+      <div className="form-heading"><div><h3>Yeni ödeme</h3><p>Fatura, kira, taksit veya başka bir yükümlülük.</p></div><button type="button" className="icon-button" onClick={onCloseForm}><X size={17} /></button></div>
       <label>Ödeme adı<input value={title} onChange={event => onTitleChange(event.target.value)} placeholder="Örn. Aralık kira" maxLength={80} required /></label>
       <div className="form-row"><label>Tutar<input inputMode="decimal" value={amount} onChange={event => onAmountChange(event.target.value)} placeholder="Örn. 12.500,00" required /></label><label>Para birimi<select value={currency} onChange={event => onCurrencyChange(event.target.value as CurrencyCode)}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label></div>
       <div className="form-row"><label>Son ödeme tarihi<input type="date" value={dueOn} onChange={event => onDueOnChange(event.target.value)} required /></label><label>İlgili hesap<select value={accountId} onChange={event => onAccountChange(event.target.value)}><option value="">Belirtilmedi</option>{accounts.filter(account => account.archivedAt == null && account.openingBalance.currency === currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label></div>
-      <div className="form-actions"><button type="button" className="secondary-button" onClick={onToggleForm}>Vazgeç</button><button className="primary-button" type="submit">Ödemeyi kaydet</button></div>
+      <div className="form-actions"><button type="button" className="secondary-button" onClick={onCloseForm}>Vazgeç</button><button className="primary-button" type="submit">Ödemeyi kaydet</button></div>
     </form>}
     {forecastRows.some(row => row.kind === 'expense') && <>
       <div className="section-heading"><div><h2>Tekrarlayan ödeme tahminleri</h2><p>Önümüzdeki 90 günde beklenen düzenli giderler.</p></div></div>
