@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { newRecordMetadata } from '../../domain/record'
 import type { FinancialCategory } from '../../domain/category'
 import { createSystemCategories } from '../../domain/category'
@@ -12,6 +12,16 @@ const category: FinancialCategory = {
   color: '#123456', icon: 'paw-print', sortOrder: 50, archivedAt: null, isSystem: false
 }
 afterAll(async () => closeDatabaseForTests())
+
+beforeEach(async () => {
+  await closeDatabaseForTests()
+  const db = await getDatabase()
+  const tx = db.transaction(['categories', 'syncOutbox'], 'readwrite')
+  await tx.objectStore('categories').clear()
+  await tx.objectStore('syncOutbox').clear()
+  await tx.done
+  for (const item of system) await db.put('categories', item)
+})
 
 describe('IndexedDbCategoryRepository', () => {
   it('saves and lists full category entities alongside stable system categories', async () => {
