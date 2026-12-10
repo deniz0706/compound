@@ -28,7 +28,7 @@ describe('IndexedDbCategoryRepository', () => {
 
   it('allows the same name for income and expense', async () => {
     const repository = new IndexedDbCategoryRepository()
-    const income: FinancialCategory = { ...newRecordMetadata(), name: 'Diğer', kind: 'income', parentId: null, color: '#9299A3', icon: 'shapes', sortOrder: 90, archivedAt: null, isSystem: false }
+    const income: FinancialCategory = { ...newRecordMetadata(), name: 'Evcil hayvan', kind: 'income', parentId: null, color: '#9299A3', icon: 'shapes', sortOrder: 90, archivedAt: null, isSystem: false }
     await repository.save(income)
     expect(await repository.findActive()).toContainEqual(income)
   })
