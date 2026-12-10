@@ -1,4 +1,5 @@
 import type { SyncOutboxEntry, SyncConflictEntry } from './sync/sync-storage'
+import { validateCardStatementRecord, type CardStatementRecord } from '../domain/card-statement-record'
 import { getDatabase } from './database/db'
 import { validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
@@ -11,11 +12,11 @@ import { validateRecurringTransaction, type RecurringTransaction } from '../doma
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
 import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
 
-export const BACKUP_FORMAT_VERSION = 4
-export const BACKUP_DATABASE_VERSION = 12
+export const BACKUP_FORMAT_VERSION = 5
+export const BACKUP_DATABASE_VERSION = 13
 export const BACKUP_STORES = [
   'accounts', 'transactions', 'budgets', 'categories', 'obligations',
-  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts', 'categoryRules'
+  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts', 'categoryRules', 'cardStatements'
 ] as const
 
 export type BackupStoreName = typeof BACKUP_STORES[number]
@@ -70,6 +71,7 @@ function validateRows<T>(rows: unknown[], label: string, validator: (row: T) => 
 function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<string, unknown> {
   const cloned = JSON.parse(JSON.stringify(input)) as Record<string, unknown>
   const data = cloned.data as Record<string, unknown[]>
+  data.cardStatements = data.cardStatements ?? []
   data.syncOutbox = data.syncOutbox ?? []
   data.syncConflicts = data.syncConflicts ?? []
   data.categoryRules = data.categoryRules ?? []
@@ -167,7 +169,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
 export function validateCompoundBackup(value: unknown): CompoundBackup {
   if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
   let backupValue: Record<string, unknown> = value
-  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== 3 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== 3 && backupValue.formatVersion !== 4 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
   if (backupValue.formatVersion < BACKUP_FORMAT_VERSION) backupValue = normalizeLegacyCategoryBackup(backupValue)
   if (typeof backupValue.databaseVersion !== 'number' || backupValue.databaseVersion > BACKUP_DATABASE_VERSION || backupValue.databaseVersion < 1) {
     throw new TypeError('Bu yedek dosyası uygulamanın bu sürümüyle uyumlu değil.')
@@ -241,6 +243,16 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   validateRows<ExchangeRate>(data.exchangeRates, 'Döviz kuru', validateExchangeRate)
+  const statementRows = validateRows<CardStatementRecord>(data.cardStatements, 'Kart ekstresi', validateCardStatementRecord)
+  const transactionMap = new Map((data.transactions as FinancialTransaction[]).map(item => [item.id, item]))
+  for (const statement of statementRows) {
+    const account = accountMap.get(statement.accountId)
+    if (!account || account.deleted_at !== null || account.type !== 'credit' || account.openingBalance.currency !== statement.currency) throw new TypeError('Kart ekstresi hesabı yedekte bulunamadı veya para birimi uyuşmuyor.')
+    for (const payment of statement.payments) {
+      const ledger = transactionMap.get(payment.transactionId)
+      if (!ledger || ledger.deleted_at !== null || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt) throw new TypeError('Kart ekstresi geri ödeme mutabakatı yedekteki defter işlemiyle uyuşmuyor.')
+    }
+  }
   const ruleIds = new Set<string>()
   for (const value of data.categoryRules) {
     if (!isObject(value) || typeof value.id !== 'string' || !value.id.trim()) throw new TypeError('Kategorilendirme kuralı kimliği geçersiz.')
@@ -255,7 +267,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   const outboxIds = new Set<string>()
   for (const row of data.syncOutbox as SyncOutboxEntry[]) {
     if (!isObject(row) || typeof row.operationId !== 'string' || !row.operationId.trim() ||
-      typeof row.recordType !== 'string' || !BACKUP_STORES.slice(0, 9).includes(row.recordType as never) ||
+      typeof row.recordType !== 'string' || !BACKUP_STORES.slice(0, 10).includes(row.recordType as never) ||
       typeof row.recordId !== 'string' || !row.recordId.trim() ||
       !Number.isSafeInteger(row.attempts) || row.attempts < 0 ||
       typeof row.createdAt !== 'string' || !Number.isFinite(Date.parse(row.createdAt)) ||
