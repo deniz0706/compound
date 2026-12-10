@@ -1029,7 +1029,7 @@ function App() {
               <div><h2>Tekrarlayan gelir ve giderler</h2><p>Maaş, kira, faturalar ve abonelikleri takvime bağla.</p></div>
               <button className="primary-button" onClick={() => { setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? ''); setRecurringDestination(''); setRecurringAutoPost(false); setRecurringKind('expense'); setRecurringCategory(''); setRecurringFrequency('monthly'); setRecurringInterval('1'); setRecurringStartDate(localDateString()); setRecurringEndDate(''); setShowRecurringForm(value => !value) }}><Plus size={16}/> Şablon ekle</button>
             </div>
-            <div className="budget-note">Vade geldiğinde “İşleme dönüştür” ile onaylarsın. Otomatik para hareketi oluşturulmaz; eski dönemler tek tek işlenir veya atlanır.</div>
+            <div className="budget-note">Vadesi gelen kayıtları tek tek veya topluca onaylayabilirsin. İstersen seçtiğin şablonlar uygulama açıldığında en fazla 3 kaçırılmış dönem için otomatik işlenir.</div>
             {dueRecurringItems.length > 0 && <section className="due-recurring-banner">
               <div><b>Vadesi gelenler</b><span>{dueRecurringItems.length} tekrarlayan kayıt onay bekliyor.</span></div>
               <button className="primary-button" onClick={async () => { for (const item of dueRecurringItems) await recordRecurring(item) }}>Tümünü sırayla onayla</button>
@@ -1039,7 +1039,7 @@ function App() {
               {forecastTotals.map(total => <div key={total.currency}><span>{total.currency} · Beklenen gelir / gider</span><b className="amount-positive">{formatMoney(createMoney(total.income, total.currency as CurrencyCode))}</b><b className="amount-negative">{formatMoney(createMoney(total.expense, total.currency as CurrencyCode))}</b></div>)}
               {!forecastTotals.length && <div><span>Henüz tahmin oluşturacak aktif kayıt yok.</span></div>}
             </section>
-            <div className="budget-note">Bu tahmin yalnızca aktif şablonlardan hesaplanır; mevcut bakiyeye eklenmez ve ödeme rezervasyonu oluşturmaz. Gerçekleşen tutarları vadesinde onaylayarak işlemlere aktar.</div>
+            <div className="budget-note">90 günlük tahmin yalnızca planı gösterir. Önümüzdeki 30 gündeki banka/nakit hesabı giderleri, aynı ödeme zaten Ödemeler bölümündeyse çift sayılmadan serbest bakiyeden yumuşak rezerv edilir. Kredi kartı harcamaları rezervasyona eklenmez.</div>
             {showRecurringForm && <form className="entry-form" onSubmit={saveRecurring}>
               <div className="form-heading"><div><h3>{editingRecurringId ? 'Tekrarlayan kaydı düzenle' : 'Yeni tekrarlayan kayıt'}</h3><p>Gelir veya gider tekrarını tanımla.</p></div><button type="button" className="icon-button" onClick={() => {setShowRecurringForm(false);setEditingRecurringId(null)}}><X size={17}/></button></div>
               <div className="kind-switch">
