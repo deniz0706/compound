@@ -396,7 +396,8 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Keep budget persistence and suggestion application in the app shell; the panel receives explicit callbacks.
 - [x] Extract data/security settings into `src/features/settings/SettingsPanel.tsx`; preserve reminder controls, local backup export, read-only audit results, backup validation, merge, and replace flows.
 - [x] Remove page-only imports from `App.tsx` after moving their presentation logic.
-- [ ] Verify strict TypeScript, all Vitest tests, production build, and PWA deployment for this batch in GitHub Actions.
+- [x] Verify strict TypeScript, all Vitest tests, and production build in GitHub Actions on commit `0057e46aa27863ab8cf0ad0fac00f10265dd55a1`; all 43 test files / 229 tests passed.
+- [x] Confirm the PWA build and GitHub Pages deployment succeeded for the same commit.
 - [ ] Test goal creation/contribution-template creation, budget suggestions/editing, and backup/audit flows on Android/iPhone.
 - [ ] Continue extracting the remaining page-level JSX from `src/app/App.tsx`; modularization is not complete.
 
@@ -407,5 +408,5 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Keep obligation and installment persistence in the app shell; the panel receives data and callbacks.
 - [x] Extract the income allocation page into `src/features/allocation/AllocationPanel.tsx`; preserve monthly reservation preview, percentage rules, explicit transfer preview, target selection, and executed-transfer history.
 - [x] Keep allocation validation, atomic transfer execution, and persistence in the app shell.
-- [ ] Verify the complete extraction batch in GitHub Actions after the latest commit.
+- [x] Verify the complete extraction batch in GitHub Actions after the latest code commit (`0057e46aa27863ab8cf0ad0fac00f10265dd55a1`); tests and production build passed.
 - [ ] Test payment, installment, and allocation execution flows on Android/iPhone.
