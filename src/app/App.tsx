@@ -1,4 +1,7 @@
 import { useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { Directory, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from '../domain/categorization'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
@@ -190,26 +193,47 @@ function App() {
       const backup = await createCompoundBackup()
       const fileName = 'compound-yedek-' + localDateString() + '.json'
       const json = JSON.stringify(backup, null, 2)
-      const file = new File([json], fileName, { type: 'application/json' })
-      if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'COMPOUND yedeği',
-          text: 'Yedek dosyasını Dosyalar uygulamasına veya güvenli bir konuma kaydet.'
+      if (Capacitor.isNativePlatform()) {
+        const bytes = new TextEncoder().encode(json)
+        let binary = ''
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+        }
+        await Filesystem.writeFile({
+          path: fileName,
+          data: btoa(binary),
+          directory: Directory.Cache,
         })
-        setBackupMessage('Paylaşım ekranı açıldı. Dosyalar veya Drive seçerek JSON yedeğini kaydedebilirsin.')
+        const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache })
+        await Share.share({
+          title: 'COMPOUND yedeği',
+          text: 'JSON yedeğini Dosyalar uygulamasına veya güvenli bir konuma kaydet.',
+          files: [uri],
+          dialogTitle: 'COMPOUND yedeğini kaydet',
+        })
+        setBackupMessage('Android paylaşım ekranı açıldı. Dosyalar veya Drive seçerek JSON yedeğini kaydedebilirsin.')
       } else {
-        const blob = new Blob([json], { type: 'application/json' })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = fileName
-        link.style.display = 'none'
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
-        window.setTimeout(() => URL.revokeObjectURL(url), 3000)
-        setBackupMessage('İndirme başlatıldı. Dosyayı tarayıcının İndirilenler bölümünde bulabilirsin.')
+        const file = new File([json], fileName, { type: 'application/json' })
+        if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'COMPOUND yedeği',
+            text: 'Yedek dosyasını Dosyalar uygulamasına veya güvenli bir konuma kaydet.'
+          })
+          setBackupMessage('Paylaşım ekranı açıldı. Dosyalar veya Drive seçerek JSON yedeğini kaydedebilirsin.')
+        } else {
+          const blob = new Blob([json], { type: 'application/json' })
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = fileName
+          link.style.display = 'none'
+          document.body.appendChild(link)
+          link.click()
+          link.remove()
+          window.setTimeout(() => URL.revokeObjectURL(url), 3000)
+          setBackupMessage('İndirme başlatıldı. Dosyayı tarayıcının İndirilenler bölümünde bulabilirsin.')
+        }
       }
     } catch (cause) {
       if (cause instanceof Error && cause.name === 'AbortError') {
