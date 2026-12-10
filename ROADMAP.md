@@ -268,3 +268,17 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [ ] Design Supabase schema, RPC/edge validation, RLS policies, and two-user authorization tests.
 - [ ] Connect authentication and cloud transport only after a Supabase project is configured.
 - [ ] Test offline edits, retries, conflict review, and Android/iPhone convergence.
+
+
+## Implementation checkpoint — durable local sync storage — 2026-12-10
+
+- [x] Upgrade IndexedDB schema to v10 without clearing existing stores.
+- [x] Add durable `syncOutbox` and `syncConflicts` stores with query indexes.
+- [x] Add an atomic persistence primitive that writes a financial record and its outbox operation in one IndexedDB transaction.
+- [x] Capture the exact previous `updated_at` as the mutation base version; new records use a null base.
+- [x] Add outbox retry metadata, acknowledgement removal, and explicit conflict persistence/list/removal.
+- [x] Include pending mutations and unresolved conflicts in portable backup/restore, with backup format v2.
+- [x] Add tests for create/edit base versions, retry attempts, acknowledgements, and conflict retention.
+- [ ] Migrate every financial repository write and soft-delete to the atomic persistence primitive (including grouped transfer batches and provider imports).
+- [ ] Run CI and verify schema migration from v9 with existing local data.
+- [ ] Add authenticated server transport, idempotent server mutation endpoint, pull cursor, and explicit conflict review UI.
