@@ -1,7 +1,7 @@
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction, TransactionKind } from './transaction'
 import type { FinancialCategory } from './category'
-import { normalizeTitle } from './categorization'
+import { matchCategoryRule, normalizeTitle, type CategoryRule } from './categorization'
 import { localDateNoonIso } from './date'
 import { createMoney, type CurrencyCode } from './money'
 import { newRecordMetadata } from './record'
@@ -9,7 +9,7 @@ import { newRecordMetadata } from './record'
 export interface StatementColumnMap { date: number; title: number; amount: number; kind?: number; balance?: number }
 export interface BankProfile { id: string; name: string; delimiter: ',' | ';' | '\t'; columns: StatementColumnMap; dateFormat: 'dd.MM.yyyy' | 'yyyy-MM-dd'; amountConvention: 'signed' | 'separate-kind' }
 export interface ParsedStatementRow { rowNumber: number; occurredAt: string; title: string; amountMinorUnits: number; currency: CurrencyCode; kind: TransactionKind; sourceText: string; hash: string }
-export interface ImportPreviewRow extends ParsedStatementRow { status: 'ready' | 'duplicate' | 'invalid'; reason: string | null; existingTransactionId?: string }
+export interface ImportPreviewRow extends ParsedStatementRow { status: 'ready' | 'duplicate' | 'invalid'; reason: string | null; existingTransactionId?: string; suggestedCategoryId?: string; suggestionReason?: string }
 export interface StatementPreview { rows: ImportPreviewRow[]; readyCount: number; duplicateCount: number; invalidCount: number }
 
 export function parseDelimitedText(input: string, delimiter: string): string[][] {
@@ -72,7 +72,7 @@ export function importRowHash(date: string, amountMinorUnits: number, title: str
 
 export function previewStatementImport(
   input: string, profile: BankProfile, account: FinancialAccount, existing: FinancialTransaction[],
-  categories: FinancialCategory[] = []
+  categories: FinancialCategory[] = [], rules: CategoryRule[] = []
 ): StatementPreview {
   const table = parseDelimitedText(input, profile.delimiter)
   if (table.length < 2) throw new TypeError('Başlık ve en az bir işlem satırı gerekli.')
@@ -98,14 +98,15 @@ export function previewStatementImport(
       const amountMinorUnits = Math.abs(rawAmount)
       if (!Number.isSafeInteger(amountMinorUnits) || amountMinorUnits <= 0) throw new TypeError('Tutar sıfır veya geçersiz.')
       const hash = importRowHash(date, amountMinorUnits, title, account.id)
+      const suggestion = matchCategoryRule(title,{kind,accountId:account.id,amountMinorUnits},rules)
+      const suggestedCategoryId = suggestion && categories.some(category=>category.id===suggestion.categoryId&&category.archivedAt===null&&category.deleted_at===null) ? suggestion.categoryId : undefined
       const duplicate = existing.find(item => item.deleted_at === null && item.accountId === account.id && item.amount.currency === account.openingBalance.currency && item.amount.minorUnits === amountMinorUnits && item.kind === kind && item.occurredAt.slice(0,10) === date && normalizeTitle(item.title) === normalizeTitle(title))
-      if (duplicate || seen.has(hash)) rows.push({ rowNumber, occurredAt: localDateNoonIso(date), title, amountMinorUnits, currency: account.openingBalance.currency, kind, sourceText: cells.join(profile.delimiter), hash, status:'duplicate', reason:'Bu satır mevcut veya dosya içinde yineleniyor.', existingTransactionId: duplicate?.id })
-      else { seen.add(hash); rows.push({ rowNumber, occurredAt: localDateNoonIso(date), title, amountMinorUnits, currency: account.openingBalance.currency, kind, sourceText: cells.join(profile.delimiter), hash, status:'ready', reason:null }) }
+      if (duplicate || seen.has(hash)) rows.push({ rowNumber, occurredAt: localDateNoonIso(date), title, amountMinorUnits, currency: account.openingBalance.currency, kind, sourceText: cells.join(profile.delimiter), hash, status:'duplicate', reason:'Bu satır mevcut veya dosya içinde yineleniyor.', existingTransactionId: duplicate?.id, ...(suggestedCategoryId?{suggestedCategoryId,suggestionReason:suggestion?.reason}:{}) })
+      else { seen.add(hash); rows.push({ rowNumber, occurredAt: localDateNoonIso(date), title, amountMinorUnits, currency: account.openingBalance.currency, kind, sourceText: cells.join(profile.delimiter), hash, status:'ready', reason:null, ...(suggestedCategoryId?{suggestedCategoryId,suggestionReason:suggestion?.reason}:{}) }) }
     } catch (error) {
       rows.push({ rowNumber, occurredAt:'', title:cells[profile.columns.title] ?? '', amountMinorUnits:0, currency:account.openingBalance.currency, kind:'expense', sourceText:cells.join(profile.delimiter), hash:'invalid-'+rowNumber, status:'invalid', reason:error instanceof Error ? error.message : 'Satır okunamadı.' })
     }
   })
-  void categories
   return { rows, readyCount:rows.filter(row=>row.status==='ready').length, duplicateCount:rows.filter(row=>row.status==='duplicate').length, invalidCount:rows.filter(row=>row.status==='invalid').length }
 }
 
@@ -113,7 +114,7 @@ export function buildImportedTransactions(preview: StatementPreview, account: Fi
   if (!batchId.trim()) throw new TypeError('İçe aktarma grubu kimliği gerekli.')
   return preview.rows.filter(row=>row.status==='ready').map(row=>({
     ...newRecordMetadata(now), kind:row.kind, amount:createMoney(row.amountMinorUnits, row.currency), title:row.title,
-    categoryId:null, accountId:account.id, destinationAccountId:null, occurredAt:row.occurredAt, note:'Ekstre içe aktarma',
+    categoryId:row.suggestedCategoryId??null, accountId:account.id, destinationAccountId:null, occurredAt:row.occurredAt, note:row.suggestionReason?'Ekstre içe aktarma · '+row.suggestionReason:'Ekstre içe aktarma',
     importBatchId:batchId, importHash:row.hash
   }))
 }
