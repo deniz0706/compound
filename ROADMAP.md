@@ -211,3 +211,13 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add validation, HTTP-error, persistence, idempotency, and manual-override tests.
 - [ ] Verify the latest CI and PWA deployment workflows.
 - [ ] Add explicit stale-observation warnings and configurable freshness policy before relying on unattended refresh.
+
+
+## Implementation checkpoint — portable local backup and restore
+
+- [x] Export every IndexedDB store, including soft-deleted records and sync metadata, into a versioned JSON backup.
+- [x] Validate backup format, record metadata, financial amounts, domain rules, and account references before restore.
+- [x] Add atomic restore in replace mode and collision-safe merge mode; merge refuses duplicate IDs without overwriting existing records.
+- [x] Add Settings UI for export, file validation, merge, and explicitly confirmed replace.
+- [ ] Verify backup tests, Android build, and PWA deployment in CI.
+- [ ] Test export/import round-trip on Android and iPhone, including a backup moved between devices.
