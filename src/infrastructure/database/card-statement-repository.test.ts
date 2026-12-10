@@ -65,9 +65,23 @@ describe('IndexedDbCardStatementRepository', () => {
     await repository.reconcilePayment(statement.id, payment)
     const other = { ...statement, id: 'statement-next', closingDate: '2026-12-16', paymentDueDate: '2027-01-05', statementBalanceMinorUnits: 50000, actualMinimumPaymentMinorUnits: 10000 }
     await repository.save(other)
-    await expect(repository.reconcilePayment(other.id, payment)).rejects.toThrow('daha önce')
+    await expect(repository.reconcilePayment(other.id, payment)).rejects.toThrow('kullanılabilir tutarı')
   })
 
+
+
+  it('splits one repayment transfer across multiple statements without over-allocating it', async () => {
+    const repository = new IndexedDbCardStatementRepository()
+    await repository.save(statement)
+    await repository.reconcilePayment(statement.id, payment, 10000)
+    const other = { ...statement, id: 'statement-split', closingDate: '2026-12-16', paymentDueDate: '2027-01-05', statementBalanceMinorUnits: 50000, actualMinimumPaymentMinorUnits: 10000 }
+    await repository.save(other)
+    await repository.reconcilePayment(other.id, payment, 20000)
+    const rows = await repository.findByAccount(card.id)
+    expect(rows.find(item => item.id === statement.id)?.payments[0].amountMinorUnits).toBe(10000)
+    expect(rows.find(item => item.id === other.id)?.payments[0].amountMinorUnits).toBe(20000)
+    await expect(repository.reconcilePayment(other.id, payment, 1)).rejects.toThrow('kullanılabilir tutarı')
+  })
 
   it('undoes a statement match without deleting the underlying repayment', async () => {
     const db = await getDatabase()
