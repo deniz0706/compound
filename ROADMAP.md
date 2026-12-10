@@ -6,7 +6,7 @@
 - [ ] Confirm product naming and repository conventions.
 - [ ] Finalize requirements and financial definitions.
 - [ ] Validate shared React + TypeScript app and Capacitor Android packaging.
-- [ ] Confirm iPhone PWA installation path and test on target device.
+- [x] Confirm iPhone PWA installation path and test on target device (user verified successful use on iPhone and tablet).
 - [x] Finalize Android application ID as `com.deniz0706.compound` before the first distributed APK; keep it stable thereafter.
 - [x] Define release signing/key backup plan and monotonically increasing Android versionCode.
 - [ ] Define local/cloud data model, sync contract, currency precision, and date/time conventions.
