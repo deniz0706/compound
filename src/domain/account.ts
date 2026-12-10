@@ -11,6 +11,7 @@ export interface FinancialAccount extends RecordMetadata {
   statementClosingDay?: number | null
   paymentDueDay?: number | null
   minimumPaymentPercent?: number | null
+  archivedAt?: string | null
 }
 
 export function validateAccount(account: FinancialAccount): void {
@@ -21,16 +22,13 @@ export function validateAccount(account: FinancialAccount): void {
     }
     if (account.minimumPaymentPercent !== undefined && account.minimumPaymentPercent !== null && (!Number.isFinite(account.minimumPaymentPercent) || account.minimumPaymentPercent <= 0 || account.minimumPaymentPercent > 100)) throw new RangeError('Minimum payment percentage must be greater than 0 and at most 100.')
   }
-  if (!Number.isSafeInteger(account.openingBalance.minorUnits)) {
-    throw new RangeError('Account opening balance must use integer minor units.')
-  }
+  if (!Number.isSafeInteger(account.openingBalance.minorUnits)) throw new RangeError('Account opening balance must use integer minor units.')
+  if (account.archivedAt !== undefined && account.archivedAt !== null && !Number.isFinite(Date.parse(account.archivedAt))) throw new TypeError('Account archive timestamp is invalid.')
 }
 
 export function getNextCardPaymentDate(paymentDueDay: number, referenceDate = new Date()): string {
   if (!Number.isInteger(paymentDueDay) || paymentDueDay < 1 || paymentDueDay > 28) throw new RangeError('Payment due day must be between 1 and 28.')
-  const year = referenceDate.getFullYear()
-  const month = referenceDate.getMonth()
-  const day = referenceDate.getDate()
+  const year = referenceDate.getFullYear(), month = referenceDate.getMonth(), day = referenceDate.getDate()
   const target = new Date(year, month + (day > paymentDueDay ? 1 : 0), paymentDueDay, 12)
   return target.getFullYear() + '-' + String(target.getMonth() + 1).padStart(2, '0') + '-' + String(target.getDate()).padStart(2, '0')
 }
@@ -44,15 +42,8 @@ export function estimateMinimumCardPayment(outstandingMinorUnits: number, percen
   return estimate
 }
 
-/**
- * Account balances use a positive-liability convention for credit accounts:
- * card purchases increase the balance owed; repayments decrease it.
- * Transfers into a credit account are repayments, not deposits.
- */
-export function calculateAccountBalance(
-  account: FinancialAccount,
-  transactions: import('./transaction').FinancialTransaction[]
-): number {
+/** Account balances use a positive-liability convention for credit accounts. */
+export function calculateAccountBalance(account: FinancialAccount, transactions: import('./transaction').FinancialTransaction[]): number {
   const result = transactions.reduce((balance, transaction) => {
     if (transaction.deleted_at !== null || transaction.amount.currency !== account.openingBalance.currency) return balance
     const amount = transaction.amount.minorUnits
