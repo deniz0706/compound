@@ -57,7 +57,7 @@ describe('statement import',()=>{
    '2026-12-18;ISTANBUL OTOPARK;-120,00',
    '2026-12-19;MAAS ODEMESI;18.500,00',
    '2026-12-20;BANKA FAIZ GETIRISI;145,32'
-  ].join('\\n')
+  ].join('\n')
   const profileYmd:BankProfile={...profile,dateFormat:'yyyy-MM-dd'}
   const result=previewStatementImport(csv,profileYmd,account,[],categories,[])
   expect(result.readyCount).toBe(20)
@@ -76,7 +76,7 @@ describe('statement import',()=>{
  it('uses repeated categorized history when no explicit merchant rule exists',()=>{
   const category=createSystemCategories().find(item=>item.name==='Market'&&item.kind==='expense')!
   const history:FinancialTransaction[]=['ALFA BAKKAL POS 12345','ALFA BAKKAL POS 67890'].map((title,index)=>({id:'history-'+index,created_at:'2026-12-01T00:00:00Z',updated_at:'2026-12-01T00:00:00Z',deleted_at:null,owner_id:null,kind:'expense',amount:{minorUnits:5000,currency:'TRY'},title,categoryId:category.id,accountId:'a1',destinationAccountId:null,occurredAt:'2026-12-01T12:00:00Z',note:null}))
-  const result=previewStatementImport('Tarih;Açıklama;Tutar\\n01.12.2026;ALFA BAKKAL POS 99887;-50,00',profile,account,[],[category],[],history)
+  const result=previewStatementImport('Tarih;Açıklama;Tutar\n01.12.2026;ALFA BAKKAL POS 99887;-50,00',profile,account,[],[category],[],history)
   expect(result.rows[0].suggestedCategoryId).toBe(category.id)
   expect(result.rows[0].suggestionReason).toContain('benzer işlemde')
  })
