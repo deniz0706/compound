@@ -7,7 +7,7 @@ import { createMoney, type CurrencyCode } from './money'
 import { newRecordMetadata } from './record'
 
 export interface StatementColumnMap { date: number; title: number; amount: number; kind?: number; balance?: number }
-export interface BankProfile { id: string; name: string; delimiter: ',' | ';' | '\\t'; columns: StatementColumnMap; dateFormat: 'dd.MM.yyyy' | 'yyyy-MM-dd'; amountConvention: 'signed' | 'separate-kind' }
+export interface BankProfile { id: string; name: string; delimiter: ',' | ';' | '\t'; columns: StatementColumnMap; dateFormat: 'dd.MM.yyyy' | 'yyyy-MM-dd'; amountConvention: 'signed' | 'separate-kind' }
 export interface ParsedStatementRow { rowNumber: number; occurredAt: string; title: string; amountMinorUnits: number; currency: CurrencyCode; kind: TransactionKind; sourceText: string; hash: string }
 export interface ImportPreviewRow extends ParsedStatementRow { status: 'ready' | 'duplicate' | 'invalid'; reason: string | null; existingTransactionId?: string }
 export interface StatementPreview { rows: ImportPreviewRow[]; readyCount: number; duplicateCount: number; invalidCount: number }
@@ -20,8 +20,8 @@ export function parseDelimitedText(input: string, delimiter: string): string[][]
     if (char === '"') {
       if (quoted && input[i + 1] === '"') { cell += '"'; i += 1 } else quoted = !quoted
     } else if (!quoted && char === delimiter) { row.push(cell.trim()); cell = '' }
-    else if (!quoted && (char === '\\n' || char === '\\r')) {
-      if (char === '\\r' && input[i + 1] === '\\n') i += 1
+    else if (!quoted && (char === '\n' || char === '\r')) {
+      if (char === '\r' && input[i + 1] === '\n') i += 1
       row.push(cell.trim()); cell = ''
       if (row.some(value => value !== '')) rows.push(row)
       row = []
@@ -33,14 +33,14 @@ export function parseDelimitedText(input: string, delimiter: string): string[][]
 }
 
 export function parseBankAmount(input: string): number {
-  let value = input.trim().replace(/[₺$€\\s]/g, '')
+  let value = input.trim().replace(/[₺$€\s]/g, '')
   let negative = false
-  if (/^\\(.*\\)$/.test(value)) { negative = true; value = value.slice(1, -1) }
+  if (/^\(.*\)$/.test(value)) { negative = true; value = value.slice(1, -1) }
   if (value.startsWith('-')) { negative = true; value = value.slice(1) }
   value = value.replace(/[^0-9,.-]/g, '')
-  if (value.includes(',') && value.includes('.')) value = value.lastIndexOf(',') > value.lastIndexOf('.') ? value.replace(/\\./g, '').replace(',', '.') : value.replace(/,/g, '')
+  if (value.includes(',') && value.includes('.')) value = value.lastIndexOf(',') > value.lastIndexOf('.') ? value.replace(/\./g, '').replace(',', '.') : value.replace(/,/g, '')
   else if (value.includes(',')) value = value.replace(',', '.')
-  const match = /^(\\d+)(?:\\.(\\d{1,2}))?$/.exec(value)
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value)
   if (!match) throw new TypeError('Banka tutarı okunamadı: ' + input)
   const minor = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0') || '0')
   if (minor > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Banka tutarı güvenli sınırı aşıyor.')
@@ -50,11 +50,11 @@ export function parseBankAmount(input: string): number {
 export function parseBankDate(input: string, format: BankProfile['dateFormat']): string {
   let year: number, month: number, day: number
   if (format === 'dd.MM.yyyy') {
-    const match = /^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/.exec(input.trim())
+    const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(input.trim())
     if (!match) throw new TypeError('Tarih gg.aa.yyyy biçiminde değil.')
     day = Number(match[1]); month = Number(match[2]); year = Number(match[3])
   } else {
-    const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(input.trim())
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim())
     if (!match) throw new TypeError('Tarih yyyy-aa-gg biçiminde değil.')
     year = Number(match[1]); month = Number(match[2]); day = Number(match[3])
   }
