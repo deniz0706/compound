@@ -7,7 +7,7 @@ import type { FinancialObligation } from '../../domain/obligation'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
 import { calculateNetWorthHistory, calculateSavingsRate } from '../../domain/analytics'
 import { calculateConsolidatedNetWorth } from '../../domain/consolidated-net-worth'
-import { calculateSpendableByCurrency } from '../../domain/obligation'
+import { calculateRecurringSoftReservations, calculateSpendableByCurrency } from '../../domain/obligation'
 import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
 import { createMoney } from '../../domain/money'
 import { localDateString, localMonthKey } from '../../domain/date'
@@ -26,12 +26,18 @@ export function useDashboardMetrics(
     const totalCardDebt = accounts
       .filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY')
       .reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
+    const reserveThrough = new Date()
+    reserveThrough.setDate(reserveThrough.getDate() + 30)
+    const reserveThroughKey = localDateString(reserveThrough)
+    const reserveOccurrences = forecastRecurringOccurrences(recurringItems, todayKey, reserveThroughKey)
+    const recurringReservations = calculateRecurringSoftReservations(reserveOccurrences, obligations, accounts, todayKey, reserveThroughKey)
     const spendablePositions = calculateSpendableByCurrency(
       accounts.filter(account => account.type !== 'credit').map(account => ({
         currency: account.openingBalance.currency,
         minorUnits: calculateAccountBalance(account, transactions)
       })),
-      obligations
+      obligations,
+      recurringReservations
     )
     const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
     const monthPrefix = localMonthKey()
