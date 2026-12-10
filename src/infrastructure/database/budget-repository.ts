@@ -1,13 +1,14 @@
 import type { CategoryBudget } from '../../domain/budget'
 import { validateBudget } from '../../domain/budget'
 import { markDeleted } from '../../domain/record'
+import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbBudgetRepository {
   async save(budget: CategoryBudget): Promise<void> {
     validateBudget(budget)
     const database = await getDatabase()
-    await database.put('budgets', budget)
+    await persistLocalMutation('budgets', budget)
   }
 
   async findActive(): Promise<CategoryBudget[]> {
