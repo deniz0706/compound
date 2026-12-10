@@ -102,7 +102,8 @@ begin
   if p_operation_id is null or p_record_id is null or p_payload is null
      or jsonb_typeof(p_payload) <> 'object'
      or p_payload ->> 'id' is distinct from p_record_id::text
-     or nullif(p_payload ->> 'updated_at', '')::timestamptz is distinct from p_updated_at then
+     or nullif(p_payload ->> 'updated_at', '')::timestamptz is distinct from p_updated_at
+     or nullif(p_payload ->> 'deleted_at', '')::timestamptz is distinct from p_deleted_at then
     raise exception 'Mutation envelope and payload do not match.' using errcode = '22023';
   end if;
 
