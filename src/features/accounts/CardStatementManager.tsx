@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
+import { newRecordMetadata } from '../../domain/record'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
-import type { CardStatementRecord } from '../../domain/card-statement-record'
+import type { CardStatementDebtKind, CardStatementRecord } from '../../domain/card-statement-record'
 import { calculateCardStatementBalance } from '../../domain/card-statement'
 import { getCardStatementPaidMinorUnits, getCardStatementRemainingMinorUnits } from '../../domain/card-statement-record'
 import { IndexedDbCardStatementRepository } from '../../infrastructure/database/card-statement-repository'
@@ -25,6 +26,7 @@ export function CardStatementManager({ account, transactions }: Props) {
   const [message, setMessage] = useState('')
   const [selectedPayments, setSelectedPayments] = useState<Record<string, string>>({})
   const [selectedPaymentAmounts, setSelectedPaymentAmounts] = useState<Record<string, string>>({})
+  const [otherDebtDrafts, setOtherDebtDrafts] = useState<Record<string, { title: string; kind: CardStatementDebtKind; amount: string }>>({})
 
   async function reload() {
     setStatements(await repository.findByAccount(account.id))
@@ -117,6 +119,59 @@ export function CardStatementManager({ account, transactions }: Props) {
     }
   }
 
+  function updateOtherDebtDraft(statementId: string, patch: Partial<{ title: string; kind: CardStatementDebtKind; amount: string }>) {
+    setOtherDebtDrafts(current => ({
+      ...current,
+      [statementId]: { title: '', kind: 'other', amount: '', ...current[statementId], ...patch }
+    }))
+  }
+
+  async function addOtherDebt(statement: CardStatementRecord) {
+    const draft = otherDebtDrafts[statement.id] ?? { title: '', kind: 'other' as const, amount: '' }
+    setBusy(true)
+    setMessage('')
+    try {
+      const amount = parseMoneyInput(draft.amount, statement.currency)
+      if (!draft.title.trim()) throw new TypeError('Borç kalemi için açıklama gerekli.')
+      if (amount.minorUnits <= 0) throw new TypeError('Borç kalemi tutarı sıfırdan büyük olmalı.')
+      await repository.save({
+        ...statement,
+        otherDebtItems: [...(statement.otherDebtItems ?? []), {
+          id: newRecordMetadata().id,
+          title: draft.title.trim(),
+          kind: draft.kind,
+          amountMinorUnits: amount.minorUnits
+        }],
+        updated_at: new Date().toISOString()
+      })
+      updateOtherDebtDraft(statement.id, { title: '', amount: '' })
+      await reload()
+      setMessage('Diğer kart borcu ekstre toplamının içindeki kalem olarak kaydedildi.')
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'Borç kalemi kaydedilemedi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeOtherDebt(statement: CardStatementRecord, itemId: string) {
+    setBusy(true)
+    setMessage('')
+    try {
+      await repository.save({
+        ...statement,
+        otherDebtItems: (statement.otherDebtItems ?? []).filter(item => item.id !== itemId),
+        updated_at: new Date().toISOString()
+      })
+      await reload()
+      setMessage('Borç kalemi kaldırıldı; banka ekstresinin toplam tutarı değişmedi.')
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'Borç kalemi kaldırılamadı.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <section className="card-statement-manager">
     <details>
       <summary>Gerçek ekstre kaydı ve ödeme mutabakatı</summary>
@@ -148,6 +203,23 @@ export function CardStatementManager({ account, transactions }: Props) {
             <span>Asgari için kalan <b>{formatMoney(createMoney(Math.max(0, statement.actualMinimumPaymentMinorUnits - paid), statement.currency))}</b></span>
             <span>COMPOUND defter bakiyesi <b>{formatMoney(createMoney(Math.abs(ledgerBalance), statement.currency))}</b></span>
             <span>Banka–defter farkı <b>{balanceDifference === 0 ? 'Uyumlu' : (balanceDifference > 0 ? '+' : '−') + formatMoney(createMoney(Math.abs(balanceDifference), statement.currency))}</b></span>
+          </div>
+          <div className="card-statement-debts">
+            <b>Ekstre içindeki diğer borç kalemleri</b>
+            <small>Bu kalemler bankanın bildirdiği ekstre borcunun içindedir; toplam borca ikinci kez eklenmez.</small>
+            {(statement.otherDebtItems ?? []).map(item => <div className="card-statement-payment" key={item.id}>
+              <small>{item.title} · {item.kind === 'installment' ? 'Taksit' : item.kind === 'cash-advance' ? 'Nakit avans' : item.kind === 'fee' ? 'Ücret' : item.kind === 'interest' ? 'Faiz' : 'Diğer'} · {formatMoney(createMoney(item.amountMinorUnits, statement.currency))}</small>
+              <button type="button" className="subtle-button" disabled={busy} onClick={() => void removeOtherDebt(statement, item.id)}>Kaldır</button>
+            </div>)}
+            <small>Kalemlendirilmemiş ekstre bakiyesi: {formatMoney(createMoney(statement.statementBalanceMinorUnits - (statement.otherDebtItems ?? []).reduce((sum, item) => sum + item.amountMinorUnits, 0), statement.currency))}</small>
+            <div className="card-statement-reconcile">
+              <input aria-label="Diğer borç açıklaması" placeholder="Örn. Nakit avans" value={(otherDebtDrafts[statement.id] ?? { title: '', kind: 'other' as const, amount: '' }).title} onChange={event => updateOtherDebtDraft(statement.id, { title: event.target.value })} />
+              <select aria-label="Borç türü" value={(otherDebtDrafts[statement.id] ?? { title: '', kind: 'other' as const, amount: '' }).kind} onChange={event => updateOtherDebtDraft(statement.id, { kind: event.target.value as CardStatementDebtKind })}>
+                <option value="installment">Taksit</option><option value="cash-advance">Nakit avans</option><option value="fee">Ücret</option><option value="interest">Faiz</option><option value="other">Diğer</option>
+              </select>
+              <input inputMode="decimal" aria-label="Diğer borç tutarı" placeholder="Tutar" value={(otherDebtDrafts[statement.id] ?? { title: '', kind: 'other' as const, amount: '' }).amount} onChange={event => updateOtherDebtDraft(statement.id, { amount: event.target.value })} />
+              <button type="button" className="secondary-button" disabled={busy || !(otherDebtDrafts[statement.id]?.title.trim()) || !(otherDebtDrafts[statement.id]?.amount)} onClick={() => void addOtherDebt(statement)}>Borç kalemi ekle</button>
+            </div>
           </div>
           {statement.payments.map(payment => {
             const tx = transactions.find(item => item.id === payment.transactionId)
