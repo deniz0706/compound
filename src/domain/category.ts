@@ -79,6 +79,8 @@ export function validateCategory(category: FinancialCategory, categories: Financ
   const name = category.name.trim()
   if (name.length < 2 || name.length > 32) throw new TypeError('Kategori adı 2–32 karakter olmalı.')
   if (category.kind !== 'income' && category.kind !== 'expense') throw new TypeError('Geçersiz kategori türü.')
+  if (category.parentId !== null && typeof category.parentId !== 'string') throw new TypeError('Üst kategori kimliği geçersiz.')
+  if (typeof category.isSystem !== 'boolean') throw new TypeError('Sistem kategorisi işareti geçersiz.')
   if (category.parentId === category.id) throw new TypeError('Kategori kendisinin alt kategorisi olamaz.')
   if (category.parentId) {
     const parent = categories.find(item => item.id === category.parentId && item.deleted_at === null && (category.archivedAt !== null || item.archivedAt === null))
