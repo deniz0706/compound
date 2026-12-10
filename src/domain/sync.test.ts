@@ -29,18 +29,28 @@ describe('resolveSyncMutation', () => {
   })
 
   it('pushes an edit when the remote version still matches the edit base', () => {
-    const remote: RemoteSyncSnapshot<TestRecord> = { revision: 4, record: base }
+    const remote: RemoteSyncSnapshot<TestRecord> = { revision: 4, lastOperationId: null, record: base }
     expect(resolveSyncMutation(mutation, remote)).toEqual({ kind: 'push', mutation })
   })
 
   it('recognizes a mutation already applied remotely', () => {
-    const remote: RemoteSyncSnapshot<TestRecord> = { revision: 5, record: local }
+    const remote: RemoteSyncSnapshot<TestRecord> = { revision: 5, lastOperationId: mutation.operationId, record: local }
     expect(resolveSyncMutation(mutation, remote)).toEqual({ kind: 'already-applied', revision: 5 })
+  })
+
+  it('does not mistake a coincidentally equal timestamp for an acknowledged operation', () => {
+    const remote: RemoteSyncSnapshot<TestRecord> = {
+      revision: 5,
+      lastOperationId: 'different-operation',
+      record: local
+    }
+    expect(resolveSyncMutation(mutation, remote).kind).toBe('conflict')
   })
 
   it('preserves both versions when both devices changed the same record', () => {
     const remote: RemoteSyncSnapshot<TestRecord> = {
       revision: 6,
+      lastOperationId: 'other-operation',
       record: { ...base, updated_at: '2026-12-10T08:30:00.000Z', amount: 110 }
     }
     const result = resolveSyncMutation(mutation, remote, new Date('2026-12-10T10:00:00.000Z'))
@@ -57,6 +67,6 @@ describe('resolveSyncMutation', () => {
 
   it('rejects mismatched IDs and invalid remote revisions', () => {
     expect(() => resolveSyncMutation({ ...mutation, recordId: 'other' }, null)).toThrow()
-    expect(() => resolveSyncMutation(mutation, { revision: 0, record: base })).toThrow()
+    expect(() => resolveSyncMutation(mutation, { revision: 0, lastOperationId: null, record: base })).toThrow()
   })
 })
