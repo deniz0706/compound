@@ -77,6 +77,15 @@ export function buildCashflowForecast(input:{
  const occurrences:RecurringForecastOccurrence[]=forecastRecurringOccurrences(input.recurring,start,end)
  const events:CashflowEvent[]=[]
  for(const occurrence of occurrences){
+  const representedByObligation = occurrence.kind === 'expense' && input.obligations.some(item =>
+   item.deleted_at === null && item.status === 'pending' &&
+   item.dueOn === occurrence.dueOn &&
+   item.amount.currency === occurrence.amount.currency &&
+   item.amount.minorUnits === occurrence.amount.minorUnits &&
+   (item.accountId === null || item.accountId === occurrence.accountId) &&
+   normalizeTitle(item.title) === normalizeTitle(occurrence.title)
+  )
+  if(representedByObligation)continue
   const account=input.accounts.find(item=>item.id===occurrence.accountId)
   if(!account||account.archivedAt!=null||account.deleted_at!==null)continue
   if(occurrence.kind==='transfer'){
