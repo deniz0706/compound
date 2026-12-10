@@ -3,11 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openDB } from 'idb'
 import { closeDatabaseForTests, getDatabase } from './db'
 
+const MIGRATION_DATABASE = 'compound-migration-test'
+
 describe('IndexedDB v11 migration', () => {
   beforeAll(async () => {
     await closeDatabaseForTests()
     await new Promise<void>(resolve => {
-      const request = indexedDB.deleteDatabase('compound-local')
+      const request = indexedDB.deleteDatabase(MIGRATION_DATABASE)
       request.onsuccess = () => resolve()
       request.onerror = () => resolve()
       request.onblocked = () => resolve()
@@ -25,7 +27,7 @@ describe('IndexedDB v11 migration', () => {
   })
 
   it('preserves v9 financial records and creates sync stores', async () => {
-    const legacy = await openDB('compound-local', 9, {
+    const legacy = await openDB(MIGRATION_DATABASE, 9, {
       upgrade(database) {
         const transactions = database.createObjectStore('transactions', { keyPath: 'id' })
         transactions.createIndex('by-updated-at', 'updated_at')
@@ -65,7 +67,7 @@ describe('IndexedDB v11 migration', () => {
     })
     legacy.close()
 
-    const upgraded = await getDatabase()
+    const upgraded = await getDatabase(MIGRATION_DATABASE)
     expect(upgraded.version).toBe(11)
     expect(upgraded.objectStoreNames.contains('syncOutbox')).toBe(true)
     expect(upgraded.objectStoreNames.contains('syncConflicts')).toBe(true)
