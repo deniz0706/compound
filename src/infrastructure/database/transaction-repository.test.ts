@@ -24,7 +24,7 @@ describe('IndexedDbTransactionRepository', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions','syncOutbox'], 'readwrite')
+    const tx = db.transaction(['accounts','categories','transactions','syncOutbox'], 'readwrite')
     await tx.objectStore('accounts').clear()
     await tx.objectStore('categories').clear()
     await tx.objectStore('transactions').clear()
