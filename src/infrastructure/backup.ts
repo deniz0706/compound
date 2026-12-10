@@ -246,7 +246,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   const statementRows = validateRows<CardStatementRecord>(data.cardStatements, 'Kart ekstresi', validateCardStatementRecord)
   const transactionMap = new Map((data.transactions as FinancialTransaction[]).map(item => [item.id, item]))
   const statementKeys = new Set<string>()
-  const reconciledPaymentIds = new Set<string>()
+  const reconciledPaymentAmounts = new Map<string, number>()
   for (const statement of statementRows) {
     const account = accountMap.get(statement.accountId)
     if (!account || (statement.deleted_at === null && account.deleted_at !== null) || account.type !== 'credit' || account.openingBalance.currency !== statement.currency) throw new TypeError('Kart ekstresi hesabı yedekte bulunamadı veya para birimi uyuşmuyor.')
@@ -258,8 +258,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     for (const payment of statement.payments) {
       const ledger = transactionMap.get(payment.transactionId)
       if (!ledger || (statement.deleted_at === null && ledger.deleted_at !== null) || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt) throw new TypeError('Kart ekstresi geri ödeme mutabakatı yedekteki defter işlemiyle uyuşmuyor.')
-      if (statement.deleted_at === null && reconciledPaymentIds.has(payment.transactionId)) throw new TypeError('Yedekte bir geri ödeme birden fazla aktif ekstreyle mutabık kılınmış.')
-      if (statement.deleted_at === null) reconciledPaymentIds.add(payment.transactionId)
+      if (statement.deleted_at === null) reconciledPaymentAmounts.set(payment.transactionId, (reconciledPaymentAmounts.get(payment.transactionId) ?? 0) + payment.amountMinorUnits)
     }
   }
   const ruleIds = new Set<string>()
