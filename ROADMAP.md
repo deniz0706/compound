@@ -254,3 +254,17 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add a regression test for duplicate monthly budgets.
 - [ ] Test the audit and backup/restore flows on physical Android and iPhone devices.
 - [ ] Add safe, user-confirmed repair suggestions; never auto-repair financial records.
+
+
+## Implementation checkpoint — conflict-safe sync policy prototype — 2026-12-10
+
+- [x] Define pending mutation envelope with stable operation ID, record identity, base version timestamp, and local snapshot.
+- [x] Permit push only when the remote version still matches the local edit's base version.
+- [x] Treat a matching remote local-version timestamp as an idempotently applied mutation.
+- [x] Preserve local and remote snapshots as an explicit conflict when both sides changed.
+- [x] Treat a missing remote record after an existing base version as a conflict, not an implicit recreate.
+- [x] Add pure domain tests for create, safe update, already-applied retry, concurrent edit, missing remote record, and invalid envelope.
+- [ ] Build durable IndexedDB outbox and conflict store with atomic local writes.
+- [ ] Design Supabase schema, RPC/edge validation, RLS policies, and two-user authorization tests.
+- [ ] Connect authentication and cloud transport only after a Supabase project is configured.
+- [ ] Test offline edits, retries, conflict review, and Android/iPhone convergence.
