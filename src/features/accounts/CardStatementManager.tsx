@@ -94,6 +94,21 @@ export function CardStatementManager({ account, transactions }: Props) {
     }
   }
 
+
+  async function unreconcile(statement: CardStatementRecord, transactionId: string) {
+    setBusy(true)
+    setMessage('')
+    try {
+      await repository.unreconcilePayment(statement.id, transactionId)
+      await reload()
+      setMessage('Ekstre eşleşmesi kaldırıldı. Geri ödeme işlemi hesap defterinde duruyor.')
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'Ekstre eşleşmesi kaldırılamadı.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <section className="card-statement-manager">
     <details>
       <summary>Gerçek ekstre kaydı ve ödeme mutabakatı</summary>
@@ -124,7 +139,7 @@ export function CardStatementManager({ account, transactions }: Props) {
           </div>
           {statement.payments.map(payment => {
             const tx = transactions.find(item => item.id === payment.transactionId)
-            return <small key={payment.transactionId}>✓ {tx?.title ?? 'Geri ödeme'} · {payment.paidAt.slice(0, 10)} · {formatMoney(createMoney(payment.amountMinorUnits, statement.currency))}</small>
+            return <div className="card-statement-payment" key={payment.transactionId}><small>✓ {tx?.title ?? 'Geri ödeme'} · {payment.paidAt.slice(0, 10)} · {formatMoney(createMoney(payment.amountMinorUnits, statement.currency))}</small><button type="button" className="subtle-button" disabled={busy} onClick={() => void unreconcile(statement, payment.transactionId)}>Eşleşmeyi kaldır</button></div>
           })}
           {remaining > 0 && choices.length > 0 && <div className="card-statement-reconcile">
             <select value={selectedPayments[statement.id] ?? ''} onChange={event => setSelectedPayments(current => ({ ...current, [statement.id]: event.target.value }))}>
