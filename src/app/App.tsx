@@ -960,7 +960,7 @@ function App() {
           {loading ? <div className="panel-card loading-panel">Yerel finans verileri yükleniyor…</div> : null}
 
           {tab === 'overview' && !loading && <OverviewPanel
-            metrics={{consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions, monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate, netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable}}
+            metrics={{consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions, monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate, netWorthHistory, forecastRows, forecastTotals, cashflowForecast, nextIncome, dailySpendable}}
             accounts={accounts}
             transactions={transactions}
             capitalGoals={capitalGoals}
