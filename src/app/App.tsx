@@ -4,7 +4,7 @@ import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, t
 import { newRecordMetadata } from '../domain/record'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
-import type { RecurringTransaction, RecurringFrequency } from '../domain/recurring-transaction'
+import { forecastRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, calculateCapitalGoalHistory, calculateRequiredMonthlyContribution, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
@@ -175,6 +175,15 @@ function App() {
       return matchesSearch && matchesKind && matchesAccount
     })
   }, [transactions, accounts, transactionSearch, transactionKindFilter, transactionAccountFilter])
+  const forecastStart = new Date()
+  const forecastEnd = new Date(forecastStart)
+  forecastEnd.setDate(forecastEnd.getDate() + 90)
+  const forecastRows = forecastRecurringOccurrences(recurringItems, forecastStart.toISOString().slice(0, 10), forecastEnd.toISOString().slice(0, 10))
+  const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
+    currency,
+    income: forecastRows.filter(row => row.kind === 'income' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0),
+    expense: forecastRows.filter(row => row.kind === 'expense' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0)
+  })).filter(row => row.income > 0 || row.expense > 0)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
 
   async function saveAccount(event: FormEvent<HTMLFormElement>) {
@@ -604,6 +613,12 @@ function App() {
               <button className="primary-button" onClick={() => { setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? ''); setRecurringKind('expense'); setRecurringCategory(''); setRecurringFrequency('monthly'); setRecurringInterval('1'); setRecurringStartDate(new Date().toISOString().slice(0, 10)); setRecurringEndDate(''); setShowRecurringForm(value => !value) }}><Plus size={16}/> Şablon ekle</button>
             </div>
             <div className="budget-note">Vade geldiğinde “İşleme dönüştür” ile onaylarsın. Otomatik para hareketi oluşturulmaz; eski dönemler tek tek işlenir veya atlanır.</div>
+            <section className="budget-summary recurring-forecast">
+              <div><span>Önümüzdeki 90 gün</span><b>{forecastRows.length} planlı vade</b></div>
+              {forecastTotals.map(total => <div key={total.currency}><span>{total.currency} · Beklenen gelir / gider</span><b className="amount-positive">{formatMoney(createMoney(total.income, total.currency as CurrencyCode))}</b><b className="amount-negative">{formatMoney(createMoney(total.expense, total.currency as CurrencyCode))}</b></div>)}
+              {!forecastTotals.length && <div><span>Henüz tahmin oluşturacak aktif kayıt yok.</span></div>}
+            </section>
+            <div className="budget-note">Bu tahmin yalnızca aktif şablonlardan hesaplanır; mevcut bakiyeye eklenmez ve ödeme rezervasyonu oluşturmaz. Gerçekleşen tutarları vadesinde onaylayarak işlemlere aktar.</div>
             {showRecurringForm && <form className="entry-form" onSubmit={saveRecurring}>
               <div className="form-heading"><div><h3>{editingRecurringId ? 'Tekrarlayan kaydı düzenle' : 'Yeni tekrarlayan kayıt'}</h3><p>Gelir veya gider tekrarını tanımla.</p></div><button type="button" className="icon-button" onClick={() => {setShowRecurringForm(false);setEditingRecurringId(null)}}><X size={17}/></button></div>
               <div className="kind-switch">
