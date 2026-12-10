@@ -10,6 +10,7 @@ import { validateRecurringTransaction, type RecurringTransaction } from '../doma
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
 import { BACKUP_STORES, type BackupStoreName } from './backup'
 import { validateCardStatementRecord, type CardStatementRecord } from '../domain/card-statement-record'
+import { localDateString } from '../domain/date'
 
 export interface DataAuditIssue {
   severity: 'error' | 'warning'
@@ -162,6 +163,36 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   for (const [transactionId, allocated] of reconciledPayments) {
     const ledger = transactions.find(item => item.id === transactionId && item.deleted_at === null)
     if (ledger && allocated > ledger.amount.minorUnits) add('error', 'overallocated-card-payment', 'cardStatements', transactionId, 'Ekstrelerle mutabık kılınan toplam geri ödeme, defter transferi tutarını aşıyor.')
+  }
+
+  const installmentPaymentAmounts = new Map<string, number>()
+  for (const purchase of active<FinancialTransaction>('transactions')) {
+    if (!purchase.installmentPlan) continue
+    const card = accountById.get(purchase.accountId)
+    if (!card || card.type !== 'credit' || card.archivedAt != null) {
+      add('error', 'invalid-installment-card', 'transactions', purchase.id, 'Taksit planı etkin bir kredi kartı hesabına bağlı değil.')
+      continue
+    }
+    for (const part of purchase.installmentPlan.installments) {
+      for (const allocation of part.payments ?? []) {
+        const ledger = transactions.find(item => item.id === allocation.transactionId && item.deleted_at === null)
+        const source = ledger ? accountById.get(ledger.accountId) : undefined
+        let paymentDate = ''
+        try { if (ledger) paymentDate = localDateString(new Date(ledger.occurredAt)) } catch { /* Invalid dates are reported below. */ }
+        if (!ledger || ledger.kind !== 'transfer' || ledger.destinationAccountId !== card.id ||
+            ledger.amount.currency !== purchase.amount.currency || ledger.occurredAt !== allocation.paidAt ||
+            !source || source.deleted_at !== null || source.archivedAt != null || source.type === 'credit' ||
+            source.openingBalance.currency !== purchase.amount.currency || !paymentDate || paymentDate < part.dueOn) {
+          add('error', 'invalid-installment-payment', 'transactions', purchase.id, 'Taksit eşleştirmesi aynı karta yapılmış geçerli bir geri ödeme transferine bağlı değil.')
+          continue
+        }
+        const total = (installmentPaymentAmounts.get(allocation.transactionId) ?? 0) + allocation.amountMinorUnits
+        if (!Number.isSafeInteger(total) || total > ledger.amount.minorUnits) {
+          add('error', 'overallocated-installment-payment', 'transactions', purchase.id, 'Bir geri ödeme transferine ayrılan taksit eşleştirmeleri transfer tutarını aşıyor.')
+        }
+        installmentPaymentAmounts.set(allocation.transactionId, total)
+      }
+    }
   }
 
   const rateKeys = new Set<string>()
