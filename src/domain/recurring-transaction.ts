@@ -62,7 +62,7 @@ export function forecastRecurringOccurrences(templates: RecurringTransaction[], 
     while (current.nextDueOn <= throughDate && iterations < 520) {
       if (current.nextDueOn >= fromDate) results.push({ templateId: template.id, title: template.title, kind: template.kind, amount: template.amount, accountId: template.accountId, destinationAccountId: template.destinationAccountId ?? null, dueOn: current.nextDueOn })
       const next = advanceRecurringTemplate(current)
-      if (next.nextDueOn <= current.nextDueOn) throw new Error('Recurring schedule did not advance.')
+      if (next.status !== 'completed' && next.nextDueOn <= current.nextDueOn) throw new Error('Recurring schedule did not advance.')
       current = next
       if (current.status === 'completed') break
       iterations += 1
@@ -93,7 +93,7 @@ export function getDueRecurringOccurrences(
         destinationAccountId: template.destinationAccountId ?? null, dueOn: current.nextDueOn
       })
       const next = advanceRecurringTemplate(current)
-      if (next.nextDueOn <= current.nextDueOn) throw new Error('Recurring schedule did not advance.')
+      if (next.status !== 'completed' && next.nextDueOn <= current.nextDueOn) throw new Error('Recurring schedule did not advance.')
       current = next
       count += 1
       if (current.status === 'completed') break
