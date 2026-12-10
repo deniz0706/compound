@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { fetchFrankfurterReferenceRates, parseFrankfurterRows } from './frankfurter-provider'
 
 describe('parseFrankfurterRows', () => {
@@ -21,15 +21,19 @@ describe('parseFrankfurterRows', () => {
   })
 
   it('fetches only requested quotes and reports HTTP failures', async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify([
-      { date: '2026-12-09', base: 'TRY', quote: 'USD', rate: 0.028 }
-    ]), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-    const rows = await fetchFrankfurterReferenceRates('TRY', ['TRY', 'USD'], fetcher as typeof fetch)
+    let requestedUrl = ''
+    const fetcher: typeof fetch = async input => {
+      requestedUrl = String(input)
+      return new Response(JSON.stringify([
+        { date: '2026-12-09', base: 'TRY', quote: 'USD', rate: 0.028 }
+      ]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    const rows = await fetchFrankfurterReferenceRates('TRY', ['TRY', 'USD'], fetcher)
     expect(rows).toHaveLength(1)
-    expect(fetcher.mock.calls[0][0]).toContain('base=TRY')
-    expect(fetcher.mock.calls[0][0]).toContain('providers=ECB')
+    expect(requestedUrl).toContain('base=TRY')
+    expect(requestedUrl).toContain('providers=ECB')
 
-    const failed = vi.fn(async () => new Response('', { status: 503 }))
-    await expect(fetchFrankfurterReferenceRates('TRY', ['USD'], failed as typeof fetch)).rejects.toThrow('HTTP 503')
+    const failed: typeof fetch = async () => new Response('', { status: 503 })
+    await expect(fetchFrankfurterReferenceRates('TRY', ['USD'], failed)).rejects.toThrow('HTTP 503')
   })
 })
