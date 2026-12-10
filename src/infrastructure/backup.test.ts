@@ -61,6 +61,10 @@ describe('compound backup', () => {
         ...newRecordMetadata(), kind: 'expense' as const, amount: createMoney(1000, 'TRY'),
         title: 'Mama', categoryId: 'Evcil hayvan', accountId: account.id,
         destinationAccountId: null, occurredAt: '2026-12-10T10:00:00.000Z', note: null
+      }, {
+        ...newRecordMetadata(), kind: 'expense' as const, amount: createMoney(2000, 'TRY'),
+        title: 'Eski kayıt', categoryId: 'Eski etiket', accountId: account.id,
+        destinationAccountId: null, occurredAt: '2026-12-10T11:00:00.000Z', note: null
       }]
     }
     const legacy = { ...current, formatVersion: 2, databaseVersion: 10, data: legacyData }
@@ -68,6 +72,8 @@ describe('compound backup', () => {
     const custom = validated.data.categories.find(row => (row as { name: string }).name === 'Evcil hayvan') as { id: string; color: string; isSystem: boolean }
     expect(custom).toMatchObject({ id: 'legacy-custom-category', color: '#9299A3', isSystem: false })
     expect((validated.data.transactions[0] as { categoryId: string }).categoryId).toBe(custom.id)
+    const fallback = validated.data.categories.find(row => (row as { name: string }).name === 'Eski etiket') as { id: string }
+    expect((validated.data.transactions[1] as { categoryId: string }).categoryId).toBe(fallback.id)
     expect(validated.data.categories.some(row => (row as { name: string; isSystem: boolean }).name === 'Market' && (row as { isSystem: boolean }).isSystem)).toBe(true)
     expect(validated.formatVersion).toBe(3)
   })
