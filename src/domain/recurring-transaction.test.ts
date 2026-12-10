@@ -46,3 +46,13 @@ describe('recurring cash-flow forecast',()=> {
  })
  it('rejects an inverted forecast range',()=> { expect(()=>forecastRecurringOccurrences([base],'2027-05-01','2027-04-01')).toThrow() })
 })
+
+describe('one-time income forecasts', () => {
+ it('forecasts one expected income once and completes its template after advancement', () => {
+  const oneTime = { ...base, kind: 'income' as const, categoryId: null, frequency: 'once' as const, nextDueOn: '2027-02-12', autoPost: false }
+  expect(forecastRecurringOccurrences([oneTime], '2027-01-01', '2027-12-31').map(row => row.dueOn)).toEqual(['2027-02-12'])
+  expect(advanceRecurringTemplate(oneTime).status).toBe('completed')
+  expect(getDueRecurringOccurrences([{ ...oneTime, autoPost: true }], '2027-02-12')).toHaveLength(1)
+  expect(getDueRecurringOccurrences([{ ...oneTime, autoPost: true, status: 'completed' }], '2027-02-12')).toHaveLength(0)
+ })
+})
