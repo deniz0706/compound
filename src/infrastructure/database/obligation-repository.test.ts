@@ -17,9 +17,10 @@ describe('IndexedDbObligationRepository', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','obligations'], 'readwrite')
+    const tx = db.transaction(['accounts','obligations','syncOutbox'], 'readwrite')
     await tx.objectStore('accounts').clear()
     await tx.objectStore('obligations').clear()
+    await tx.objectStore('syncOutbox').clear()
     await tx.done
   })
 
@@ -28,6 +29,8 @@ describe('IndexedDbObligationRepository', () => {
     await repository.save(obligation)
     await repository.save({ ...obligation, id: 'obligation-2', title: 'Elektrik', dueOn: '2026-12-10' })
     expect((await repository.findActive()).map(item => item.title)).toEqual(['Elektrik', 'Kira'])
+    const db = await getDatabase()
+    expect(await db.getAll('syncOutbox')).toHaveLength(2)
   })
 
   it('requires a linked account to exist and use the same currency', async () => {
@@ -49,5 +52,7 @@ describe('IndexedDbObligationRepository', () => {
     await repository.save(obligation)
     await repository.softDelete(obligation.id, new Date('2026-12-09T11:00:00.000Z'))
     expect(await repository.findActive()).toHaveLength(0)
+    const db = await getDatabase()
+    expect(await db.getAll('syncOutbox')).toHaveLength(2)
   })
 })
