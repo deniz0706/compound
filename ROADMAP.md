@@ -50,7 +50,7 @@
 - [ ] Two-way sync between Android and iPhone, including durable offline queue, retry, deduplication, deletion propagation, and conflict handling.
 - [ ] Visible sync status and useful failure messages.
 - [ ] Export and backup/restore independent of cloud sync.
-- [ ] Installable iPhone PWA.
+- [ ] Installable iPhone PWA (hosting workflow and relative asset paths prepared; enable Pages and verify on iPhone).
 - [ ] Signed Android APK with stable package ID and release signing key.
 - [ ] Make a signed APK a required artifact for every versioned app release.
 - [ ] Verify that each new APK updates the previous APK in place without losing local data.
