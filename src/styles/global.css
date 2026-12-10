@@ -642,3 +642,10 @@ table,.import-preview,.import-table-wrap{
   .assistant-insight { padding:12px; }
   .assistant-insight-heading { align-items:flex-start; }
 }
+
+
+.account-statement-history{margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:9px;color:#aeb9b0}
+.account-statement-history summary{cursor:pointer;color:#a6d7a9;font-size:9px;list-style-position:inside}
+.account-statement-history-row{display:grid;grid-template-columns:auto auto;gap:3px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.account-statement-history-row b{justify-self:end;font-size:10px;color:#e5ece6}
+.account-statement-history-row small{grid-column:1/-1;color:#849087;font-size:8px}
