@@ -37,14 +37,16 @@ export class IndexedDbCardStatementRepository {
       const source = ledger ? await tx.objectStore('accounts').get(ledger.accountId) : undefined
       if (!ledger || ledger.deleted_at !== null || ledger.kind !== 'transfer' || !source || source.deleted_at !== null || source.archivedAt != null || source.type === 'credit' ||
           ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency ||
-          ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt ||
+          payment.amountMinorUnits > ledger.amount.minorUnits || ledger.occurredAt !== payment.paidAt ||
           localDateString(new Date(ledger.occurredAt)) < statement.closingDate) {
         throw new TypeError('Ekstre ödemesi, aynı karta yapılmış geçerli bir geri ödeme transferi olmalı.')
       }
-    }
-    if (all.some(item => item.deleted_at === null && item.id !== statement.id &&
-        item.payments.some(payment => statement.payments.some(next => next.transactionId === payment.transactionId)))) {
-      throw new TypeError('Bir geri ödeme başka bir ekstreyle zaten mutabık kılınmış.')
+      const allocatedElsewhere = all.filter(item => item.deleted_at === null && item.id !== statement.id)
+        .flatMap(item => item.payments).filter(item => item.transactionId === payment.transactionId)
+        .reduce((sum, item) => sum + item.amountMinorUnits, 0)
+      if (allocatedElsewhere + payment.amountMinorUnits > ledger.amount.minorUnits) {
+        throw new TypeError('Aynı geri ödeme transferinin toplam mutabakatı transfer tutarını aşamaz.')
+      }
     }
     const previous = await statements.get(statement.id)
     const entry = createSyncOutboxEntry('cardStatements', statement, previous)
