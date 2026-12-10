@@ -93,7 +93,9 @@ function App() {
   const [recurringTitle, setRecurringTitle] = useState('')
   const [recurringAmount, setRecurringAmount] = useState('')
   const [recurringAccount, setRecurringAccount] = useState('')
-  const [recurringKind, setRecurringKind] = useState<'income' | 'expense'>('expense')
+  const [recurringKind, setRecurringKind] = useState<TransactionKind>('expense')
+  const [recurringDestination, setRecurringDestination] = useState('')
+  const [recurringAutoPost, setRecurringAutoPost] = useState(false)
   const [recurringCategory, setRecurringCategory] = useState('')
   const [recurringFrequency, setRecurringFrequency] = useState<RecurringFrequency>('monthly')
   const [recurringInterval, setRecurringInterval] = useState('1')
@@ -613,21 +615,23 @@ function App() {
     event.preventDefault(); setError('')
     try {
       const selected = accounts.find(account => account.id === recurringAccount)
-      if (!selected || selected.type === 'credit') throw new Error('Tekrarlayan kayıt için kredi kartı dışındaki bir hesap seç.')
+      if (!selected || (selected.type === 'credit' && recurringKind !== 'expense')) throw new Error('Kredi kartı yalnızca tekrarlayan gider hesabı olabilir.')
       const parsed = parseMoneyInput(recurringAmount, selected.openingBalance.currency)
       if (parsed.minorUnits <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
+      const destination = recurringKind === 'transfer' ? accounts.find(account => account.id === recurringDestination) : null
+      if (recurringKind === 'transfer' && (!destination || destination.id === selected.id || destination.type === 'credit' || destination.openingBalance.currency !== parsed.currency)) throw new Error('Transfer için farklı, aynı para biriminde ve kredi kartı olmayan hedef hesap seç.')
       const existing = recurringItems.find(item => item.id === editingRecurringId)
       const start = new Date(recurringStartDate + 'T12:00:00')
       if (Number.isNaN(start.getTime())) throw new Error('Başlangıç tarihi geçersiz.')
-      const item: RecurringTransaction = { ...(existing ?? newRecordMetadata()), title: recurringTitle.trim(), kind: recurringKind, amount: parsed, accountId: selected.id, categoryId: recurringCategory || null, frequency: recurringFrequency, interval: Number(recurringInterval), nextDueOn: existing ? existing.nextDueOn : recurringStartDate, anchorDay: existing ? existing.anchorDay : start.getDate(), anchorMonth: existing ? existing.anchorMonth : start.getMonth() + 1, endDate: recurringEndDate || null, status: existing?.status ?? 'active', note: null, updated_at: new Date().toISOString(), deleted_at: null }
+      const item: RecurringTransaction = { ...(existing ?? newRecordMetadata()), title: recurringTitle.trim(), kind: recurringKind, amount: parsed, accountId: selected.id, destinationAccountId: destination?.id ?? null, categoryId: recurringKind === 'transfer' ? null : recurringCategory || null, frequency: recurringFrequency, interval: Number(recurringInterval), nextDueOn: existing ? existing.nextDueOn : recurringStartDate, anchorDay: existing ? existing.anchorDay : start.getDate(), anchorMonth: existing ? existing.anchorMonth : start.getMonth() + 1, endDate: recurringEndDate || null, status: existing?.status ?? 'active', autoPost: recurringAutoPost, note: null, updated_at: new Date().toISOString(), deleted_at: null }
       await recurringRepo.save(item); setShowRecurringForm(false); setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringEndDate(''); await reload()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan kayıt kaydedilemedi.') }
   }
   function editRecurring(item: RecurringTransaction) {
-    setEditingRecurringId(item.id); setRecurringTitle(item.title); setRecurringAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ',')); setRecurringAccount(item.accountId); setRecurringKind(item.kind); setRecurringCategory(item.categoryId ?? ''); setRecurringFrequency(item.frequency); setRecurringInterval(String(item.interval)); setRecurringStartDate(item.nextDueOn); setRecurringEndDate(item.endDate ?? ''); setShowRecurringForm(true); setError('')
+    setEditingRecurringId(item.id); setRecurringTitle(item.title); setRecurringAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ',')); setRecurringAccount(item.accountId); setRecurringKind(item.kind); setRecurringDestination(item.destinationAccountId ?? ''); setRecurringAutoPost(Boolean(item.autoPost)); setRecurringCategory(item.categoryId ?? ''); setRecurringFrequency(item.frequency); setRecurringInterval(String(item.interval)); setRecurringStartDate(item.nextDueOn); setRecurringEndDate(item.endDate ?? ''); setShowRecurringForm(true); setError('')
   }
   async function recordRecurring(item: RecurringTransaction) {
-    try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: null, occurredAt: localDateNoonIso(item.nextDueOn), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
+    try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: item.destinationAccountId ?? null, occurredAt: localDateNoonIso(item.nextDueOn), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan işlem oluşturulamadı.') }
   }
   async function skipRecurring(item: RecurringTransaction) { try { await recurringRepo.skipNextDue(item.id); await reload() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dönem atlanamadı.') } }
