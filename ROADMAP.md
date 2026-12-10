@@ -309,6 +309,9 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add an idempotency receipt ledger; exact retries return the original accepted revision and altered reuse is rejected.
 - [x] Preserve soft-delete tombstones on the server.
 - [x] Document project setup and the required two-user isolation / conflict / retry verification matrix in `SUPABASE-SETUP.md`.
+- [x] Add pgTAP database tests for owner isolation, same-UUID separation, exact retry/idempotency, and direct-write denial.
+- [x] Reject null record types and null mutation timestamps at the server RPC boundary.
+- [ ] Run `supabase test db` against a local Supabase stack and fix any SQL/test failures.
 - [ ] Apply and test the SQL migration in a real Supabase project with two separate users.
 - [ ] Implement the Supabase client adapter, auth flow, pull pagination/checkpoint, and safe retry worker.
 - [ ] Build the conflict review UI and perform Android ↔ iPhone end-to-end tests.
