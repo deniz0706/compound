@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { closeDatabaseForTests, getDatabase } from './db'
 import type { FinancialAccount } from '../../domain/account'
 import { IndexedDbTransactionRepository } from './transaction-repository'
@@ -7,30 +7,40 @@ import type { FinancialTransaction } from '../../domain/transaction'
 
 const sample: FinancialTransaction = {
   id: '7f4e5f8c-6f7c-4a7a-9b0c-123456789abc',
-  created_at: '2026-12-09T10:00:00.000Z',
-  updated_at: '2026-12-09T10:00:00.000Z',
-  deleted_at: null,
-  owner_id: null,
-  kind: 'expense',
-  amount: { minorUnits: 1250, currency: 'TRY' },
-  title: 'Test harcaması',
-  categoryId: null,
-  accountId: 'account-local',
-  destinationAccountId: null,
-  occurredAt: '2026-12-09T10:00:00.000Z',
-  note: null
+  created_at: '2026-12-09T10:00:00.000Z', updated_at: '2026-12-09T10:00:00.000Z',
+  deleted_at: null, owner_id: null, kind: 'expense',
+  amount: { minorUnits: 1250, currency: 'TRY' }, title: 'Test harcaması',
+  categoryId: null, accountId: 'account-local', destinationAccountId: null,
+  occurredAt: '2026-12-09T10:00:00.000Z', note: null
 }
 
-afterAll(async () => {
-  await closeDatabaseForTests()
-})
+afterAll(async () => closeDatabaseForTests())
 
 describe('IndexedDbTransactionRepository', () => {
-  it('persists a transaction and returns active records', async () => {
+  beforeEach(async () => {
+    await closeDatabaseForTests()
+    const db = await getDatabase()
+    const tx = db.transaction(['accounts','transactions'], 'readwrite')
+    await tx.objectStore('accounts').clear()
+    await tx.objectStore('transactions').clear()
+    await tx.done
+  })
+
+  it('persists a transaction when its account exists and matches currency', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
     const repository = new IndexedDbTransactionRepository()
     await repository.save(sample)
-    const records = await repository.findActive()
-    expect(records.some(record => record.id === sample.id)).toBe(true)
+    expect((await repository.findActive()).some(record => record.id === sample.id)).toBe(true)
+  })
+
+  it('rejects a missing or currency-mismatched account', async () => {
+    const repository = new IndexedDbTransactionRepository()
+    await expect(repository.save(sample)).rejects.toThrow(/hesabı bulunamadı/)
+    const db = await getDatabase()
+    await db.put('accounts', { ...testAccount('account-local', 'Dolar hesabı', 10000), openingBalance: { minorUnits: 10000, currency: 'USD' } })
+    await expect(repository.save(sample)).rejects.toThrow(/para birimleri eşleşmiyor/)
+    expect(await db.getAll('transactions')).toHaveLength(0)
   })
 
   it('saves a group of goal transfers atomically when the source has enough balance', async () => {
@@ -58,16 +68,14 @@ describe('IndexedDbTransactionRepository', () => {
   })
 
   it('soft-deletes without physically removing the record', async () => {
+    const db = await getDatabase()
+    await db.put('transactions', sample)
     const repository = new IndexedDbTransactionRepository()
     await repository.softDelete(sample.id, new Date('2026-12-09T11:00:00.000Z'))
-    expect(await repository.findById(sample.id)).toMatchObject({
-      id: sample.id,
-      deleted_at: '2026-12-09T11:00:00.000Z'
-    })
+    expect(await repository.findById(sample.id)).toMatchObject({ id: sample.id, deleted_at: '2026-12-09T11:00:00.000Z' })
     expect((await repository.findActive()).some(record => record.id === sample.id)).toBe(false)
   })
 })
-
 
 const testAccount = (id: string, name: string, opening: number): FinancialAccount => ({
   id, created_at: '2026-12-09T10:00:00.000Z', updated_at: '2026-12-09T10:00:00.000Z',
