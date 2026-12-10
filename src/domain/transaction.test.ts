@@ -38,3 +38,18 @@ describe('transaction validation', () => {
     expect(() => validateTransaction({ ...base, amount: createMoney(0, 'TRY') })).toThrow()
   })
 })
+
+describe('transaction labels and splits',()=>{
+ const base:FinancialTransaction={...newRecordMetadata(),kind:'expense',amount:{minorUnits:10000,currency:'TRY'},title:'Market',categoryId:null,accountId:'cash',destinationAccountId:null,occurredAt:'2026-12-10T12:00:00.000Z',note:null}
+ it('accepts valid tags and split amounts summing to the original amount',()=>{
+  expect(()=>validateTransaction({...base,tags:['market','weekly'],splits:[{categoryId:'food',amountMinorUnits:7000},{categoryId:'home',amountMinorUnits:3000}]})).not.toThrow()
+ })
+ it('rejects unbalanced or non-positive splits',()=>{
+  expect(()=>validateTransaction({...base,splits:[{categoryId:'food',amountMinorUnits:7000},{categoryId:'home',amountMinorUnits:2000}]})).toThrow(RangeError)
+  expect(()=>validateTransaction({...base,splits:[{categoryId:'food',amountMinorUnits:0},{categoryId:'home',amountMinorUnits:10000}]})).toThrow(RangeError)
+ })
+ it('rejects splits on transfers and malformed tags',()=>{
+  expect(()=>validateTransaction({...base,kind:'transfer',destinationAccountId:'other',splits:[{categoryId:null,amountMinorUnits:5000},{categoryId:null,amountMinorUnits:5000}]})).toThrow(TypeError)
+  expect(()=>validateTransaction({...base,tags:['']})).toThrow(TypeError)
+ })
+})
