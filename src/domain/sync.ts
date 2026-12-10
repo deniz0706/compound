@@ -24,7 +24,7 @@ export interface SyncConflict<T extends RecordMetadata = RecordMetadata> {
   recordId: string
   baseUpdatedAt: string | null
   local: T
-  remote: T
+  remote: T | null
   detectedAt: string
 }
 
@@ -60,7 +60,7 @@ export function resolveSyncMutation<T extends RecordMetadata>(
             recordId: mutation.recordId,
             baseUpdatedAt: mutation.baseUpdatedAt,
             local: mutation.record,
-            remote: mutation.record,
+            remote: null,
             detectedAt: detectedAt.toISOString()
           }
         }
