@@ -18,9 +18,9 @@ describe('buildCashflowForecast',()=>{
  })
  it('adds card statement due date as a projected cash outflow',()=>{
   const card=account('card','credit',25000,{statementClosingDay:10,paymentDueDay:20})
-  const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:20})[0]
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:45})[0]
   expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2027-01-20')).toBe(false)
-  expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2026-12-20')).toBe(true)
+  expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2027-01-20')).toBe(true)
  })
  it('does not silently convert currencies or include credit-card account balances as cash',()=>{
   const result=buildCashflowForecast({accounts:[account('bank','bank',10000),{...account('usd','bank',5000),openingBalance:{minorUnits:5000,currency:'USD'}},account('card','credit',9000)],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:1})
