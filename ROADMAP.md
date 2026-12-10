@@ -40,12 +40,12 @@
 - [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
 - [x] Manual credit-card installment schedules with per-part due dates and paid status; purchase amount is booked once.
 - [x] Recurring income/expense templates with weekly, monthly, and yearly schedules, user-confirmed occurrence generation, skip/pause controls, and duplicate-safe atomic advancement.
-- [ ] Recurring obligations automatically reflected in the payment calendar and cash-flow forecast.
+- [x] Show recurring expense projections in the payment calendar and recurring income/expense forecast; projections do not reserve money or mutate balances.
 - [ ] Automatic installment payment reconciliation against card repayment transfers.
 - [ ] Payment calendar and configurable reminders.
 
 ### Cross-device and platform support
-- [ ] Local-first persistence and offline-capable core flows.
+- [x] Local-first persistence and offline-capable core flows (IndexedDB-backed financial flows).
 - [ ] Account sign-in and secure per-user cloud data.
 - [ ] Two-way sync between Android and iPhone, including durable offline queue, retry, deduplication, deletion propagation, and conflict handling.
 - [ ] Visible sync status and useful failure messages.
@@ -168,3 +168,15 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [ ] Verify this checkpoint in CI and on the Android device.
 - [x] Add configurable card statement closing/due days and estimated minimum payment settings.
 - [ ] Generate statement-period obligations from actual card movements and support installment schedules.
+
+
+## Implementation checkpoint — 2026-12-10
+
+- [x] Publish the PWA through GitHub Pages; user verified it on iPhone and tablet.
+- [x] Add responsive navigation behavior: phone and portrait tablet use a hamburger drawer; landscape tablet and desktop keep the sidebar visible.
+- [x] Keep the landscape tablet sidebar independent from main-page scrolling (CSS sticky sidebar with its own overflow).
+- [x] Add recurring expense projections to the payment calendar using the existing 90-day forecast engine. Forecast rows are explicitly informational and do not create obligations, reserve funds, or change balances.
+- [x] Correct the obligation overflow regression test so it actually exercises aggregate reserved-amount overflow.
+- [ ] Verify the latest test/build workflow after the regression-test correction and payment-calendar projection change.
+- [ ] Confirm the landscape tablet sidebar remains stationary on a long page after the latest PWA deployment.
+- [ ] Implement allocation execution and reconciliation against real account transfers, without silently moving money.
