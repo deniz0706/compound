@@ -11,6 +11,7 @@ import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
 import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
+import { localDateString } from '../domain/date'
 
 export const BACKUP_FORMAT_VERSION = 5
 export const BACKUP_DATABASE_VERSION = 13
@@ -264,6 +265,31 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   for (const [transactionId, allocated] of reconciledPaymentAmounts) {
     const ledger = transactionMap.get(transactionId)
     if (!ledger || allocated > ledger.amount.minorUnits) throw new TypeError('Yedekte bir geri ödeme transferine ayrılan ekstre toplamı transfer tutarını aşıyor.')
+  }
+  const installmentPaymentAmounts = new Map<string, number>()
+  for (const purchase of transactionMap.values()) {
+    if (purchase.deleted_at !== null || !purchase.installmentPlan) continue
+    const card = accountMap.get(purchase.accountId)
+    if (!card || card.type !== 'credit' || card.deleted_at !== null) throw new TypeError('Taksit planı yedekte etkin bir kredi kartı hesabına bağlı olmalı.')
+    for (const part of purchase.installmentPlan.installments) {
+      for (const allocation of part.payments ?? []) {
+        const ledger = transactionMap.get(allocation.transactionId)
+        const source = ledger ? accountMap.get(ledger.accountId) : undefined
+        if (!ledger || ledger.deleted_at !== null || ledger.kind !== 'transfer' ||
+            ledger.destinationAccountId !== card.id || ledger.amount.currency !== purchase.amount.currency ||
+            ledger.occurredAt !== allocation.paidAt || !source || source.deleted_at !== null ||
+            source.archivedAt !== null || source.type === 'credit' ||
+            source.openingBalance.currency !== purchase.amount.currency ||
+            localDateString(new Date(ledger.occurredAt)) < part.dueOn) {
+          throw new TypeError('Taksit ödeme eşleştirmesi yedekte aynı karta yapılmış geçerli bir geri ödeme transferi olmalı.')
+        }
+        const total = (installmentPaymentAmounts.get(allocation.transactionId) ?? 0) + allocation.amountMinorUnits
+        if (!Number.isSafeInteger(total) || total > ledger.amount.minorUnits) {
+          throw new TypeError('Yedekte bir geri ödeme transferine ayrılan taksit eşleştirmeleri transfer tutarını aşıyor.')
+        }
+        installmentPaymentAmounts.set(allocation.transactionId, total)
+      }
+    }
   }
   const ruleIds = new Set<string>()
   for (const value of data.categoryRules) {
