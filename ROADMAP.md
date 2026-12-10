@@ -58,7 +58,7 @@
 ### Reporting
 - [ ] Cash-flow and spending analytics.
 - [x] Add a v1 compound-growth simulator with starting capital, monthly contributions, assumed annual return, duration, and an annual growth chart; label outputs as hypothetical and disclose excluded taxes, fees, and inflation.
-- [ ] Savings rate and goal progress.
+- [x] Monthly savings rate on the overview dashboard; goal progress is tracked from linked account balances.
 - [ ] TRY consolidated reporting and native-currency account views.
 
 **MVP exit criteria:** financial invariants pass automated tests; balances reconcile; card and transfer flows do not double-count; offline edits sync safely between two devices; backup restores successfully; iPhone PWA works on the target device; Android APK installs and upgrades over the previous signed release while preserving data. Android is the primary test target.
@@ -180,3 +180,5 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [ ] Verify the latest test/build workflow after the regression-test correction and payment-calendar projection change.
 - [ ] Confirm the landscape tablet sidebar remains stationary on a long page after the latest PWA deployment.
 - [ ] Implement allocation execution and reconciliation against real account transfers, without silently moving money.
+
+- [x] Add a tested monthly savings-rate calculation; display the result on the overview dashboard, including negative rates when expenses exceed income and a null state when no income is recorded.
