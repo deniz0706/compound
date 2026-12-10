@@ -6,6 +6,7 @@ import { newRecordMetadata } from '../domain/record'
 import { createMoney } from '../domain/money'
 import { persistLocalMutation } from './sync/indexeddb-sync-outbox'
 import { IndexedDbCardStatementRepository } from './database/card-statement-repository'
+import { IndexedDbAccountRepository } from './database/account-repository'
 
 const account = {
   ...newRecordMetadata(),
@@ -66,6 +67,27 @@ describe('compound backup', () => {
     await new IndexedDbCardStatementRepository().save(statement)
     const backup = await createCompoundBackup()
     expect(validateCompoundBackup(backup).data.cardStatements).toEqual([statement])
+  })
+
+
+  it('preserves tombstoned statement history when a card account is permanently deleted', async () => {
+    const db = await getDatabase()
+    const card = {
+      ...newRecordMetadata(), id: 'deleted-backup-card', name: 'Kapanan kart', type: 'credit' as const,
+      openingBalance: createMoney(100000, 'TRY'), institution: null,
+      statementClosingDay: 15, paymentDueDay: 25, minimumPaymentPercent: 20
+    }
+    await db.put('accounts', card)
+    await db.put('cardStatements', {
+      ...newRecordMetadata(), id: 'deleted-backup-statement', accountId: card.id, currency: 'TRY' as const,
+      closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 80000, actualMinimumPaymentMinorUnits: 16000, payments: []
+    })
+    await new IndexedDbAccountRepository().deletePermanently(card.id)
+    const backup = await createCompoundBackup()
+    expect(validateCompoundBackup(backup).data.cardStatements[0]).toMatchObject({
+      id: 'deleted-backup-statement', deleted_at: expect.any(String)
+    })
   })
 
   it('imports legacy v1 backups without sync metadata or card statements as empty stores', async () => {
