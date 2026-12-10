@@ -427,3 +427,6 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Test account creation/archive/restore, transaction entry/edit/split, import/undo, and card statement history on Android and iPhone.
 - [ ] Continue extracting the overview dashboard and remaining page-level JSX from `src/app/App.tsx`.
 - [ ] Still outstanding: persist bank-reported actual minimum payment per statement and add explicit statement-payment reconciliation/history without double-counting card repayments.
+
+
+**Verification note:** The latest code in this batch is committed through `45022cf92688b622003b8539d4c80f9e7760d4aa`. GitHub Actions test/build and PWA deployment runs were created for that commit but were still queued at the time of this checkpoint; do not mark CI or deployment as passed until those runs complete.
