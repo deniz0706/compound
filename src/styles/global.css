@@ -152,3 +152,30 @@
   .mobile-brand{font-size:9px}
   .breadcrumb{font-size:9px}
 }
+
+
+/* Tablet and desktop: keep navigation stationary while the main page scrolls. */
+@media(min-width:761px){
+  .sidebar{
+    position:sticky;
+    top:0;
+    align-self:flex-start;
+    height:100dvh;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .mobile-menu-toggle,.sidebar-backdrop{display:none!important}
+}
+
+/* Phone: navigation is an independent overlay drawer. */
+@media(max-width:760px){
+  .sidebar{
+    position:fixed;
+    top:0;
+    bottom:0;
+    height:100dvh;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .main-panel{margin-left:0;width:100%}
+}
