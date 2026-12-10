@@ -1,6 +1,15 @@
 import type { CurrencyCode } from './money'
 import type { RecordMetadata } from './record'
 
+export type CardStatementDebtKind = 'installment' | 'cash-advance' | 'fee' | 'interest' | 'other'
+
+export interface CardStatementDebtItem {
+  id: string
+  title: string
+  kind: CardStatementDebtKind
+  amountMinorUnits: number
+}
+
 export interface ReconciledCardPayment {
   transactionId: string
   amountMinorUnits: number
@@ -14,6 +23,8 @@ export interface CardStatementRecord extends RecordMetadata {
   paymentDueDate: string
   statementBalanceMinorUnits: number
   actualMinimumPaymentMinorUnits: number
+  /** Itemized components already included in statementBalanceMinorUnits. */
+  otherDebtItems?: CardStatementDebtItem[]
   payments: ReconciledCardPayment[]
 }
 
@@ -37,6 +48,22 @@ export function validateCardStatementRecord(value: CardStatementRecord): void {
       value.actualMinimumPaymentMinorUnits < 0 ||
       value.actualMinimumPaymentMinorUnits > value.statementBalanceMinorUnits) {
     throw new TypeError('Bankanın bildirdiği asgari ödeme, ekstre borcunu aşamaz.')
+  }
+  if (value.otherDebtItems !== undefined) {
+    if (!Array.isArray(value.otherDebtItems)) throw new TypeError('Diğer kart borcu kalemleri geçersiz.')
+    const itemIds = new Set<string>()
+    let itemTotal = 0
+    for (const item of value.otherDebtItems) {
+      if (!item.id?.trim() || itemIds.has(item.id) || !item.title?.trim() || item.title.length > 80 ||
+          !['installment', 'cash-advance', 'fee', 'interest', 'other'].includes(item.kind) ||
+          !Number.isSafeInteger(item.amountMinorUnits) || item.amountMinorUnits <= 0) {
+        throw new TypeError('Diğer kart borcu kalemi geçersiz.')
+      }
+      itemIds.add(item.id)
+      itemTotal += item.amountMinorUnits
+      if (!Number.isSafeInteger(itemTotal)) throw new RangeError('Diğer kart borcu toplamı güvenli sayı sınırını aşıyor.')
+    }
+    if (itemTotal > value.statementBalanceMinorUnits) throw new TypeError('Diğer kart borcu kalemleri ekstre borcunu aşamaz; bu kalemler ekstre toplamına dahildir.')
   }
   if (!Array.isArray(value.payments)) throw new TypeError('Ekstre ödeme listesi geçersiz.')
   const ids = new Set<string>()
