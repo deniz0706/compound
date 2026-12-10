@@ -7,7 +7,6 @@ import { getDatabase } from './db'
 export class IndexedDbBudgetRepository {
   async save(budget: CategoryBudget): Promise<void> {
     validateBudget(budget)
-    const database = await getDatabase()
     await persistLocalMutation('budgets', budget)
   }
 
