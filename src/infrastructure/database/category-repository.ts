@@ -97,8 +97,15 @@ export class IndexedDbCategoryRepository {
       const store = tx.objectStore(storeName)
       const records = await store.getAll()
       for (const record of records) {
-        if (record.categoryId !== sourceId) continue
-        const updated = { ...record, categoryId: targetId, updated_at: timestamp }
+        const hasPrimaryReference = record.categoryId === sourceId
+        const hasSplitReference = storeName === 'transactions' && Array.isArray(record.splits) && record.splits.some(split => split.categoryId === sourceId)
+        if (!hasPrimaryReference && !hasSplitReference) continue
+        const updated = {
+          ...record,
+          ...(hasPrimaryReference ? { categoryId: targetId } : {}),
+          ...(hasSplitReference ? { splits: record.splits.map(split => split.categoryId === sourceId ? { ...split, categoryId: targetId } : split) } : {}),
+          updated_at: timestamp
+        }
         await store.put(updated)
         await outbox.add(createSyncOutboxEntry(storeName, updated, record, now))
       }
