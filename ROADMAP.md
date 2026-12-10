@@ -410,3 +410,20 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Keep allocation validation, atomic transfer execution, and persistence in the app shell.
 - [x] Verify the complete extraction batch in GitHub Actions after the latest code commit (`0057e46aa27863ab8cf0ad0fac00f10265dd55a1`); tests and production build passed.
 - [ ] Test payment, installment, and allocation execution flows on Android/iPhone.
+
+
+## Implementation checkpoint — transaction/account UI extraction and card statement history — 2026-12-10
+
+- [x] Extract the account page UI into `src/features/accounts/AccountsPanel.tsx`; keep account creation, archive/restore, permanent deletion, and persistence callbacks in the app shell.
+- [x] Extract the transaction entry sheet into `src/features/transactions/TransactionEntrySheet.tsx`; preserve edit, split categories, tags, installment settings, category suggestions, and quick-repeat behavior.
+- [x] Extract transaction search, filters, pagination, and row rendering into `src/features/transactions/TransactionListPanel.tsx`.
+- [x] Extract statement import, SMS/subscription tools, uncategorized bulk assignment, retroactive category rules, and category management into `src/features/transactions/TransactionToolsPanel.tsx`.
+- [x] Keep financial writes, import/undo operations, recurring-template creation, and category mutations in the app shell through explicit callbacks.
+- [x] Add ledger-derived six-cycle credit-card statement history; each period is calculated at its own closing date, so repayments affect only the periods after they occur.
+- [x] Show each calculated statement cycle, payment due date, and percentage-based minimum-payment estimate in the account panel. These are COMPOUND ledger calculations, not imported bank-issued statements or actual minimum dues.
+- [x] Add regression tests for multi-cycle dates, repayments between cycles, account creation date boundaries, and invalid history counts.
+- [ ] Verify strict TypeScript, all Vitest tests, and production build in GitHub Actions on the final commit.
+- [ ] Confirm PWA deployment for the final commit.
+- [ ] Test account creation/archive/restore, transaction entry/edit/split, import/undo, and card statement history on Android and iPhone.
+- [ ] Continue extracting the overview dashboard and remaining page-level JSX from `src/app/App.tsx`.
+- [ ] Still outstanding: persist bank-reported actual minimum payment per statement and add explicit statement-payment reconciliation/history without double-counting card repayments.
