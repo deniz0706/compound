@@ -9,12 +9,13 @@ import { validateAllocationRule, type AllocationRule } from '../domain/allocatio
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
+import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
 
-export const BACKUP_FORMAT_VERSION = 3
-export const BACKUP_DATABASE_VERSION = 11
+export const BACKUP_FORMAT_VERSION = 4
+export const BACKUP_DATABASE_VERSION = 12
 export const BACKUP_STORES = [
   'accounts', 'transactions', 'budgets', 'categories', 'obligations',
-  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts'
+  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts', 'categoryRules'
 ] as const
 
 export type BackupStoreName = typeof BACKUP_STORES[number]
@@ -71,6 +72,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
   const data = cloned.data as Record<string, unknown[]>
   data.syncOutbox = data.syncOutbox ?? []
   data.syncConflicts = data.syncConflicts ?? []
+  data.categoryRules = data.categoryRules ?? []
   const exportedAt = typeof cloned.exportedAt === 'string' ? cloned.exportedAt : new Date().toISOString()
   const legacyCategories = (data.categories ?? []) as Array<Record<string, unknown>>
   const categories: Array<Record<string, unknown>> = legacyCategories.map(category => ({
@@ -165,7 +167,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
 export function validateCompoundBackup(value: unknown): CompoundBackup {
   if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
   let backupValue: Record<string, unknown> = value
-  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== 3 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
   if (backupValue.formatVersion < BACKUP_FORMAT_VERSION) backupValue = normalizeLegacyCategoryBackup(backupValue)
   if (typeof backupValue.databaseVersion !== 'number' || backupValue.databaseVersion > BACKUP_DATABASE_VERSION || backupValue.databaseVersion < 1) {
     throw new TypeError('Bu yedek dosyası uygulamanın bu sürümüyle uyumlu değil.')
@@ -232,6 +234,17 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   validateRows<ExchangeRate>(data.exchangeRates, 'Döviz kuru', validateExchangeRate)
+  const ruleIds = new Set<string>()
+  for (const value of data.categoryRules) {
+    if (!isObject(value) || typeof value.id !== 'string' || !value.id.trim()) throw new TypeError('Kategorilendirme kuralı kimliği geçersiz.')
+    validateCategoryRule(value as unknown as CategoryRule)
+    const rule = value as unknown as CategoryRule
+    const category = categoryMap.get(rule.categoryId)
+    if (!category || category.kind !== rule.kind || category.archivedAt !== null || category.deleted_at !== null) throw new TypeError('Kategorilendirme kuralının kategorisi yedekte bulunamadı.')
+    if (rule.accountId && !accountMap.has(rule.accountId)) throw new TypeError('Kategorilendirme kuralının hesabı yedekte bulunamadı.')
+    if (ruleIds.has(rule.id)) throw new TypeError('Yedekte yinelenen kategorilendirme kuralı var.')
+    ruleIds.add(rule.id)
+  }
   const outboxIds = new Set<string>()
   for (const row of data.syncOutbox as SyncOutboxEntry[]) {
     if (!isObject(row) || typeof row.operationId !== 'string' || !row.operationId.trim() ||
