@@ -770,6 +770,10 @@ function App() {
         ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
       }
       await transactionRepo.save(transaction)
+      if (ruleSuggestion) {
+        const appliedRule = categoryRules.find(rule => rule.categoryId === ruleSuggestion.categoryId && rule.kind === transaction.kind && rule.enabled && normalizeTitle(transaction.title).includes(normalizeTitle(rule.pattern)))
+        if (appliedRule) await categoryRuleRepo.save({ ...appliedRule, hitCount: appliedRule.hitCount + 1 })
+      }
       if (!existing && transaction.kind === 'income' && transaction.amount.currency === 'TRY' && selected.type !== 'credit') {
         setIncomeAllocationPrompt(transaction)
         setAllocationSourceAccount(selected.id)
