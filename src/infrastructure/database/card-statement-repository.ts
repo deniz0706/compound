@@ -88,4 +88,26 @@ export class IndexedDbCardStatementRepository {
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('cardStatements', updated, statement))
     await tx.done
   }
+
+  async unreconcilePayment(statementId: string, transactionId: string): Promise<void> {
+    const database = await getDatabase()
+    const tx = database.transaction(['cardStatements', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('cardStatements')
+    const statement = await store.get(statementId)
+    if (!statement || statement.deleted_at !== null) throw new TypeError('Ekstre kaydı bulunamadı.')
+    if (!statement.payments.some(payment => payment.transactionId === transactionId)) {
+      await tx.done
+      return
+    }
+    const updated: CardStatementRecord = {
+      ...statement,
+      payments: statement.payments.filter(payment => payment.transactionId !== transactionId),
+      updated_at: new Date().toISOString()
+    }
+    validateCardStatementRecord(updated)
+    await store.put(updated)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('cardStatements', updated, statement))
+    await tx.done
+  }
+
 }
