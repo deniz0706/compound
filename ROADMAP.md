@@ -189,3 +189,4 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add an explicit allocation execution form: user enters the distributable amount, selects a source account and goal accounts, previews the split, and confirms before transfer records are created.
 - [x] Validate both destination goals and available source balance; persist grouped transfers atomically so partial allocation cannot be recorded.
 - [ ] Verify allocation execution and atomic rollback on the latest CI run and test it with real account data on Android/iPhone.
+- [x] Show a recent history of user-confirmed allocation transfers with source and destination accounts, amounts, and dates.
