@@ -87,32 +87,38 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     for (const item of items) validateTransaction(item)
     const database = await getDatabase()
     const tx = database.transaction(['accounts', 'categories', 'transactions', 'syncOutbox'], 'readwrite')
-    const accounts = tx.objectStore('accounts')
-    const categories = tx.objectStore('categories')
-    const store = tx.objectStore('transactions')
-    const outbox = tx.objectStore('syncOutbox')
-    for (const item of items) {
-      const account = await accounts.get(item.accountId)
-      if (!account || account.deleted_at !== null || account.openingBalance.currency !== item.amount.currency) {
-        throw new TypeError('İşlem hesabı bulunamadı veya para birimi eşleşmiyor.')
-      }
-      if (item.categoryId) {
-        const category = await categories.get(item.categoryId)
-        if (!category || category.deleted_at !== null || category.kind !== (item.kind === 'income' ? 'income' : 'expense')) {
-          throw new TypeError('İşlem kategorisi bulunamadı veya türü eşleşmiyor.')
+    try {
+      const accounts = tx.objectStore('accounts')
+      const categories = tx.objectStore('categories')
+      const store = tx.objectStore('transactions')
+      const outbox = tx.objectStore('syncOutbox')
+      for (const item of items) {
+        const account = await accounts.get(item.accountId)
+        if (!account || account.deleted_at !== null || account.openingBalance.currency !== item.amount.currency) {
+          throw new TypeError('İşlem hesabı bulunamadı veya para birimi eşleşmiyor.')
         }
-      }
-      if (item.kind === 'transfer') {
-        const destination = await accounts.get(item.destinationAccountId!)
-        if (!destination || destination.deleted_at !== null || destination.openingBalance.currency !== item.amount.currency) {
-          throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi eşleşmiyor.')
+        if (item.categoryId) {
+          const category = await categories.get(item.categoryId)
+          if (!category || category.deleted_at !== null || category.kind !== (item.kind === 'income' ? 'income' : 'expense')) {
+            throw new TypeError('İşlem kategorisi bulunamadı veya türü eşleşmiyor.')
+          }
         }
+        if (item.kind === 'transfer') {
+          const destination = await accounts.get(item.destinationAccountId!)
+          if (!destination || destination.deleted_at !== null || destination.openingBalance.currency !== item.amount.currency) {
+            throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi eşleşmiyor.')
+          }
+        }
+        const previous = await store.get(item.id)
+        await store.put(item)
+        await outbox.add(createSyncOutboxEntry('transactions', item, previous))
       }
-      const previous = await store.get(item.id)
-      await store.put(item)
-      await outbox.add(createSyncOutboxEntry('transactions', item, previous))
+      await tx.done
+    } catch (error) {
+      try { tx.abort() } catch { /* The transaction may already be inactive. */ }
+      try { await tx.done } catch { /* Preserve the original validation or storage error. */ }
+      throw error
     }
-    await tx.done
   }
 
   async findActive(): Promise<FinancialTransaction[]> {
