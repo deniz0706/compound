@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(8);
+select extensions.plan(12);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -74,6 +74,55 @@ select extensions.throws_ok(
   '42501',
   null,
   'Authenticated clients cannot bypass the mutation RPC'
+);
+
+select extensions.is(
+  (public.apply_compound_mutation(
+    'a0000000-0000-4000-8000-000000000002',
+    'accounts',
+    'a1000000-0000-4000-8000-000000000001',
+    '2026-12-10T10:00:00Z'::timestamptz,
+    '{"id":"a1000000-0000-4000-8000-000000000001","updated_at":"2026-12-10T10:05:00Z","deleted_at":null,"name":"A account updated"}'::jsonb,
+    '2026-12-10T10:05:00Z'::timestamptz,
+    null
+  )->>'status'),
+  'accepted',
+  'Update succeeds against the exact current base version'
+);
+
+select extensions.is(
+  (public.apply_compound_mutation(
+    'a0000000-0000-4000-8000-000000000003',
+    'accounts',
+    'a1000000-0000-4000-8000-000000000001',
+    '2026-12-10T10:00:00Z'::timestamptz,
+    '{"id":"a1000000-0000-4000-8000-000000000001","updated_at":"2026-12-10T10:06:00Z","deleted_at":null,"name":"stale edit"}'::jsonb,
+    '2026-12-10T10:06:00Z'::timestamptz,
+    null
+  )->>'status'),
+  'conflict',
+  'Stale base version is preserved as a conflict'
+);
+
+select extensions.is(
+  (public.apply_compound_mutation(
+    'a0000000-0000-4000-8000-000000000004',
+    'accounts',
+    'a1000000-0000-4000-8000-000000000001',
+    '2026-12-10T10:05:00Z'::timestamptz,
+    '{"id":"a1000000-0000-4000-8000-000000000001","updated_at":"2026-12-10T10:07:00Z","deleted_at":"2026-12-10T10:07:00Z","name":"A account"}'::jsonb,
+    '2026-12-10T10:07:00Z'::timestamptz,
+    '2026-12-10T10:07:00Z'::timestamptz
+  )->>'status'),
+  'accepted',
+  'Soft deletion is stored as an accepted tombstone'
+);
+
+select extensions.ok(
+  (select deleted_at is not null from public.compound_records
+   where record_type = 'accounts'
+     and record_id = 'a1000000-0000-4000-8000-000000000001'),
+  'Soft-deleted record remains available as a tombstone'
 );
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
