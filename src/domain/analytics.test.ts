@@ -55,8 +55,8 @@ describe('calculateNetWorthHistory', () => {
       transaction('move-out', 'transfer', 3000, 'bank', '2026-12-07T12:00:00.000Z', 'savings')
     ], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 2)
     expect(rows).toEqual([
-      { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000 },
-      { month: '2026-12', assetsMinorUnits: 17000, liabilitiesMinorUnits: 2000, netWorthMinorUnits: 15000 }
+      { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000, missingCurrencies: [], complete: true },
+      { month: '2026-12', assetsMinorUnits: 17000, liabilitiesMinorUnits: 2000, netWorthMinorUnits: 15000, missingCurrencies: [], complete: true }
     ])
   })
 
@@ -68,6 +68,28 @@ describe('calculateNetWorthHistory', () => {
     const deleted = { ...transaction('deleted', 'income', 3000, 'bank', '2026-12-05T12:00:00.000Z'), deleted_at: '2026-12-08T00:00:00.000Z' }
     const rows = calculateNetWorthHistory([bank, future, usd], [deleted], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 1)
     expect(rows[0].netWorthMinorUnits).toBe(10000)
+  })
+
+  it('converts foreign account balances with the rate available at each month end', () => {
+    const usd = { ...account('usd', 'bank', 10000), openingBalance: { minorUnits: 10000, currency: 'USD' } }
+    const rates = [{
+      ...metadata('old-rate', '2026-11-01T00:00:00.000Z'),
+      baseCurrency: 'USD', quoteCurrency: 'TRY', rateScaled: 3_000_000_000,
+      effectiveAt: '2026-11-01T00:00:00.000Z', source: 'manual' as const, sourceLabel: 'Kasım kuru'
+    }, {
+      ...metadata('new-rate', '2026-12-01T00:00:00.000Z'),
+      baseCurrency: 'USD', quoteCurrency: 'TRY', rateScaled: 3_200_000_000,
+      effectiveAt: '2026-12-01T00:00:00.000Z', source: 'manual' as const, sourceLabel: 'Aralık kuru'
+    }]
+    const rows = calculateNetWorthHistory([usd], [], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 2, rates)
+    expect(rows.map(row => row.netWorthMinorUnits)).toEqual([300000, 320000])
+    expect(rows.every(row => row.complete)).toBe(true)
+  })
+
+  it('flags a missing historical exchange rate instead of inventing a value', () => {
+    const usd = { ...account('usd', 'bank', 10000), openingBalance: { minorUnits: 10000, currency: 'USD' } }
+    const rows = calculateNetWorthHistory([usd], [], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 1, [])
+    expect(rows[0]).toMatchObject({ netWorthMinorUnits: 0, complete: false, missingCurrencies: ['USD'] })
   })
 
   it('validates the requested history range', () => {
