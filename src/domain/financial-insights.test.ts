@@ -36,7 +36,7 @@ describe('buildFinancialInsights', () => {
       title: 'Yeme içme bütçesinin %85’i kullanıldı',
       amountMinorUnits: 15_000, currency: 'TRY'
     })
-    expect(insights[0].reason).toContain('100000')
+    expect(insights[0].reason).toContain('₺1.000,00')
   })
 
   it('prioritizes a negative spendable balance as critical', () => {
