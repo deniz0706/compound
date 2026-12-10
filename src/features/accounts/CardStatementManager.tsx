@@ -4,6 +4,7 @@ import { newRecordMetadata } from '../../domain/record'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { CardStatementRecord } from '../../domain/card-statement-record'
+import { calculateCardStatementBalance } from '../../domain/card-statement'
 import { getCardStatementPaidMinorUnits, getCardStatementRemainingMinorUnits } from '../../domain/card-statement-record'
 import { IndexedDbCardStatementRepository } from '../../infrastructure/database/card-statement-repository'
 
@@ -127,6 +128,8 @@ export function CardStatementManager({ account, transactions }: Props) {
       {statements.length > 0 && <div className="card-statement-records">{statements.map(statement => {
         const paid = getCardStatementPaidMinorUnits(statement)
         const remaining = getCardStatementRemainingMinorUnits(statement)
+        const ledgerBalance = calculateCardStatementBalance(account, transactions, statement.closingDate)
+        const balanceDifference = statement.statementBalanceMinorUnits - ledgerBalance
         const choices = availablePayments.filter(item => item.occurredAt.slice(0, 10) >= statement.closingDate && item.amount.minorUnits <= remaining)
         return <article className="card-statement-record" key={statement.id}>
           <div className="card-statement-record-heading"><b>{statement.closingDate} ekstresi</b><span>Son ödeme {statement.paymentDueDate}</span></div>
@@ -136,6 +139,8 @@ export function CardStatementManager({ account, transactions }: Props) {
             <span>Mutabık ödeme <b>{formatMoney(createMoney(paid, statement.currency))}</b></span>
             <span>Kalan borç <b>{formatMoney(createMoney(remaining, statement.currency))}</b></span>
             <span>Asgari için kalan <b>{formatMoney(createMoney(Math.max(0, statement.actualMinimumPaymentMinorUnits - paid), statement.currency))}</b></span>
+            <span>COMPOUND defter bakiyesi <b>{formatMoney(createMoney(Math.abs(ledgerBalance), statement.currency))}</b></span>
+            <span>Banka–defter farkı <b>{balanceDifference === 0 ? 'Uyumlu' : (balanceDifference > 0 ? '+' : '−') + formatMoney(createMoney(Math.abs(balanceDifference), statement.currency))}</b></span>
           </div>
           {statement.payments.map(payment => {
             const tx = transactions.find(item => item.id === payment.transactionId)
