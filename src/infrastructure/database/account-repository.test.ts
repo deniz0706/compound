@@ -17,8 +17,8 @@ describe('IndexedDbAccountRepository', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions','obligations','capitalGoals','recurringTransactions','syncOutbox'], 'readwrite')
-    for (const name of ['accounts','transactions','obligations','capitalGoals','recurringTransactions','syncOutbox'] as const) await tx.objectStore(name).clear()
+    const tx = db.transaction(['accounts','transactions','obligations','capitalGoals','recurringTransactions','cardStatements','syncOutbox'], 'readwrite')
+    for (const name of ['accounts','transactions','obligations','capitalGoals','recurringTransactions','cardStatements','syncOutbox'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
 
@@ -51,6 +51,36 @@ describe('IndexedDbAccountRepository', () => {
     await expect(repository.softDelete(account.id)).rejects.toThrow(/aktif finansal kayıtlara bağlı/)
     expect((await db.get('accounts', account.id))?.deleted_at).toBeNull()
   })
+
+  it('blocks deletion while an active card statement references the account', async () => {
+    const db = await getDatabase()
+    const card = { ...account, id: 'linked-card', name: 'Kart', type: 'credit' as const, statementClosingDay: 15, paymentDueDay: 25, minimumPaymentPercent: 20 }
+    await db.put('accounts', card)
+    await db.put('cardStatements', {
+      id: 'statement-linked', created_at: account.created_at, updated_at: account.updated_at,
+      deleted_at: null, owner_id: null, accountId: card.id, currency: 'TRY',
+      closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 10000, actualMinimumPaymentMinorUnits: 2000, payments: []
+    })
+    const repository = new IndexedDbAccountRepository()
+    await expect(repository.softDelete(card.id)).rejects.toThrow(/aktif finansal kayıtlara bağlı/)
+    expect((await db.get('accounts', card.id))?.deleted_at).toBeNull()
+  })
+
+  it('tombstones linked card statements during permanent account deletion', async () => {
+    const db = await getDatabase()
+    const card = { ...account, id: 'permanent-card', name: 'Kart', type: 'credit' as const, statementClosingDay: 15, paymentDueDay: 25, minimumPaymentPercent: 20 }
+    await db.put('accounts', card)
+    await db.put('cardStatements', {
+      id: 'statement-to-tombstone', created_at: account.created_at, updated_at: account.updated_at,
+      deleted_at: null, owner_id: null, accountId: card.id, currency: 'TRY',
+      closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 10000, actualMinimumPaymentMinorUnits: 2000, payments: []
+    })
+    await new IndexedDbAccountRepository().deletePermanently(card.id)
+    expect((await db.get('cardStatements', 'statement-to-tombstone'))?.deleted_at).not.toBeNull()
+  })
+
   it('permanently deletes an account and tombstones linked transactions', async () => {
     const db = await getDatabase()
     await db.put('accounts', account)
