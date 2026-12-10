@@ -33,6 +33,7 @@ describe('IndexedDbCategoryRepository', () => {
 
   it('rejects duplicate active names within the same kind', async () => {
     const repository = new IndexedDbCategoryRepository()
+    await repository.save(category)
     await expect(repository.save({ ...newRecordMetadata(), ...category, id: 'duplicate', name: ' evcil HAYVAN ' })).rejects.toThrow('aynı isim')
   })
 
