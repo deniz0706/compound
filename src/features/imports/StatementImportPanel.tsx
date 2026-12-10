@@ -13,7 +13,7 @@ interface Props {
 export function StatementImportPanel({ accounts, transactions, onImport, onUndo }: Props) {
   const [accountId,setAccountId]=useState(accounts[0]?.id ?? '')
   const [csv,setCsv]=useState('')
-  const [delimiter,setDelimiter]=useState<';'|','|'\\t'>(';')
+  const [delimiter,setDelimiter]=useState<';'|','|'\t'>(';')
   const [dateFormat,setDateFormat]=useState<'dd.MM.yyyy'|'yyyy-MM-dd'>('dd.MM.yyyy')
   const [dateColumn,setDateColumn]=useState('0'),[titleColumn,setTitleColumn]=useState('1'),[amountColumn,setAmountColumn]=useState('2')
   const [preview,setPreview]=useState<StatementPreview|null>(null)
@@ -57,7 +57,7 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
     <label>CSV dosyası seç<input type="file" accept=".csv,text/csv,text/plain" onChange={async event=>{const file=event.target.files?.[0];if(file){setCsv(await file.text());setPreview(null);setMessage(file.name+' yüklendi. Sütunları kontrol edip önizleme oluştur.')}}}/></label>
     <label>Ekstre metni<textarea rows={6} value={csv} onChange={event=>{setCsv(event.target.value);setPreview(null)}} placeholder={'Tarih;Açıklama;Tutar\n01.12.2026;Market;1.234,56\n02.12.2026;Kira;-12.000,00'}/></label>
     <div className="form-grid">
-      <label>Ayraç<select value={delimiter} onChange={event=>setDelimiter(event.target.value as typeof delimiter)}><option value=";">Noktalı virgül (;)</option><option value=",">Virgül (,)</option><option value="\\t">Sekme</option></select></label>
+      <label>Ayraç<select value={delimiter} onChange={event=>setDelimiter(event.target.value as typeof delimiter)}><option value=";">Noktalı virgül (;)</option><option value=",">Virgül (,)</option><option value="\t">Sekme</option></select></label>
       <label>Tarih biçimi<select value={dateFormat} onChange={event=>setDateFormat(event.target.value as typeof dateFormat)}><option value="dd.MM.yyyy">gg.aa.yyyy</option><option value="yyyy-MM-dd">yyyy-aa-gg</option></select></label>
     </div>
     <div className="form-grid">
