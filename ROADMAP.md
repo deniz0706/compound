@@ -231,3 +231,11 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add repository tests for missing accounts, currency mismatches, and deletion protection.
 - [ ] Verify all tests/builds in CI and exercise backup round-trip on Android and iPhone.
 - [ ] Extend integrity checks to custom category and budget references and provide a read-only local data audit.
+
+
+## Implementation checkpoint — local data integrity audit
+
+- [x] Add a read-only, consistent IndexedDB snapshot audit covering account references, currency matches, categories, capital-goal links, recurring templates/occurrences, and duplicate FX snapshots.
+- [x] Surface audit totals and individual findings in Settings without automatically modifying any financial record.
+- [x] Add tests for clean data, missing accounts, archived-account references, currency mismatches, duplicate recurring occurrences, and duplicate exchange-rate snapshots.
+- [ ] Verify CI and run the audit against real device data before planning guided repair actions.
