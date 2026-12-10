@@ -5,6 +5,7 @@ import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-ra
 import { newRecordMetadata } from '../domain/record'
 import { simulateCompoundGrowth } from '../domain/compound-growth'
 import { calculateNetWorthHistory, calculateSavingsRate } from '../domain/analytics'
+import { calculateConsolidatedNetWorth } from '../domain/consolidated-net-worth'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { forecastRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
@@ -178,11 +179,8 @@ function App() {
 
   useEffect(() => { void reload() }, [reload])
 
-  const tryAssetAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY' && account.type !== 'credit')
-  const tryCreditAccounts = accounts.filter(account => account.openingBalance.currency === 'TRY' && account.type === 'credit')
-  const totalAssets = tryAssetAccounts.reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
-  const totalCardDebt = tryCreditAccounts.reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
-  const netWorth = totalAssets - totalCardDebt
+  const consolidatedNetWorth = calculateConsolidatedNetWorth(accounts, transactions, exchangeRates, 'TRY')
+  const netWorth = consolidatedNetWorth.netWorthMinorUnits
   const spendablePositions = calculateSpendableByCurrency(accounts.filter(account => account.type !== 'credit').map(account => ({ currency: account.openingBalance.currency, minorUnits: calculateAccountBalance(account, transactions) })), obligations)
   const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
     const monthPrefix = new Date().toISOString().slice(0, 7)
@@ -643,7 +641,7 @@ function App() {
 
           {tab === 'overview' && !loading && <>
             <section className="balance-card">
-              <div className="balance-top"><span>NET VARLIK · TRY HESAPLARI − KART BORÇLARI</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
+              <div className="balance-top"><span>NET VARLIK · TÜM PARA BİRİMLERİ · TRY</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
               <div className="balance-value">{formatMoney(createMoney(netWorth, 'TRY'))}</div>
               <div className="balance-foot"><span className="balance-dot" /> {accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi'}</div>
               <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
@@ -674,7 +672,7 @@ function App() {
                   <small>{new Intl.DateTimeFormat('tr-TR', {month:'short'}).format(new Date(point.month + '-01T12:00:00'))}</small>
                 </div>
               })}</div>
-              <div className="budget-note">Geçmiş aylar ay sonu, içinde bulunduğumuz ay bugüne kadar kaydedilmiş hareketlerle hesaplanır. Kur dönüşümü yapılmaz; yalnızca TRY hesapları dahildir.</div>
+              <div className="budget-note">Geçmiş aylar ay sonu, içinde bulunduğumuz ay bugüne kadar kaydedilmiş hareketlerle hesaplanır. Tüm hesaplar geçerli tarihsel TRY kurlarıyla çevrilir. Eksik kur bulunan para birimleri toplama dahil edilmez.</div>
             </section>
           </>}
  
