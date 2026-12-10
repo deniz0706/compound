@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
@@ -25,8 +25,9 @@ import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capit
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
+import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -148,6 +149,70 @@ function App() {
   const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(new Date().toISOString().slice(0, 10))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [backupBusy, setBackupBusy] = useState(false)
+  const [backupMessage, setBackupMessage] = useState('')
+  const [pendingBackup, setPendingBackup] = useState<CompoundBackup | null>(null)
+  const [backupFileName, setBackupFileName] = useState('')
+  const backupInputRef = useRef<HTMLInputElement>(null)
+
+
+  async function downloadBackup() {
+    setBackupBusy(true)
+    setBackupMessage('')
+    try {
+      const backup = await createCompoundBackup()
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'compound-yedek-' + new Date().toISOString().slice(0, 10) + '.json'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setBackupMessage('Yedek dosyası hazırlandı. Dosyayı güvenli bir yerde sakla.')
+    } catch (cause) {
+      setBackupMessage(cause instanceof Error ? cause.message : 'Yedek oluşturulamadı.')
+    } finally { setBackupBusy(false) }
+  }
+
+  async function inspectBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    setPendingBackup(null)
+    setBackupFileName('')
+    setBackupMessage('')
+    if (!file) return
+    setBackupBusy(true)
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      const validated = validateCompoundBackup(parsed)
+      setPendingBackup(validated)
+      setBackupFileName(file.name)
+      const count = Object.values(validated.data).reduce((sum, rows) => sum + rows.length, 0)
+      setBackupMessage('Yedek doğrulandı · ' + count + ' kayıt · ' + new Date(validated.exportedAt).toLocaleString('tr-TR'))
+    } catch (cause) {
+      setBackupMessage(cause instanceof Error ? cause.message : 'Yedek dosyası okunamadı.')
+    } finally {
+      setBackupBusy(false)
+      event.target.value = ''
+    }
+  }
+
+  async function applyBackup(mode: 'merge' | 'replace') {
+    if (!pendingBackup) return
+    if (mode === 'replace' && !window.confirm('Mevcut tüm yerel finans verilerin silinip yedekteki verilerle değiştirilecek. Bu işlem geri alınamaz. Devam etmek istiyor musun?')) return
+    setBackupBusy(true)
+    setBackupMessage('')
+    try {
+      const result = await restoreCompoundBackup(pendingBackup, mode)
+      setPendingBackup(null)
+      setBackupFileName('')
+      setBackupMessage(result.imported + ' kayıt başarıyla geri yüklendi.')
+      await reload()
+    } catch (cause) {
+      setBackupMessage(cause instanceof Error ? cause.message : 'Yedek geri yüklenemedi.')
+    } finally { setBackupBusy(false) }
+  }
 
   const reload = useCallback(async () => {
     try {
@@ -641,7 +706,7 @@ function App() {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-item"><Settings2 size={18} /><span>Ayarlar</span></button>
+          <button className={tab === "settings" ? "nav-item active" : "nav-item"} onClick={() => { setTab("settings"); setError(""); setMobileMenuOpen(false) }}><Settings2 size={18} /><span>Ayarlar</span></button>
           <div className="profile-chip"><span className="avatar">L</span><span><b>Yerel profil</b><small>Bu cihazda saklanır</small></span></div>
         </div>
       </aside>
@@ -649,13 +714,13 @@ function App() {
       <section className="main-panel">
         <header className="topbar">
           <button className="mobile-menu-toggle" aria-label="Menüyü aç" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}><Menu size={21} /></button><div className="mobile-brand"><span className="brand-mark">C</span> COMPOUND</div>
-          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{nav.find(item => item.id === tab)?.label}</b></div>
+          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</b></div>
           <div className="top-actions"><button className="icon-button" aria-label="Yardım"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Bildirimler"><Bell size={18} /></button><span className="avatar">L</span></div>
         </header>
 
         <div className="content">
           <div className="page-heading">
-            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : nav.find(item => item.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
+            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
             <button className="primary-button" onClick={openNewTransaction}><Plus size={17} /> Yeni işlem</button>
           </div>
 
@@ -960,6 +1025,31 @@ function App() {
             </article>})}</div> : <EmptyState icon={<Target size={21}/>} title="Henüz sermaye hedefin yok" detail="Acil durum fonu veya yatırım sermayesi için ilk hedefini oluştur."/>}
           </>}
 
+
+          {tab === 'settings' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>Veri ve güvenlik</h2><p>Finansal kayıtların bu cihazda saklanır. Yedeklerini düzenli olarak dışarı aktar.</p></div></div>
+            <section className="panel-card">
+              <div className="panel-title"><div><h2>Yerel veri yedeği</h2><p>Hesaplar, işlemler, bütçeler, hedefler, kur kayıtları ve arşivlenmiş kayıtlar dahil.</p></div></div>
+              <p className="budget-note">Yedek dosyası tüm finansal verilerini içerir. Dosyayı herkese açık alanlarda paylaşma; güvenli bir yerde sakla. COMPOUND yedeği buluta göndermez.</p>
+              <button className="primary-button" type="button" disabled={backupBusy} onClick={() => void downloadBackup()}>{backupBusy ? 'İşleniyor…' : 'Tüm verileri yedekle'}</button>
+            </section>
+            <section className="panel-card">
+              <div className="panel-title"><div><h2>Yedekten geri yükle</h2><p>Önce dosya doğrulanır; veriler doğrulama tamamlanmadan değiştirilmez.</p></div></div>
+              <input ref={backupInputRef} type="file" accept="application/json,.json" hidden onChange={event => void inspectBackup(event)} />
+              <button className="subtle-button" type="button" disabled={backupBusy} onClick={() => backupInputRef.current?.click()}>{backupBusy ? 'Dosya kontrol ediliyor…' : 'Yedek dosyası seç'}</button>
+              {backupFileName && <p className="form-hint">Seçilen dosya: {backupFileName}</p>}
+              {pendingBackup && <div className="allocation-results">
+                <article className="allocation-result"><span>Yedek kayıt sayısı</span><b>{Object.values(pendingBackup.data).reduce((sum, rows) => sum + rows.length, 0)}</b><small>{new Date(pendingBackup.exportedAt).toLocaleString('tr-TR')}</small></article>
+                <article className="allocation-result"><span>Dosya sürümü</span><b>{pendingBackup.formatVersion}</b><small>Veri tabanı şeması {pendingBackup.databaseVersion}</small></article>
+              </div>}
+              {pendingBackup && <div className="form-actions">
+                <button className="subtle-button" type="button" disabled={backupBusy} onClick={() => void applyBackup('merge')}>Mevcut verilerle birleştir</button>
+                <button className="danger-button" type="button" disabled={backupBusy} onClick={() => void applyBackup('replace')}>Mevcut veriyi değiştir</button>
+              </div>}
+              {backupMessage && <p className="form-hint" role="status">{backupMessage}</p>}
+              <p className="budget-note">Birleştirme aynı kayıt ID'siyle karşılaşırsa hiçbir veri yazmadan durur. Değiştirme işlemi mevcut verilerin tamamını yedektekilerle değiştirir ve ayrıca onay ister.</p>
+            </section>
+          </>}
           {tab === 'growth' && !loading && (() => {
             let simulation: ReturnType<typeof simulateCompoundGrowth> = []
             let simulationError = ''
