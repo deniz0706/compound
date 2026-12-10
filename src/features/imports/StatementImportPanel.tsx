@@ -28,7 +28,6 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
   const [preview,setPreview]=useState<StatementPreview|null>(null)
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
-  const [lastBatch,setLastBatch]=useState('')
   const account=accounts.find(item=>item.id===accountId)
   const importBatches=useMemo(()=>{const grouped=new Map<string,FinancialTransaction[]>();for(const item of transactions){if(item.importBatchId){grouped.set(item.importBatchId,[...(grouped.get(item.importBatchId)??[]),item])}}return [...grouped.entries()].map(([id,items])=>({id,count:items.length,createdAt:items.reduce((latest,item)=>item.created_at>latest?item.created_at:latest,items[0].created_at)})).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))},[transactions])
   const profile:BankProfile=useMemo(()=>({id:'custom',name:'Özel banka profili',delimiter,columns:{date:Number(dateColumn),title:Number(titleColumn),amount:Number(amountColumn),...(kindColumn.trim()?{kind:Number(kindColumn)}:{})},dateFormat,amountConvention}),[delimiter,dateColumn,titleColumn,amountColumn,kindColumn,dateFormat,amountConvention])
@@ -57,7 +56,7 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
       const batchId=crypto.randomUUID()
       const items=buildImportedTransactions(preview,account,batchId)
       await onImport(items)
-      setLastBatch(batchId);setPreview(null);setCsv('')
+      setPreview(null);setCsv('')
       setMessage(items.length+' işlem tek seferde içe aktarıldı. Gerekirse son grubu geri alabilirsin.')
     } catch(error) {setMessage(error instanceof Error?error.message:'İçe aktarma başarısız; kayıt işlemi iptal edildi.')}
     finally {setBusy(false)}
@@ -65,7 +64,7 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
   async function undoBatch(batchId:string) {
     if(!batchId)return
     setBusy(true)
-    try {const count=await onUndo(batchId);setLastBatch('');setMessage(count+' içe aktarılan işlem geri alındı.')}
+    try {const count=await onUndo(batchId);setMessage(count+' içe aktarılan işlem geri alındı.')}
     catch(error){setMessage(error instanceof Error?error.message:'Geri alma başarısız.')}
     finally{setBusy(false)}
   }
@@ -94,7 +93,7 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
       <div className="audit-issues">{preview.rows.slice(0,30).map(row=><article className="audit-issue" key={row.rowNumber}><div><b>#{row.rowNumber} · {row.title||'Okunamayan satır'}</b><small>{row.status==='ready'?'İçe aktarılabilir':row.reason} {row.suggestedCategoryId?' · Kategori: '+(categories.find(item=>item.id===row.suggestedCategoryId)?.name??'Önerildi'):''} {row.amountMinorUnits?' · '+(row.amountMinorUnits/100).toLocaleString('tr-TR',{minimumFractionDigits:2})+' '+row.currency:''}</small></div></article>)}</div>
       {preview.rows.length>30&&<p className="form-hint">İlk 30 satır gösteriliyor; tüm satırlar doğrulandı.</p>}
     </div>}
-    {importBatches.length>0&&<div className="import-batches"><b>Geri alınabilir içe aktarmalar</b>{importBatches.slice(0,5).map(batch=><div className="unassigned-row" key={batch.id}><span>{batch.count} işlem · {new Date(batch.createdAt).toLocaleString('tr-TR')}</span><button className="secondary-button" type="button" disabled={busy} onClick={async()=>{setLastBatch(batch.id);await undoBatch(batch.id)}}>Bu grubu geri al</button></div>)}</div>}
+    {importBatches.length>0&&<div className="import-batches"><b>Geri alınabilir içe aktarmalar</b>{importBatches.slice(0,5).map(batch=><div className="unassigned-row" key={batch.id}><span>{batch.count} işlem · {new Date(batch.createdAt).toLocaleString('tr-TR')}</span><button className="secondary-button" type="button" disabled={busy} onClick={async()=>{await undoBatch(batch.id)}}>Bu grubu geri al</button></div>)}</div>}
     {message&&<p className="form-hint" role="status">{message}</p>}
   </section>
 }
