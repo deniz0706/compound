@@ -35,7 +35,7 @@ export function OverviewPanel({
 }: OverviewPanelProps) {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, monthIncome, monthExpense,
-    monthSavingsRate, netWorthHistory, cashflowForecast, dailySpendable
+    monthSavingsRate, netWorthHistory, cashflowForecast, nextIncome, dailySpendable
   } = metrics
 
   return <>
@@ -66,14 +66,14 @@ export function OverviewPanel({
     <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı · Kart borcu {formatMoney(createMoney(totalCardDebt, 'TRY'))}</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
     <section className="panel-card planning-card">
       <div className="panel-title"><div><h2>Bugün harcayabileceğin</h2><p>Bekleyen rezervler çıktıktan sonra, ay sonuna veya bilinen bir sonraki gelire kadar.</p></div><strong>{dailySpendable ? formatMoney(createMoney(dailySpendable.minorUnits,'TRY'))+'/gün' : '—'}</strong></div>
-      {dailySpendable ? <p className="budget-note">{dailySpendable.daysRemaining} gün · dönem sonu {dailySpendable.periodEnd} · Bu tutar bir harcama hedefi değil, mevcut bakiyenin zamana bölünmüş üst sınır tahminidir.</p> : <p className="budget-note">TRY cinsinden aktif nakit/banka bakiyesi bulunamadı.</p>}
+      {dailySpendable ? <p className="budget-note">{dailySpendable.daysRemaining} gün · dönem sonu {dailySpendable.periodEnd}{nextIncome ? ' · Sonraki beklenen gelir: ' + nextIncome.date + ' · ' + formatMoney(createMoney(nextIncome.amountMinorUnits, 'TRY')) : ''} · Beklenen gelir henüz bakiyene eklenmedi; bu tutar yalnızca mevcut serbest bakiyenin zamana bölünmüş üst sınır tahminidir.</p> : <p className="budget-note">TRY cinsinden aktif nakit/banka bakiyesi bulunamadı.</p>}
     </section>
     <section className="panel-card planning-card">
-      <div className="panel-title"><div><h2>90 günlük nakit akışı</h2><p>Mevcut bakiyeler, tekrarlayanlar, bekleyen ödemeler ve kart ekstre vadeleri.</p></div><span className="tool-count">{cashflowForecast.reduce((sum,item)=>sum+item.events.length,0)} planlı hareket</span></div>
+      <div className="panel-title"><div><h2>90 günlük nakit akışı</h2><p>Mevcut bakiyeler, beklenen tek seferlik/düzenli gelir ve giderler, bekleyen ödemeler ve kart ekstre vadeleri.</p></div><span className="tool-count">{cashflowForecast.reduce((sum,item)=>sum+item.events.length,0)} planlı hareket</span></div>
       {cashflowForecast.length ? cashflowForecast.map(forecast=><article className="forecast-currency" key={forecast.currency}>
         <div className="forecast-currency-head"><b>{forecast.currency}</b><span>Başlangıç {formatMoney(createMoney(forecast.startingBalanceMinorUnits,forecast.currency))}</span><strong className={forecast.lowestBalanceMinorUnits<0?'negative-text':'positive-text'}>En düşük {formatMoney(createMoney(forecast.lowestBalanceMinorUnits,forecast.currency))}</strong></div>
         <div className="forecast-low-date">En düşük bakiye günü: {forecast.lowestBalanceDate}</div>
-        <div className="forecast-event-list">{forecast.events.slice(0,4).map((event,index)=><div key={event.date+event.title+event.source+index}><span>{event.date}</span><b>{event.title}</b><strong className={event.direction==='in'?'amount-positive':'amount-negative'}>{event.direction==='in'?'+':'−'}{formatMoney(createMoney(event.amountMinorUnits,event.currency))}</strong></div>)}</div>
+        <div className="forecast-event-list">{forecast.events.slice(0,4).map((event,index)=><div key={event.date+event.title+event.source+index}><span>{event.date}</span><b>{event.title}{event.source==='one-time'?' · Tek seferlik':event.source==='recurring'?' · Düzenli':''}</b><strong className={event.direction==='in'?'amount-positive':'amount-negative'}>{event.direction==='in'?'+':'−'}{formatMoney(createMoney(event.amountMinorUnits,event.currency))}</strong></div>)}</div>
         {forecast.events.length>4&&<small className="budget-note">+{forecast.events.length-4} planlı hareket daha</small>}
       </article>) : <p className="budget-note">Projeksiyon oluşturmak için aktif hesap ekle.</p>}
       <p className="budget-note">Bu bir senaryodur; plansız harcamaları, değişken gelirleri ve henüz girilmemiş ekstreleri öngöremez. Para birimleri birbirine çevrilmez.</p>
