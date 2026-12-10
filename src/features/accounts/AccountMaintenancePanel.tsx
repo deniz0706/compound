@@ -31,8 +31,8 @@ export function AccountMaintenancePanel({accounts,transactions,onSave,onArchive,
   try{
    const input=actual[account.id]??''
    const digits=account.openingBalance.currency==='JPY'||account.openingBalance.currency==='KRW'?0:2
-   const normalized=input.trim().replace(/\\./g,'').replace(',','.')
-   if(!/^\\d+(?:\\.\\d{1,2})?$/.test(normalized))throw new Error('Gerçek bakiyeyi 1.234,56 biçiminde gir.')
+   const normalized=input.trim().replace(/\./g,'').replace(',','.')
+   if(!/^\d+(?:\.\d{1,2})?$/.test(normalized))throw new Error('Gerçek bakiyeyi 1.234,56 biçiminde gir.')
    const parts=normalized.split('.')
    const minor=Number(parts[0])*10**digits+Number((parts[1]??'').padEnd(digits,'0')||'0')
    if(!Number.isSafeInteger(minor))throw new Error('Bakiye güvenli sınırı aşıyor.')
