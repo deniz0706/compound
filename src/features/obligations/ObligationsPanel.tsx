@@ -94,12 +94,21 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
       })}</div>
     </>}
     {forecastRows.some(row => row.kind === 'expense') && <>
-      <div className="section-heading"><div><h2>Tekrarlayan ödeme tahminleri</h2><p>Önümüzdeki 90 günde beklenen düzenli giderler.</p></div></div>
-      <div className="budget-note">Bunlar tekrarlayan şablonlardan üretilen tahminlerdir; henüz gerçek ödeme veya rezerv değildir. Vadesi geldiğinde Tekrarlayanlar ekranından onaylayarak işleme dönüştürebilirsin.</div>
+      <div className="section-heading"><div><h2>Beklenen giderler</h2><p>Önümüzdeki 90 günde planlanan giderler.</p></div></div>
+      <div className="budget-note">Bunlar tahmindir; henüz gerçek ödeme veya ek rezerv değildir. Tek seferlik ve düzenli gider planları burada görünür. Vadesi geldiğinde Tekrarlayanlar ekranından onaylayarak gerçek işleme dönüştürebilirsin.</div>
       <div className="panel-card obligation-list">{forecastRows.filter(row => row.kind === 'expense').map((row, index) => <article className="obligation-row" key={row.templateId + '-' + row.dueOn + '-' + index}>
         <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(row.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(row.dueOn + 'T12:00:00'))}</small></div>
-        <div className="obligation-info"><b>{row.title}</b><span>Tekrarlayan tahmin · {accounts.find(account => account.id === row.accountId)?.name ?? 'Hesap belirtilmedi'} · {row.dueOn}</span></div>
+        <div className="obligation-info"><b>{row.title}</b><span>{row.frequency === 'once' ? 'Tek seferlik gider tahmini' : 'Düzenli gider tahmini'} · {accounts.find(account => account.id === row.accountId)?.name ?? 'Hesap belirtilmedi'} · {row.dueOn}</span></div>
         <strong>{formatMoney(row.amount)}</strong><span className="recurring-status">Tahmin</span>
+      </article>)}</div>
+    </>}
+    {forecastRows.some(row => row.kind === 'income') && <>
+      <div className="section-heading"><div><h2>Beklenen gelirler</h2><p>Önümüzdeki 90 günde gelmesini planladığın tutarlar.</p></div></div>
+      <div className="budget-note">Bunlar gerçekleşmiş gelir değildir. Hesap bakiyeni veya bu ayın gerçekleşmiş gelir toplamını artırmaz; yalnızca nakit akışı senaryosunda ve bilinen sonraki gelir tarihine göre günlük harcama tahmininde dikkate alınır.</div>
+      <div className="panel-card obligation-list">{forecastRows.filter(row => row.kind === 'income').map((row, index) => <article className="obligation-row" key={row.templateId + '-' + row.dueOn + '-' + index}>
+        <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(row.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(row.dueOn + 'T12:00:00'))}</small></div>
+        <div className="obligation-info"><b>{row.title}</b><span>{row.frequency === 'once' ? 'Tek seferlik gelir tahmini' : 'Düzenli gelir tahmini'} · {accounts.find(account => account.id === row.accountId)?.name ?? 'Hesap belirtilmedi'} · {row.dueOn}</span></div>
+        <strong className="amount-positive">+{formatMoney(row.amount)}</strong><span className="recurring-status">Beklenen</span>
       </article>)}</div>
     </>}
     {transactions.some(item => item.installmentPlan) && <>
