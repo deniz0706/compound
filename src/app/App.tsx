@@ -1299,7 +1299,8 @@ function App() {
               })()}
             </section>
           </div>}
-\n          <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
+
+          <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
       </section>
     </main>
