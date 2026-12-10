@@ -117,7 +117,7 @@ export function buildCardStatementHistory(
   if (account.statementClosingDay == null || account.paymentDueDay == null) return []
   const latest = getLatestClosedCardStatementPeriod(account.statementClosingDay, account.paymentDueDay, referenceDate)
   if (!latest) return []
-  const createdOn = account.created_at.slice(0, 10)
+  const createdOn = localDateString(new Date(account.created_at))
 
   return Array.from({ length: count }, (_, index) => {
     const close = shiftMonth(new Date(latest.closingDate + 'T12:00:00.000Z'), -index)
