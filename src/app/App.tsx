@@ -350,7 +350,7 @@ function App() {
     const backupDate=localDateString(new Date(now.getFullYear(),now.getMonth()+1,1,10))
     return [...due,...budget,{id:'backup:'+backupDate,title:'Yedek hatırlatması',body:'Finansal verilerinin güncel bir yedeğini almayı unutma.',date:backupDate,kind:'backup' as const}]
   },[cashflowForecast,budgetNotificationWarnings])
-  const {enabled:localRemindersEnabled,status:localReminderStatus,enable:enableLocalReminders,disable:disableLocalReminders,inAppReminders}=useLocalReminders(notificationReminders,budgetNotificationWarnings)
+  const {enabled:localRemindersEnabled,status:localReminderStatus,enable:enableLocalReminders,disable:disableLocalReminders,inAppReminders,daysBefore:reminderDaysBefore,reminderTime,onReminderDaysBeforeChange:updateReminderDaysBefore,onReminderTimeChange:updateReminderTime}=useLocalReminders(notificationReminders,budgetNotificationWarnings)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
   const learnedCategoryMap = buildCategoryLearningMap(transactions)
   let entryAmountMinorUnits: number | undefined
