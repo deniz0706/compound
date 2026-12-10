@@ -17,3 +17,49 @@ export function calculateSavingsRate(income: Money, expenses: Money[]): number |
   if (income.minorUnits === 0) return null
   return (income.minorUnits - expenseTotal) / income.minorUnits * 100
 }
+
+import { calculateAccountBalance, type FinancialAccount } from './account'
+import type { FinancialTransaction } from './transaction'
+
+export interface NetWorthHistoryPoint {
+  month: string
+  assetsMinorUnits: number
+  liabilitiesMinorUnits: number
+  netWorthMinorUnits: number
+}
+
+/** Historical net worth in one currency, using account opening balances and movements known by each month end. */
+export function calculateNetWorthHistory(
+  accounts: FinancialAccount[],
+  transactions: FinancialTransaction[],
+  currency: Money['currency'],
+  referenceDate = new Date(),
+  monthCount = 6
+): NetWorthHistoryPoint[] {
+  if (!Number.isInteger(monthCount) || monthCount < 1 || monthCount > 60) {
+    throw new RangeError('Net-worth history must cover between 1 and 60 months.')
+  }
+  const history: NetWorthHistoryPoint[] = []
+  for (let offset = monthCount - 1; offset >= 0; offset--) {
+    const monthDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth() - offset, 1, 12)
+    const month = monthDate.getFullYear() + '-' + String(monthDate.getMonth() + 1).padStart(2, '0')
+    const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0, 12)
+    const cutoff = monthEnd.getFullYear() + '-' + String(monthEnd.getMonth() + 1).padStart(2, '0') + '-' + String(monthEnd.getDate()).padStart(2, '0')
+    const visibleTransactions = transactions.filter(item => item.deleted_at === null && item.occurredAt.slice(0, 10) <= cutoff)
+    let assetsMinorUnits = 0
+    let liabilitiesMinorUnits = 0
+    for (const account of accounts) {
+      if (account.deleted_at !== null || account.openingBalance.currency !== currency || account.created_at.slice(0, 10) > cutoff) continue
+      const balance = calculateAccountBalance(account, visibleTransactions)
+      if (account.type === 'credit') liabilitiesMinorUnits += balance
+      else assetsMinorUnits += balance
+      if (!Number.isSafeInteger(assetsMinorUnits) || !Number.isSafeInteger(liabilitiesMinorUnits)) {
+        throw new RangeError('Net-worth history exceeds the safe integer range.')
+      }
+    }
+    const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
+    if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Net worth exceeds the safe integer range.')
+    history.push({ month, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits })
+  }
+  return history
+}
