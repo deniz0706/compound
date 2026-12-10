@@ -5,6 +5,7 @@ import { closeDatabaseForTests, getDatabase } from './database/db'
 import { newRecordMetadata } from '../domain/record'
 import { createMoney } from '../domain/money'
 import { persistLocalMutation } from './sync/indexeddb-sync-outbox'
+import { IndexedDbCardStatementRepository } from './database/card-statement-repository'
 
 const account = {
   ...newRecordMetadata(),
@@ -36,6 +37,35 @@ describe('compound backup', () => {
     expect(backup.data.categoryRules).toEqual([])
     expect(backup.data.cardStatements).toEqual([])
     expect(validateCompoundBackup(backup)).toEqual(backup)
+  })
+
+
+  it('exports and validates actual card statements with their reconciled ledger transfers', async () => {
+    const db = await getDatabase()
+    const card = {
+      ...newRecordMetadata(), id: 'backup-card', name: 'Kart', type: 'credit' as const,
+      openingBalance: createMoney(100000, 'TRY'), institution: null,
+      statementClosingDay: 15, paymentDueDay: 25, minimumPaymentPercent: 20
+    }
+    const bank = { ...account, id: 'backup-bank' }
+    const transfer = {
+      ...newRecordMetadata(), id: 'backup-card-payment', kind: 'transfer' as const,
+      amount: createMoney(25000, 'TRY'), title: 'Kart ödemesi', categoryId: null,
+      accountId: bank.id, destinationAccountId: card.id,
+      occurredAt: '2026-12-20T10:00:00.000Z', note: null
+    }
+    await db.put('accounts', card)
+    await db.put('accounts', bank)
+    await db.put('transactions', transfer)
+    const statement = {
+      ...newRecordMetadata(), id: 'backup-card-statement', accountId: card.id, currency: 'TRY' as const,
+      closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 80000, actualMinimumPaymentMinorUnits: 16000,
+      payments: [{ transactionId: transfer.id, amountMinorUnits: 25000, paidAt: transfer.occurredAt }]
+    }
+    await new IndexedDbCardStatementRepository().save(statement)
+    const backup = await createCompoundBackup()
+    expect(validateCompoundBackup(backup).data.cardStatements).toEqual([statement])
   })
 
   it('imports legacy v1 backups without sync metadata or card statements as empty stores', async () => {
