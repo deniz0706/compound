@@ -33,3 +33,10 @@ describe('category budgets', () => {
     ])).toBe(2000)
   })
 })
+
+describe('split transaction budget allocation',()=>{
+ it('counts only the split amount assigned to the budget category',()=>{
+  const row={...transaction('split',parent.id,10000),categoryId:null,splits:[{categoryId:parent.id,amountMinorUnits:6500},{categoryId:categories.find(item=>item.name==='Ulaşım')!.id,amountMinorUnits:3500}]}
+  expect(calculateBudgetSpent({...budget,includeDescendants:false},categories,[row])).toBe(6500)
+ })
+})
