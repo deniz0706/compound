@@ -681,6 +681,21 @@ function App() {
     await reload()
   }
 
+  const recent = useMemo(() => transactions.slice(0, 5), [transactions])
+  const filteredTransactions = useMemo(() => {
+    const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
+    return transactions.filter(item => {
+      if (transactionKindFilter !== 'all' && item.kind !== transactionKindFilter) return false
+      if (transactionAccountFilter !== 'all' && item.accountId !== transactionAccountFilter && item.destinationAccountId !== transactionAccountFilter) return false
+      if (!query) return true
+      const categoryName = categories.find(category => category.id === item.categoryId)?.name ?? ''
+      const sourceName = accounts.find(account => account.id === item.accountId)?.name ?? ''
+      const destinationName = accounts.find(account => account.id === item.destinationAccountId)?.name ?? ''
+      return [item.title, categoryName, sourceName, destinationName, item.note ?? '']
+        .some(value => value.toLocaleLowerCase('tr-TR').includes(query))
+    })
+  }, [transactions, transactionSearch, transactionKindFilter, transactionAccountFilter, customCategories, accounts])
+
   function openNewTransaction() {
     if (!accounts.length) {
       setTab('accounts')
@@ -756,7 +771,7 @@ function App() {
             <div className="lower-grid">
               <section className="panel-card activity-card">
                 <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
-                {recent.length ? <div className="mini-transactions">{recent.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} onDelete={deleteTransaction} onEdit={editTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="Henüz bir hareket yok" detail="İlk gelir veya giderini ekleyerek başlayabilirsin." />}
+                {recent.length ? <div className="mini-transactions">{recent.map(item => <TransactionRow key={item.id} item={item} accounts={accounts} categories={customCategories} onDelete={deleteTransaction} onEdit={editTransaction} />)}</div> : <EmptyState icon={<ArrowLeftRight size={21} />} title="Henüz bir hareket yok" detail="İlk gelir veya giderini ekleyerek başlayabilirsin." />}
               </section>
               <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefleri</h2><p>Acil durum rezervin ve yatırım havuzun</p></div><button className="subtle-button" onClick={() => setTab('goals')}>Tümünü gör <ChevronRight size={14} /></button></div>{capitalGoals.length ? <div className="goal-overview-list">{capitalGoals.slice(0,2).map(goal => { const account = accounts.find(item => item.id === goal.accountId); const progress = account ? calculateCapitalGoalProgress(goal, account, calculateAccountBalance(account, transactions)) : {currentMinorUnits:0,remainingMinorUnits:goal.target.minorUnits,progressPercent:0}; return <div className="goal-overview-item" key={goal.id}><div><b>{goal.name}</b><span>{formatMoney(createMoney(progress.currentMinorUnits,goal.target.currency))} / {formatMoney(goal.target)}</span></div><div className="budget-track"><span style={{width:progress.progressPercent+'%'}} /></div></div>})}</div> : <div className="goal-empty"><Target size={23}/><span>Henüz sermaye hedefi yok.</span><button className="subtle-button" onClick={() => setTab('goals')}>Hedef oluştur <ChevronRight size={14}/></button></div>}</section>
             </div>
@@ -1130,7 +1145,7 @@ function EmptyState({ icon, title, detail }: { icon: ReactNode; title: string; d
   return <div className="empty-state"><div className="empty-icon">{icon}</div><b>{title}</b><span>{detail}</span></div>
 }
 
-function TransactionRow({ item, accounts, onDelete, onEdit }: { item: FinancialTransaction; accounts: FinancialAccount[]; onDelete: (id: string) => void; onEdit: (transaction: FinancialTransaction) => void }) {
+function TransactionRow({ item, accounts, categories, onDelete, onEdit }: { item: FinancialTransaction; accounts: FinancialAccount[]; categories: FinancialCategory[]; onDelete: (id: string) => void; onEdit: (transaction: FinancialTransaction) => void }) {
   const income = item.kind === 'income'
   const transfer = item.kind === 'transfer'
   const account = accounts.find(candidate => candidate.id === item.accountId)
