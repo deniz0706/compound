@@ -326,3 +326,17 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Add regression tests for stale rates and the five-day freshness boundary.
 - [x] Verify TypeScript, tests, and production build through GitHub Actions.
 - [x] Verify the PWA deployment workflow completes for the same commit.
+
+
+## Implementation checkpoint — Supabase DB CI and card statement foundation — 2026-12-10
+
+- [x] Add a GitHub Actions workflow that boots an isolated local Supabase stack and runs `supabase test db` on Supabase changes and pull requests.
+- [x] Extend the pgTAP suite to assert anonymous callers cannot execute the mutation RPC.
+- [x] Fix the pgTAP dollar-quote delimiter and verify the full local Supabase database workflow passes (13 checks).
+- [x] Add pure card-statement period calculation for configured closing and due days.
+- [x] Calculate statement liability at the closing date using opening balance and posted movements up to that date; ignore future and soft-deleted movements.
+- [x] Show the latest calculated statement date, balance, and due date in the account list.
+- [x] Add regression tests for close-day boundaries, due dates, refunds, repayments, future purchases, deleted movements, and minimum-payment estimate.
+- [ ] Verify the latest app tests, TypeScript check, and production build in GitHub Actions.
+- [ ] Add explicit statement payment reconciliation and statement-level actual minimum due entry; the current minimum remains an estimate based on the configured percentage.
+- [ ] Add statement history and support multiple statement cycles without double-counting repayments.
