@@ -11,6 +11,7 @@ import { calculateRecurringSoftReservations, calculateSpendableByCurrency } from
 import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
 import { createMoney } from '../../domain/money'
 import { localDateString, localMonthKey } from '../../domain/date'
+import { buildCashflowForecast, calculateDailySpendable } from '../../domain/financial-planning'
 
 export function useDashboardMetrics(
   accounts: FinancialAccount[],
@@ -59,6 +60,9 @@ export function useDashboardMetrics(
     const forecastEnd = new Date(forecastStart)
     forecastEnd.setDate(forecastEnd.getDate() + 90)
     const forecastRows = forecastRecurringOccurrences(recurringItems, localDateString(forecastStart), localDateString(forecastEnd))
+    const cashflowForecast = buildCashflowForecast({ accounts, transactions, recurring: recurringItems, obligations, referenceDate: forecastStart, days: 90 })
+    const nextIncomeDate = cashflowForecast.flatMap(item => item.events.filter(event => event.direction === 'in').map(event => event.date)).sort()[0] ?? null
+    const dailySpendable = tryPosition ? calculateDailySpendable(tryPosition.spendableMinorUnits, forecastStart, nextIncomeDate) : null
     const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
       currency,
       income: forecastRows.filter(row => row.kind === 'income' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0),
@@ -78,7 +82,9 @@ export function useDashboardMetrics(
       monthSavingsRate,
       netWorthHistory,
       forecastRows,
-      forecastTotals
+      forecastTotals,
+      cashflowForecast,
+      dailySpendable
     }
   }, [accounts, transactions, exchangeRates, obligations, recurringItems, todayKey])
 }
