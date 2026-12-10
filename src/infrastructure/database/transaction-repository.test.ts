@@ -5,6 +5,7 @@ import type { FinancialAccount } from '../../domain/account'
 import { IndexedDbTransactionRepository } from './transaction-repository'
 import { orderPendingMutations } from '../sync/indexeddb-sync-outbox'
 import type { FinancialTransaction } from '../../domain/transaction'
+import { createSystemCategories } from '../../domain/category'
 
 const sample: FinancialTransaction = {
   id: '7f4e5f8c-6f7c-4a7a-9b0c-123456789abc',
@@ -37,6 +38,18 @@ describe('IndexedDbTransactionRepository', () => {
     const queued = await db.getAll('syncOutbox')
     expect(queued).toHaveLength(1)
     expect(queued[0]).toMatchObject({ recordType: 'transactions', recordId: sample.id, baseUpdatedAt: null })
+  })
+
+  it('requires category IDs that exist and match the transaction kind', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
+    const repository = new IndexedDbTransactionRepository()
+    const expense = createSystemCategories().find(item => item.kind === 'expense' && item.name === 'Market')!
+    const income = createSystemCategories().find(item => item.kind === 'income' && item.name === 'Maaş')!
+    await repository.save({ ...sample, categoryId: expense.id })
+    await expect(repository.save({ ...sample, id: 'wrong-category-kind', categoryId: income.id })).rejects.toThrow('kategori')
+    await expect(repository.save({ ...sample, id: 'legacy-name-not-id', categoryId: 'Market' })).rejects.toThrow('kategori')
+    expect(await db.getAll('transactions')).toHaveLength(1)
   })
 
   it('chains queued edits to the exact prior local version', async () => {
