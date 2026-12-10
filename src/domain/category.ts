@@ -81,7 +81,7 @@ export function validateCategory(category: FinancialCategory, categories: Financ
   if (category.kind !== 'income' && category.kind !== 'expense') throw new TypeError('Geçersiz kategori türü.')
   if (category.parentId === category.id) throw new TypeError('Kategori kendisinin alt kategorisi olamaz.')
   if (category.parentId) {
-    const parent = categories.find(item => item.id === category.parentId && item.deleted_at === null && item.archivedAt === null)
+    const parent = categories.find(item => item.id === category.parentId && item.deleted_at === null && (category.archivedAt !== null || item.archivedAt === null))
     if (!parent) throw new TypeError('Üst kategori bulunamadı veya arşivlenmiş.')
     if (parent.kind !== category.kind) throw new TypeError('Alt kategori türü üst kategoriyle aynı olmalı.')
     if (getCategoryDescendantIds(categories, category.id).includes(parent.id)) throw new TypeError('Kategori ağacında döngü oluşturulamaz.')
