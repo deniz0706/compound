@@ -1,6 +1,7 @@
 import type { FinancialCategory } from '../../domain/category'
 import { validateCategory } from '../../domain/category'
 import { markDeleted } from '../../domain/record'
+import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbCategoryRepository {
@@ -10,7 +11,7 @@ export class IndexedDbCategoryRepository {
     const all = await database.getAll('categories')
     const duplicate = all.find(item => item.deleted_at === null && item.kind === category.kind && item.name.trim().toLocaleLowerCase('tr-TR') === category.name.trim().toLocaleLowerCase('tr-TR') && item.id !== category.id)
     if (duplicate) throw new Error('Bu kategoride aynı isim zaten kullanılıyor.')
-    await database.put('categories', { ...category, name: category.name.trim() })
+    await persistLocalMutation('categories', { ...category, name: category.name.trim() })
   }
 
   async findActive(): Promise<FinancialCategory[]> {
