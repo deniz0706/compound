@@ -33,3 +33,34 @@ export function advanceRecurringTemplate(item: RecurringTransaction, now = new D
   const nextDueOn = next.toISOString().slice(0,10)
   return { ...item, nextDueOn, status: item.endDate && nextDueOn > item.endDate ? 'completed' : item.status, updated_at: now.toISOString() }
 }
+
+export interface RecurringForecastOccurrence {
+  templateId: string
+  title: string
+  kind: 'income' | 'expense'
+  amount: Money
+  accountId: string
+  dueOn: string
+}
+
+export function forecastRecurringOccurrences(templates: RecurringTransaction[], fromDate: string, throughDate: string): RecurringForecastOccurrence[] {
+  const from = parseDate(fromDate)
+  const through = parseDate(throughDate)
+  if (through.getTime() < from.getTime()) throw new RangeError('Forecast end date cannot precede start date.')
+  const results: RecurringForecastOccurrence[] = []
+  for (const template of templates) {
+    validateRecurringTransaction(template)
+    if (template.deleted_at !== null || template.status !== 'active') continue
+    let current = template
+    let iterations = 0
+    while (current.nextDueOn <= throughDate && iterations < 520) {
+      if (current.nextDueOn >= fromDate) results.push({ templateId: template.id, title: template.title, kind: template.kind, amount: template.amount, accountId: template.accountId, dueOn: current.nextDueOn })
+      const next = advanceRecurringTemplate(current)
+      if (next.nextDueOn <= current.nextDueOn) throw new Error('Recurring schedule did not advance.')
+      current = next
+      if (current.status === 'completed') break
+      iterations += 1
+    }
+  }
+  return results.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title, 'tr-TR'))
+}
