@@ -9,6 +9,7 @@ import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
 import { BACKUP_STORES, type BackupStoreName } from './backup'
+import { validateCardStatementRecord, type CardStatementRecord } from '../domain/card-statement-record'
 
 export interface DataAuditIssue {
   severity: 'error' | 'warning'
@@ -57,6 +58,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   const goals = rows<CapitalGoal>('capitalGoals')
   const recurring = rows<RecurringTransaction>('recurringTransactions')
   const rates = rows<ExchangeRate>('exchangeRates')
+  const statements = rows<CardStatementRecord>('cardStatements')
 
   const accountById = new Map(accounts.map(item => [item.id, item]))
   const categoryById = new Map<string, FinancialCategory>()
@@ -96,6 +98,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   validate('capitalGoals', goals, validateCapitalGoal)
   validate('recurringTransactions', recurring, validateRecurringTransaction)
   validate('exchangeRates', rates, validateExchangeRate)
+  validate('cardStatements', statements, validateCardStatementRecord)
 
   for (const item of active<FinancialTransaction>('transactions')) {
     checkAccount(item.accountId, item.amount.currency, 'transactions', item.id, 'İşlem hesabı')
@@ -139,6 +142,22 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
     const key = item.recurringTemplateId + ':' + item.recurringOccurrenceDate
     if (occurrenceKeys.has(key)) add('error', 'duplicate-recurring-occurrence', 'transactions', item.id, 'Aynı tekrarlayan ödeme dönemi birden fazla kez kaydedilmiş.')
     occurrenceKeys.add(key)
+  }
+
+  const statementKeys = new Set<string>()
+  const reconciledPayments = new Set<string>()
+  for (const statement of active<CardStatementRecord>('cardStatements')) {
+    const account = accountById.get(statement.accountId)
+    if (!account || account.type !== 'credit' || account.openingBalance.currency !== statement.currency) add('error', 'invalid-card-statement-account', 'cardStatements', statement.id, 'Ekstre kart hesabı bulunamadı veya para birimi uyuşmuyor.')
+    const key = statement.accountId + ':' + statement.closingDate
+    if (statementKeys.has(key)) add('error', 'duplicate-card-statement', 'cardStatements', statement.id, 'Aynı kart ve kesim tarihi için birden fazla ekstre kaydı var.')
+    statementKeys.add(key)
+    for (const payment of statement.payments) {
+      const ledger = transactions.find(item => item.id === payment.transactionId && item.deleted_at === null)
+      if (!ledger || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt) add('error', 'invalid-card-statement-payment', 'cardStatements', statement.id, 'Ekstre ödemesi karşılık gelen kart geri ödeme transferiyle uyuşmuyor.')
+      if (reconciledPayments.has(payment.transactionId)) add('error', 'duplicate-card-payment-reconciliation', 'cardStatements', statement.id, 'Bir geri ödeme birden fazla ekstreyle mutabık kılınmış.')
+      reconciledPayments.add(payment.transactionId)
+    }
   }
 
   const rateKeys = new Set<string>()
