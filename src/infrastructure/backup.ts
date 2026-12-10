@@ -69,6 +69,8 @@ function validateRows<T>(rows: unknown[], label: string, validator: (row: T) => 
 function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<string, unknown> {
   const cloned = JSON.parse(JSON.stringify(input)) as Record<string, unknown>
   const data = cloned.data as Record<string, unknown[]>
+  data.syncOutbox = data.syncOutbox ?? []
+  data.syncConflicts = data.syncConflicts ?? []
   const exportedAt = typeof cloned.exportedAt === 'string' ? cloned.exportedAt : new Date().toISOString()
   const legacyCategories = (data.categories ?? []) as Array<Record<string, unknown>>
   const categories: Array<Record<string, unknown>> = legacyCategories.map(category => ({
