@@ -20,7 +20,7 @@ describe('statement import',()=>{
  })
  it('detects duplicates against existing normalized titles',()=>{
   const old: FinancialTransaction={id:'old',created_at:'2026-12-01T00:00:00Z',updated_at:'2026-12-01T00:00:00Z',deleted_at:null,owner_id:null,kind:'expense',amount:{minorUnits:123456,currency:'TRY'},title:'MARKET',categoryId:null,accountId:'a1',destinationAccountId:null,occurredAt:'2026-12-01T12:00:00Z',note:null}
-  const result=previewStatementImport('Tarih;Açıklama;Tutar\n01.12.2026;Market;1.234,56',profile,account,[old])
+  const result=previewStatementImport('Tarih;Açıklama;Tutar\n01.12.2026;Market;-1.234,56',profile,account,[old])
   expect(result.duplicateCount).toBe(1)
  })
 })
