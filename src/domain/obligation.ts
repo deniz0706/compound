@@ -14,7 +14,7 @@ export interface FinancialObligation extends RecordMetadata {
 
 export function validateObligation(obligation: FinancialObligation): void {
   if (!obligation.title.trim()) throw new TypeError('Obligation title is required.')
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(obligation.dueOn)
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(obligation.dueOn)
   const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null
   if (!match || !date || date.getUTCFullYear() !== Number(match[1]) || date.getUTCMonth() + 1 !== Number(match[2]) || date.getUTCDate() !== Number(match[3])) {
     throw new TypeError('Obligation due date must be a valid ISO calendar date.')
