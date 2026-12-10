@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(13);
+select extensions.plan(14);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -74,6 +74,21 @@ select extensions.throws_ok(
   '42501',
   null,
   'Authenticated clients cannot bypass the mutation RPC'
+);
+
+
+select extensions.is(
+  (public.apply_compound_mutation(
+    'a0000000-0000-4000-8000-000000000010',
+    'cardStatements',
+    'a1000000-0000-4000-8000-000000000010',
+    null,
+    '{"id":"a1000000-0000-4000-8000-000000000010","updated_at":"2026-12-10T10:10:00Z","deleted_at":null,"accountId":"a1000000-0000-4000-8000-000000000011","currency":"TRY","closingDate":"2026-12-10","paymentDueDate":"2027-01-05","statementBalanceMinorUnits":10000,"actualMinimumPaymentMinorUnits":2000,"payments":[]}'::jsonb,
+    '2026-12-10T10:10:00Z'::timestamptz,
+    null
+  )->>'status'),
+  'accepted',
+  'Bank-confirmed card statements are supported sync record types'
 );
 
 select extensions.is(
