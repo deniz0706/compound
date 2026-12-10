@@ -65,9 +65,9 @@ export function parseBankDate(input: string, format: BankProfile['dateFormat']):
 
 export function importRowHash(date: string, amountMinorUnits: number, title: string, accountId: string): string {
   const source = [date, String(amountMinorUnits), normalizeTitle(title), accountId].join('|')
-  let hash = 2166136261
-  for (let i = 0; i < source.length; i += 1) { hash ^= source.charCodeAt(i); hash = Math.imul(hash, 16777619) }
-  return (hash >>> 0).toString(16).padStart(8, '0')
+  let hash = 14695981039346656037n
+  for (let i = 0; i < source.length; i += 1) { hash ^= BigInt(source.charCodeAt(i)); hash = BigInt.asUintN(64, hash * 1099511628211n) }
+  return hash.toString(16).padStart(16, '0')
 }
 
 export function previewStatementImport(
