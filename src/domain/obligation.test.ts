@@ -38,7 +38,7 @@ describe('financial obligations', () => {
     const account = { id: 'bank', created_at: '', updated_at: '', deleted_at: null, owner_id: null, name: 'Banka', type: 'bank' as const, openingBalance: { minorUnits: 100000, currency: 'TRY' as const }, institution: null }
     const card = { ...account, id: 'card', type: 'credit' as const }
     const occurrences = [
-      { templateId: '1', title: 'Kira', kind: 'expense' as const, amount: { minorUnits: 50000, currency: 'TRY' as const }, accountId: 'bank', destinationAccountId: null, dueOn: '2026-12-15' },
+      { templateId: '1', title: 'Kira', kind: 'expense' as const, amount: { minorUnits: 1250000, currency: 'TRY' as const }, accountId: 'bank', destinationAccountId: null, dueOn: '2026-12-15' },
       { templateId: '2', title: 'Elektrik', kind: 'expense' as const, amount: { minorUnits: 10000, currency: 'TRY' as const }, accountId: 'bank', destinationAccountId: null, dueOn: '2026-12-18' },
       { templateId: '3', title: 'Kart aboneliği', kind: 'expense' as const, amount: { minorUnits: 9000, currency: 'TRY' as const }, accountId: 'card', destinationAccountId: null, dueOn: '2026-12-20' }
     ]
