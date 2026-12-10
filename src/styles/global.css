@@ -574,3 +574,17 @@ table,.import-preview,.import-table-wrap{
 @media(max-width:900px){.statistics-rings-grid{grid-template-columns:1fr}.statistics-category-layout{grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr)}}
 @media(max-width:700px){.statistics-rings-grid{grid-template-columns:1fr}.statistics-category-layout{grid-template-columns:1fr}.statistics-donut{width:min(64vw,210px)}}
 .statistics-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.statistics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.statistics-kpis{grid-template-columns:1fr}}
+
+.transaction-entry-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(5,10,7,.78);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.entry-form.transaction-entry-sheet{width:min(620px,calc(100vw - 36px));max-width:620px;max-height:calc(100dvh - 44px);overflow:auto;margin:0;padding:25px;border:1px solid rgba(166,215,169,.2);background:linear-gradient(155deg,#1b2820,#141c17 65%);box-shadow:0 28px 90px rgba(0,0,0,.55);overscroll-behavior:contain}
+.transaction-entry-sheet .form-heading{align-items:center}
+.transaction-entry-sheet .form-heading h3{font-size:18px}
+.transaction-entry-sheet .kind-switch{margin:17px 0}
+.transaction-entry-sheet>label{margin-bottom:14px}
+.transaction-entry-sheet .form-row{align-items:start}
+.transaction-entry-sheet .form-actions{position:sticky;bottom:-25px;margin:20px -25px -25px;padding:15px 25px 20px;background:linear-gradient(180deg,rgba(20,28,23,.94),#141c17);border-top:1px solid var(--line)}
+@media(max-width:600px){
+  .transaction-entry-overlay{align-items:flex-end;padding:0}
+  .entry-form.transaction-entry-sheet{width:100%;max-width:none;max-height:93dvh;padding:22px 18px calc(18px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0}
+  .transaction-entry-sheet .form-actions{bottom:calc(-18px - env(safe-area-inset-bottom));margin:18px -18px calc(-18px - env(safe-area-inset-bottom));padding:13px 18px calc(15px + env(safe-area-inset-bottom))}
+}
