@@ -399,3 +399,13 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Verify strict TypeScript, all Vitest tests, production build, and PWA deployment for this batch in GitHub Actions.
 - [ ] Test goal creation/contribution-template creation, budget suggestions/editing, and backup/audit flows on Android/iPhone.
 - [ ] Continue extracting the remaining page-level JSX from `src/app/App.tsx`; modularization is not complete.
+
+
+### Additional extraction in the same modularization batch
+
+- [x] Extract the obligations/payment calendar page into `src/features/obligations/ObligationsPanel.tsx`; preserve manual obligations, payment-state toggles, installment status, recurring projections, and card-payment maintenance tools.
+- [x] Keep obligation and installment persistence in the app shell; the panel receives data and callbacks.
+- [x] Extract the income allocation page into `src/features/allocation/AllocationPanel.tsx`; preserve monthly reservation preview, percentage rules, explicit transfer preview, target selection, and executed-transfer history.
+- [x] Keep allocation validation, atomic transfer execution, and persistence in the app shell.
+- [ ] Verify the complete extraction batch in GitHub Actions after the latest commit.
+- [ ] Test payment, installment, and allocation execution flows on Android/iPhone.
