@@ -746,7 +746,7 @@ function App() {
             <section className="balance-card">
               <div className="balance-top"><span>NET VARLIK · TÜM PARA BİRİMLERİ · TRY</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
               <div className="balance-value">{consolidatedNetWorth.complete ? formatMoney(createMoney(netWorth, 'TRY')) : '—'}</div>
-              <div className="balance-foot"><span className="balance-dot" /> {consolidatedNetWorth.complete ? (accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi') : 'Eksik kur: ' + consolidatedNetWorth.missingCurrencies.join(', ')}</div>
+              <div className="balance-foot"><span className="balance-dot" /> {!consolidatedNetWorth.complete ? 'Eksik kur: ' + consolidatedNetWorth.missingCurrencies.join(', ') : consolidatedNetWorth.staleCurrencies.length ? 'Eski kur verisi: ' + consolidatedNetWorth.staleCurrencies.join(', ') + ' · Kurları yenile' : (accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi')}</div>
               <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
             </section>
             <div className="section-heading"><div><h2>Özet</h2><p>Bu ayki finansal hareketlerin</p></div><span className="text-button">Bu ay</span></div>
