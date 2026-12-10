@@ -112,14 +112,15 @@ export function CardStatementManager({ account, transactions }: Props) {
       {statements.length > 0 && <div className="card-statement-records">{statements.map(statement => {
         const paid = getCardStatementPaidMinorUnits(statement)
         const remaining = getCardStatementRemainingMinorUnits(statement)
-        const choices = availablePayments.filter(item => item.occurredAt.slice(0, 10) >= statement.closingDate)
+        const choices = availablePayments.filter(item => item.occurredAt.slice(0, 10) >= statement.closingDate && item.amount.minorUnits <= remaining)
         return <article className="card-statement-record" key={statement.id}>
           <div className="card-statement-record-heading"><b>{statement.closingDate} ekstresi</b><span>Son ödeme {statement.paymentDueDate}</span></div>
           <div className="card-statement-record-values">
             <span>Ekstre borcu <b>{formatMoney(createMoney(statement.statementBalanceMinorUnits, statement.currency))}</b></span>
             <span>Gerçek asgari <b>{formatMoney(createMoney(statement.actualMinimumPaymentMinorUnits, statement.currency))}</b></span>
             <span>Mutabık ödeme <b>{formatMoney(createMoney(paid, statement.currency))}</b></span>
-            <span>Kalan <b>{formatMoney(createMoney(remaining, statement.currency))}</b></span>
+            <span>Kalan borç <b>{formatMoney(createMoney(remaining, statement.currency))}</b></span>
+            <span>Asgari için kalan <b>{formatMoney(createMoney(Math.max(0, statement.actualMinimumPaymentMinorUnits - paid), statement.currency))}</b></span>
           </div>
           {statement.payments.map(payment => {
             const tx = transactions.find(item => item.id === payment.transactionId)
