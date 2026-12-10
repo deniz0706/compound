@@ -521,7 +521,7 @@ function App() {
         <nav className="side-nav">
           {nav.map(item => {
             const Icon = item.icon
-            return <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError('') }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
+            return <button key={item.id} title={item.label} aria-label={item.label} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError('') }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
           })}
         </nav>
         <div className="sidebar-bottom">
