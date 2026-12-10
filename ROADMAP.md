@@ -22,6 +22,8 @@
 - [ ] Record income, expense, and transfer.
 - [ ] Manual entry, editing, categories, notes, dates, and filters.
 - [ ] Preserve original currency and historical exchange-rate snapshot.
+- [x] Add fixed-precision historical exchange-rate model, provenance, local persistence, and exact currency conversion helper.
+- [ ] Add FX account conversion and historical-rate consolidated reporting.
 
 ### Cash-flow planning
 - [ ] Irregular-income support.
