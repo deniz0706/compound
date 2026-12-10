@@ -28,39 +28,48 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       }
     })
     const currentMonth = monthly[monthly.length - 1]
-    const categoryTotals = new Map<string, number>()
-    for (const item of valid) {
-      if (item.kind !== 'expense' || localMonthKey(new Date(item.occurredAt)) !== monthKeys[5]) continue
-      if (item.splits?.length) {
-        for (const split of item.splits) {
-          const id = split.categoryId ?? 'uncategorized'
-          categoryTotals.set(id, (categoryTotals.get(id) ?? 0) + split.amountMinorUnits)
+    const buildCategoryRows = (kind: 'income' | 'expense') => {
+      const totals = new Map<string, number>()
+      for (const item of valid) {
+        if (item.kind !== kind || localMonthKey(new Date(item.occurredAt)) !== monthKeys[5]) continue
+        if (item.splits?.length) {
+          for (const split of item.splits) {
+            const id = split.categoryId ?? 'uncategorized'
+            totals.set(id, (totals.get(id) ?? 0) + split.amountMinorUnits)
+          }
+        } else {
+          const id = item.categoryId ?? 'uncategorized'
+          totals.set(id, (totals.get(id) ?? 0) + item.amount.minorUnits)
         }
-      } else {
-        const id = item.categoryId ?? 'uncategorized'
-        categoryTotals.set(id, (categoryTotals.get(id) ?? 0) + item.amount.minorUnits)
       }
+      return [...totals.entries()].map(([id, amount]) => ({
+        id,
+        name: id === 'uncategorized' ? 'Kategorisiz' : categories.find(category => category.id === id)?.name ?? 'Silinmiş kategori',
+        color: id === 'uncategorized' ? '#87948a' : categories.find(category => category.id === id)?.color ?? '#87948a',
+        amount
+      })).sort((a, b) => b.amount - a.amount)
     }
-    const categoryRows = [...categoryTotals.entries()].map(([id, amount]) => ({
-      id,
-      name: id === 'uncategorized' ? 'Kategorisiz' : categories.find(category => category.id === id)?.name ?? 'Silinmiş kategori',
-      color: id === 'uncategorized' ? '#87948a' : categories.find(category => category.id === id)?.color ?? '#87948a',
-      amount
-    })).sort((a, b) => b.amount - a.amount)
+    const categoryRows = buildCategoryRows('expense')
+    const incomeCategoryRows = buildCategoryRows('income')
     const totalExpense = categoryRows.reduce((sum, item) => sum + item.amount, 0)
-    const totalIncome = currentMonth.income
+    const totalIncomeByCategory = incomeCategoryRows.reduce((sum, item) => sum + item.amount, 0)
     const maxMonthly = Math.max(1, ...monthly.flatMap(item => [item.income, item.expense]))
-    return { monthly, categoryRows, totalExpense, totalIncome, net: totalIncome - currentMonth.expense, maxMonthly, monthLabel: monthLabel(monthKeys[5]) }
+    return { monthly, categoryRows, incomeCategoryRows, totalExpense, totalIncome, totalIncomeByCategory, net: totalIncome - currentMonth.expense, maxMonthly, monthLabel: monthLabel(monthKeys[5]) }
   }, [transactions, categories])
 
-  let cumulative = 0
-  const gradient = stats.categoryRows.length
-    ? 'conic-gradient(' + stats.categoryRows.map(item => {
-        const start = cumulative
-        cumulative += stats.totalExpense ? item.amount / stats.totalExpense * 100 : 0
-        return item.color + ' ' + start + '% ' + cumulative + '%'
-      }).join(', ') + ')'
-    : 'conic-gradient(#29342d 0% 100%)'
+  const makeGradient = (rows: typeof stats.categoryRows, total: number) => {
+    let cumulative = 0
+    return rows.length
+      ? 'conic-gradient(' + rows.map(item => {
+          const start = cumulative
+          cumulative += total ? item.amount / total * 100 : 0
+          return item.color + ' ' + start + '% ' + cumulative + '%'
+        }).join(', ') + ')'
+      : 'conic-gradient(#29342d 0% 100%)'
+  }
+  const expenseGradient = makeGradient(stats.categoryRows, stats.totalExpense)
+  const incomeGradient = makeGradient(stats.incomeCategoryRows, stats.totalIncomeByCategory)
+
 
   return <div className="statistics-dashboard">
     <section className="statistics-kpis">
@@ -69,13 +78,22 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       <article className="statistics-kpi"><span>NET NAKİT AKIŞI</span><strong>{formatMoney(createMoney(stats.net, 'TRY'))}</strong><small>Gelir − gider · transfer hariç</small></article>
     </section>
 
-    <section className="panel-card statistics-category-panel">
-      <div className="panel-title"><div><h2>Harcama dağılımı</h2><p>{stats.monthLabel} · TRY · Kategori bazında</p></div><strong>{formatMoney(createMoney(stats.totalExpense, 'TRY'))}</strong></div>
-      {stats.totalExpense > 0 ? <div className="statistics-category-layout">
-        <div className="statistics-donut" style={{ background: gradient }}><div><strong>{formatMoney(createMoney(stats.totalExpense, 'TRY'))}</strong><span>Toplam gider</span></div></div>
-        <div className="statistics-legend">{stats.categoryRows.map(item => <div className="statistics-legend-row" key={item.id}><span className="statistics-dot" style={{ background: item.color }} /><span>{item.name}</span><strong>{formatMoney(createMoney(item.amount, 'TRY'))}</strong><small>%{(item.amount / stats.totalExpense * 100).toFixed(1).replace('.', ',')}</small></div>)}</div>
-      </div> : <div className="statistics-empty">Bu ay TRY cinsinden kategorili veya kategorisiz gider kaydı bulunmuyor.</div>}
-    </section>
+    <div className="statistics-rings-grid">
+      <section className="panel-card statistics-category-panel">
+        <div className="panel-title"><div><h2>Gider dağılımı</h2><p>{stats.monthLabel} · TRY · Kategori bazında</p></div><strong>{formatMoney(createMoney(stats.totalExpense, 'TRY'))}</strong></div>
+        {stats.totalExpense > 0 ? <div className="statistics-category-layout">
+          <div className="statistics-donut" style={{ background: expenseGradient }}><div><strong>{formatMoney(createMoney(stats.totalExpense, 'TRY'))}</strong><span>Toplam gider</span></div></div>
+          <div className="statistics-legend">{stats.categoryRows.map(item => <div className="statistics-legend-row" key={item.id}><span className="statistics-dot" style={{ background: item.color }} /><span>{item.name}</span><strong>{formatMoney(createMoney(item.amount, 'TRY'))}</strong><small>%{(item.amount / stats.totalExpense * 100).toFixed(1).replace('.', ',')}</small></div>)}</div>
+        </div> : <div className="statistics-empty">Bu ay gider kaydı bulunmuyor.</div>}
+      </section>
+      <section className="panel-card statistics-category-panel">
+        <div className="panel-title"><div><h2>Gelir dağılımı</h2><p>{stats.monthLabel} · TRY · Kategori bazında</p></div><strong>{formatMoney(createMoney(stats.totalIncomeByCategory, 'TRY'))}</strong></div>
+        {stats.totalIncomeByCategory > 0 ? <div className="statistics-category-layout">
+          <div className="statistics-donut" style={{ background: incomeGradient }}><div><strong>{formatMoney(createMoney(stats.totalIncomeByCategory, 'TRY'))}</strong><span>Toplam gelir</span></div></div>
+          <div className="statistics-legend">{stats.incomeCategoryRows.map(item => <div className="statistics-legend-row" key={item.id}><span className="statistics-dot" style={{ background: item.color }} /><span>{item.name}</span><strong>{formatMoney(createMoney(item.amount, 'TRY'))}</strong><small>%{(item.amount / stats.totalIncomeByCategory * 100).toFixed(1).replace('.', ',')}</small></div>)}</div>
+        </div> : <div className="statistics-empty">Bu ay gelir kaydı bulunmuyor.</div>}
+      </section>
+    </div>
 
     <section className="panel-card statistics-trend-panel">
       <div className="panel-title"><div><h2>Gelir ve gider eğilimi</h2><p>Son 6 ay · TRY · Transferler hariç</p></div></div>
