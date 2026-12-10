@@ -649,3 +649,17 @@ table,.import-preview,.import-table-wrap{
 .account-statement-history-row{display:grid;grid-template-columns:auto auto;gap:3px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
 .account-statement-history-row b{justify-self:end;font-size:10px;color:#e5ece6}
 .account-statement-history-row small{grid-column:1/-1;color:#849087;font-size:8px}
+
+
+.card-statement-manager{margin-top:12px;border-top:1px solid var(--border,#e5e7eb);padding-top:10px}
+.card-statement-manager>details>summary{cursor:pointer;font-size:.84rem;font-weight:650;color:var(--text-secondary,#667085);padding:5px 0}
+.card-statement-manager .compact-form{margin:10px 0;padding:12px;gap:10px}
+.card-statement-records{display:grid;gap:10px;margin-top:12px}
+.card-statement-record{border:1px solid var(--border,#e5e7eb);border-radius:12px;padding:12px;display:grid;gap:8px}
+.card-statement-record-heading,.card-statement-record-values{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between}
+.card-statement-record-heading span,.card-statement-record small{font-size:.78rem;color:var(--text-secondary,#667085)}
+.card-statement-record-values{font-size:.8rem}
+.card-statement-record-values span{display:grid;gap:3px}
+.card-statement-reconcile{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card-statement-reconcile select{min-width:220px;flex:1}
+@media(max-width:560px){.card-statement-record-values{display:grid;grid-template-columns:1fr 1fr}.card-statement-reconcile{display:grid}.card-statement-reconcile select,.card-statement-reconcile button{width:100%}}
