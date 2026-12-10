@@ -182,3 +182,13 @@ The first release is local-only: no sign-in, user-facing account system, Supabas
 - Supabase is not initialized in v1. When introduced, every user-owned table must have RLS enabled and policies for select/insert/update/delete that bind rows to the authenticated user (for example, `auth.uid() = owner_id`). Test policies with two distinct users; UI filtering is not a security boundary.
 - Resolve conflicts by record semantics. Do not apply blanket last-write-wins to financial transactions or balances. Preserve competing edits for review or use auditable correction events where appropriate.
 - A cloud backup is not a substitute for versioned exports or tested restore.
+
+
+### Conflict-safe sync resolution prototype
+
+- A pending local mutation records its stable operation ID, record type/ID, the exact `baseUpdatedAt` version it was edited from, and the local record snapshot.
+- A remote snapshot carries a monotonically increasing server revision and the current record.
+- A local mutation may be pushed only if the remote record still matches its base version. A matching local timestamp is treated as an idempotent already-applied operation.
+- If both sides changed, or an expected remote record disappeared, the result is a conflict that preserves both snapshots (the remote snapshot may be absent).
+- The domain resolver never writes to IndexedDB or the network and never picks a winner. A future UI must let the user inspect and resolve conflicts explicitly.
+- This is a tested policy prototype, not a connected sync engine. There is no outbox, Supabase schema, authentication, or network sync yet.
