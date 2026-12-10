@@ -19,7 +19,7 @@ describe('IndexedDB v11 migration', () => {
   afterAll(async () => {
     await closeDatabaseForTests()
     await new Promise<void>(resolve => {
-      const request = indexedDB.deleteDatabase('compound-local')
+      const request = indexedDB.deleteDatabase(MIGRATION_DATABASE)
       request.onsuccess = () => resolve()
       request.onerror = () => resolve()
       request.onblocked = () => resolve()
