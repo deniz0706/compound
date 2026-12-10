@@ -68,6 +68,17 @@ describe('IndexedDbCardStatementRepository', () => {
     await expect(repository.reconcilePayment(other.id, payment)).rejects.toThrow('daha önce')
   })
 
+
+  it('undoes a statement match without deleting the underlying repayment', async () => {
+    const db = await getDatabase()
+    const repository = new IndexedDbCardStatementRepository()
+    await repository.save(statement)
+    await repository.reconcilePayment(statement.id, payment)
+    await repository.unreconcilePayment(statement.id, payment.id)
+    expect((await repository.findByAccount(card.id))[0].payments).toHaveLength(0)
+    expect(await db.get('transactions', payment.id)).toEqual(payment)
+  })
+
   it('rejects payments that exceed the remaining statement balance', async () => {
     const db = await getDatabase()
     await db.put('transactions', { ...payment, amount: { minorUnits: 120000, currency: 'TRY' } })
