@@ -366,3 +366,13 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Keep its input state in the app shell so switching tabs does not reset the user's simulation values.
 - [x] Verify the change through GitHub Actions: tests and production build passed on commit `5ff3d5b57c4552532b68adacffa9a0d6bcb226b7`.
 - [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; this is one completed slice, not completion of the modularization task.
+
+
+## Implementation checkpoint — exchange rates panel extraction — 2026-12-10
+
+- [x] Extract the Döviz & Kurlar page UI into `src/features/exchange/ExchangeRatesPanel.tsx`; keep exchange-rate persistence, validation, provider synchronization, and deletion logic in the app shell.
+- [x] Preserve the existing form fields, currency choices, history display, source disclosure, and user actions without changing financial behavior.
+- [x] Verify GitHub Actions tests and production build on commit `984a5d6820b5485a541a2409991ef0a9f1c10421`.
+- [ ] Confirm the PWA deployment workflow completes for this commit.
+- [ ] Test manual rate creation, provider-rate import, and rate deletion on Android/iPhone.
+- [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; modularization is still in progress.
