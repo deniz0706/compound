@@ -27,6 +27,19 @@ describe('bank-confirmed card statement records', () => {
     expect(() => validateCardStatementRecord({ ...statement, payments: [{ transactionId: 'too-much', amountMinorUnits: 100001, paidAt: '2026-12-20T10:00:00.000Z' }] })).toThrow()
   })
 
+  it('validates other card debts as components already included in the bank statement total', () => {
+    const withOtherDebts = {
+      ...statement,
+      otherDebtItems: [
+        { id: 'fee-1', title: 'Kart aidatı', kind: 'fee' as const, amountMinorUnits: 2500 },
+        { id: 'cash-1', title: 'Nakit avans faizi', kind: 'interest' as const, amountMinorUnits: 1500 }
+      ]
+    }
+    expect(() => validateCardStatementRecord(withOtherDebts)).not.toThrow()
+    expect(() => validateCardStatementRecord({ ...withOtherDebts, otherDebtItems: [...withOtherDebts.otherDebtItems, { id: 'fee-2', title: 'Ek ücret', kind: 'fee' as const, amountMinorUnits: 100000 }] })).toThrow('ekstre borcunu aşamaz')
+    expect(() => validateCardStatementRecord({ ...withOtherDebts, otherDebtItems: [withOtherDebts.otherDebtItems[0], { ...withOtherDebts.otherDebtItems[0] }] })).toThrow()
+  })
+
   it('rejects invalid calendar dates and negative balances', () => {
     expect(() => validateCardStatementRecord({ ...statement, closingDate: '2026-02-30' })).toThrow()
     expect(() => validateCardStatementRecord({ ...statement, statementBalanceMinorUnits: -1 })).toThrow()
