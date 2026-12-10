@@ -320,14 +320,19 @@ function App() {
     monthPrefix, monthIncome, monthExpense, monthSavingsRate,
     netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
-  const notificationReminders = useMemo(() => {
-    const through = localDateString(new Date(Date.now()+30*86400000))
-    return cashflowForecast.flatMap(forecast=>forecast.events.filter(event=>event.direction==='out'&&event.date>=localDateString()&&event.date<=through).map(event=>({id:event.source+':'+event.date+':'+event.title+':'+(event.accountId??''),title:'Yaklaşan ödeme',body:event.title+' · '+formatMoney(createMoney(event.amountMinorUnits,event.currency)),date:event.date,kind:'due' as const})))
-  },[cashflowForecast])
   const budgetNotificationWarnings = useMemo(() => budgets.filter(budget=>budget.startsOn.slice(0,7)===localMonthKey()&&budget.amount.currency==='TRY').flatMap(budget=>{
     const spent=calculateBudgetSpent(budget,customCategories,transactions.filter(item=>item.kind==='expense'&&localMonthKey(new Date(item.occurredAt))===localMonthKey()&&item.amount.currency==='TRY'))
     return spent>=Math.ceil(budget.amount.minorUnits*.8)?[(customCategories.find(category=>category.id===budget.categoryId)?.name??'Kategori')+' bütçesi %'+Math.round(spent/budget.amount.minorUnits*100)+' kullanıldı.']:[] 
   }),[budgets,customCategories,transactions])
+  const notificationReminders = useMemo(() => {
+    const todayKey=localDateString()
+    const through = localDateString(new Date(Date.now()+30*86400000))
+    const due=cashflowForecast.flatMap(forecast=>forecast.events.filter(event=>event.direction==='out'&&event.date>=todayKey&&event.date<=through).map(event=>({id:event.source+':'+event.date+':'+event.title+':'+(event.accountId??''),title:'Yaklaşan ödeme',body:event.title+' · '+formatMoney(createMoney(event.amountMinorUnits,event.currency)),date:event.date,kind:'due' as const})))
+    const budget=budgetNotificationWarnings.map((body,index)=>({id:'budget:'+localMonthKey()+':'+index,title:'Bütçe uyarısı',body,date:todayKey,kind:'budget' as const}))
+    const now=new Date()
+    const backupDate=localDateString(new Date(now.getFullYear(),now.getMonth()+1,1,10))
+    return [...due,...budget,{id:'backup:'+backupDate,title:'Yedek hatırlatması',body:'Finansal verilerinin güncel bir yedeğini almayı unutma.',date:backupDate,kind:'backup' as const}]
+  },[cashflowForecast,budgetNotificationWarnings])
   const {enabled:localRemindersEnabled,status:localReminderStatus,enable:enableLocalReminders,disable:disableLocalReminders,inAppReminders}=useLocalReminders(notificationReminders,budgetNotificationWarnings)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
   const learnedCategoryMap = buildCategoryLearningMap(transactions)
