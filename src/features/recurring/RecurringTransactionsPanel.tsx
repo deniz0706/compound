@@ -49,6 +49,11 @@ interface RecurringTransactionsPanelProps {
   onEndDateChange: (value: string) => void
   onRecordAllDue: () => void
   onRecord: (item: RecurringTransaction) => void
+  recordingId: string | null
+  recordAmount: string
+  onRecordAmountChange: (value: string) => void
+  onConfirmRecord: (item: RecurringTransaction) => void
+  onCancelRecord: () => void
   onSkip: (item: RecurringTransaction) => void
   onEdit: (item: RecurringTransaction) => void
   onToggle: (item: RecurringTransaction) => void
@@ -62,7 +67,7 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
     categoryId, frequency, interval, startDate, endDate, onAdd, onCloseForm, onSubmit,
     onTitleChange, onAmountChange, onAccountChange, onKindChange, onDestinationChange,
     onAutoPostChange, onCategoryChange, onFrequencyChange, onIntervalChange,
-    onStartDateChange, onEndDateChange, onRecordAllDue, onRecord, onSkip, onEdit,
+    onStartDateChange, onEndDateChange, onRecordAllDue, onRecord, recordingId, recordAmount, onRecordAmountChange, onConfirmRecord, onCancelRecord, onSkip, onEdit,
     onToggle, onDelete
   } = props
 
@@ -125,6 +130,12 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
           <button className="delete-button" onClick={() => onDelete(item.id)} aria-label="Sil"><Trash2 size={14}/></button>
         </div>
         {item.status === 'active' && <div className="recurring-due-actions"><button className="primary-button" onClick={() => onRecord(item)}>İşleme dönüştür</button><button className="secondary-button" onClick={() => onSkip(item)}>Bu dönemi atla</button></div>}
+        {recordingId === item.id && <div className="recurring-due-actions recurring-post-form">
+          <label>Gerçekleşen tutar ({item.amount.currency})<input inputMode="decimal" value={recordAmount} onChange={event => onRecordAmountChange(event.target.value)} aria-label={item.title + ' gerçekleşen tutar'} /></label>
+          <p className="field-hint">Tahmin ettiğin tutardan farklıysa burada gerçek tutarı gir. Planın sonraki dönemlerdeki tutarı değişmez.</p>
+          <button className="primary-button" onClick={() => onConfirmRecord(item)}>Gerçekleşeni kaydet</button>
+          <button className="secondary-button" onClick={onCancelRecord}>Vazgeç</button>
+        </div>}
       </article>
     })}</div> : <div className="empty-state"><div className="empty-icon"><Repeat size={21}/></div><b>Henüz gelir/gider planı yok</b><span>Düzenli kayıtları veya beklediğin tek seferlik ödemeleri ekle; tarihleri ve tahminleri burada yönet.</span></div>}
   </>
