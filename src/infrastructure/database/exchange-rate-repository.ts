@@ -1,7 +1,7 @@
 import type { ExchangeRate } from '../../domain/exchange-rate'
 import { validateExchangeRate } from '../../domain/exchange-rate'
 import { markDeleted } from '../../domain/record'
-import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
+import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbExchangeRateRepository {
@@ -52,8 +52,13 @@ export class IndexedDbExchangeRateRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const rate = await database.get('exchangeRates', id)
-    if (!rate || rate.deleted_at !== null) return
-    await database.put('exchangeRates', markDeleted(rate, now))
+    const tx = database.transaction(['exchangeRates', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('exchangeRates')
+    const rate = await store.get(id)
+    if (!rate || rate.deleted_at !== null) { await tx.done; return }
+    const deleted = markDeleted(rate, now)
+    await store.put(deleted)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('exchangeRates', deleted, rate, now))
+    await tx.done
   }
 }
