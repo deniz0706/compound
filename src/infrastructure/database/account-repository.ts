@@ -1,7 +1,7 @@
 import type { FinancialAccount } from '../../domain/account'
 import { validateAccount } from '../../domain/account'
 import { markDeleted } from '../../domain/record'
-import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
+import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbAccountRepository {
@@ -20,7 +20,7 @@ export class IndexedDbAccountRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions'], 'readwrite')
+    const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const account = await accounts.get(id)
     if (!account || account.deleted_at !== null) {
@@ -39,7 +39,9 @@ export class IndexedDbAccountRepository {
       goals.some(item => item.deleted_at === null && item.accountId === id) ||
       recurring.some(item => item.deleted_at === null && item.accountId === id)
     if (referenced) throw new TypeError('Bu hesap aktif finansal kayıtlara bağlı. Önce bağlı kayıtları kaldır veya başka hesaba taşı.')
-    await accounts.put(markDeleted(account, now))
+    const deleted = markDeleted(account, now)
+    await accounts.put(deleted)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('accounts', deleted, account, now))
     await tx.done
   }
 }
