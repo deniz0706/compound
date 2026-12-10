@@ -126,6 +126,6 @@ export function RecurringTransactionsPanel(props: RecurringTransactionsPanelProp
         </div>
         {item.status === 'active' && <div className="recurring-due-actions"><button className="primary-button" onClick={() => onRecord(item)}>İşleme dönüştür</button><button className="secondary-button" onClick={() => onSkip(item)}>Bu dönemi atla</button></div>}
       </article>
-    })}</div> : <div className="empty-state"><Repeat size={21}/><b>Henüz tekrarlayan kayıt yok</b><span>Maaşını, kirayı veya düzenli faturalarını bir kez tanımla; sonraki vadeleri burada yönet.</span></div>}
+    })}</div> : <div className="empty-state"><div className="empty-icon"><Repeat size={21}/></div><b>Henüz tekrarlayan kayıt yok</b><span>Maaşını, kirayı veya düzenli faturalarını bir kez tanımla; sonraki vadeleri burada yönet.</span></div>}
   </>
 }
