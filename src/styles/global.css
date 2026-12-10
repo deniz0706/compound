@@ -195,3 +195,8 @@
 .net-worth-column>b{font-size:10px;overflow-wrap:anywhere}
 .net-worth-column>small{font-size:9px;color:var(--muted);text-transform:capitalize}
 @media(max-width:600px){.net-worth-chart{gap:6px}.net-worth-column{grid-template-rows:90px auto auto;gap:5px}.net-worth-bar-wrap{height:90px}.net-worth-column>b{font-size:8px}.net-worth-column>small{font-size:8px}}
+
+.audit-issues{display:grid;gap:8px;margin-top:14px}
+.audit-issue{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.audit-issue b{display:block;font-size:12px;font-weight:600;line-height:1.5;color:var(--text)}
+.audit-issue small{display:block;margin-top:5px;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
