@@ -663,3 +663,7 @@ table,.import-preview,.import-table-wrap{
 .card-statement-reconcile{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .card-statement-reconcile select{min-width:220px;flex:1}
 @media(max-width:560px){.card-statement-record-values{display:grid;grid-template-columns:1fr 1fr}.card-statement-reconcile{display:grid}.card-statement-reconcile select,.card-statement-reconcile button{width:100%}}
+
+
+.card-statement-payment{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card-statement-payment .subtle-button{font-size:.74rem;padding:4px 7px}
