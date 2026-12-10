@@ -1,0 +1,76 @@
+import { useMemo, useState } from 'react'
+import type { FinancialAccount } from '../../domain/account'
+import type { FinancialTransaction } from '../../domain/transaction'
+import { buildImportedTransactions, previewStatementImport, type BankProfile, type StatementPreview } from '../../domain/statement-import'
+
+interface Props {
+  accounts: FinancialAccount[]
+  transactions: FinancialTransaction[]
+  onImport: (items: FinancialTransaction[]) => Promise<void>
+  onUndo: (batchId: string) => Promise<number>
+}
+
+export function StatementImportPanel({ accounts, transactions, onImport, onUndo }: Props) {
+  const [accountId,setAccountId]=useState(accounts[0]?.id ?? '')
+  const [csv,setCsv]=useState('')
+  const [delimiter,setDelimiter]=useState<';'|','|'\\t'>(';')
+  const [dateFormat,setDateFormat]=useState<'dd.MM.yyyy'|'yyyy-MM-dd'>('dd.MM.yyyy')
+  const [dateColumn,setDateColumn]=useState('0'),[titleColumn,setTitleColumn]=useState('1'),[amountColumn,setAmountColumn]=useState('2')
+  const [preview,setPreview]=useState<StatementPreview|null>(null)
+  const [message,setMessage]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [lastBatch,setLastBatch]=useState('')
+  const account=accounts.find(item=>item.id===accountId)
+  const profile:BankProfile=useMemo(()=>({id:'custom',name:'Özel banka profili',delimiter,columns:{date:Number(dateColumn),title:Number(titleColumn),amount:Number(amountColumn)},dateFormat,amountConvention:'signed'}),[delimiter,dateColumn,titleColumn,amountColumn,dateFormat])
+  function inspect() {
+    setMessage('')
+    try {
+      if(!account) throw new Error('Önce aktif bir hesap seç.')
+      const result=previewStatementImport(csv,profile,account,transactions)
+      setPreview(result)
+      setMessage('Önizleme hazır: '+result.readyCount+' yeni, '+result.duplicateCount+' yinelenen, '+result.invalidCount+' hatalı satır.')
+    } catch(error) { setPreview(null);setMessage(error instanceof Error?error.message:'Ekstre okunamadı.') }
+  }
+  async function importRows() {
+    if(!account||!preview||!preview.readyCount)return
+    setBusy(true);setMessage('')
+    try {
+      const batchId=crypto.randomUUID()
+      const items=buildImportedTransactions(preview,account,batchId)
+      await onImport(items)
+      setLastBatch(batchId);setPreview(null);setCsv('')
+      setMessage(items.length+' işlem tek seferde içe aktarıldı. Gerekirse son grubu geri alabilirsin.')
+    } catch(error) {setMessage(error instanceof Error?error.message:'İçe aktarma başarısız; kayıt işlemi iptal edildi.')}
+    finally {setBusy(false)}
+  }
+  async function undo() {
+    if(!lastBatch)return
+    setBusy(true)
+    try {const count=await onUndo(lastBatch);setLastBatch('');setMessage(count+' içe aktarılan işlem geri alındı.')}
+    catch(error){setMessage(error instanceof Error?error.message:'Geri alma başarısız.')}
+    finally{setBusy(false)}
+  }
+  return <section className="panel-card">
+    <div className="panel-title"><div><h2>Banka ekstresi içe aktar</h2><p>CSV / metin · önce önizleme, sonra tek atomik kayıt</p></div></div>
+    <p className="budget-note">Dosya cihazda işlenir. Banka bağlantısı kurulmaz. Türkçe tutar (1.234,56) ve gg.aa.yyyy tarih biçimi desteklenir.</p>
+    <label>Hedef hesap<select value={accountId} onChange={event=>{setAccountId(event.target.value);setPreview(null)}}><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit').map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
+    <label>Ekstre metni<textarea rows={6} value={csv} onChange={event=>{setCsv(event.target.value);setPreview(null)}} placeholder={'Tarih;Açıklama;Tutar\n01.12.2026;Market;1.234,56\n02.12.2026;Kira;-12.000,00'}/></label>
+    <div className="form-grid">
+      <label>Ayraç<select value={delimiter} onChange={event=>setDelimiter(event.target.value as typeof delimiter)}><option value=";">Noktalı virgül (;)</option><option value=",">Virgül (,)</option><option value="\\t">Sekme</option></select></label>
+      <label>Tarih biçimi<select value={dateFormat} onChange={event=>setDateFormat(event.target.value as typeof dateFormat)}><option value="dd.MM.yyyy">gg.aa.yyyy</option><option value="yyyy-MM-dd">yyyy-aa-gg</option></select></label>
+    </div>
+    <div className="form-grid">
+      <label>Tarih sütunu (0'dan)<input type="number" min="0" value={dateColumn} onChange={event=>setDateColumn(event.target.value)}/></label>
+      <label>Açıklama sütunu<input type="number" min="0" value={titleColumn} onChange={event=>setTitleColumn(event.target.value)}/></label>
+      <label>Tutar sütunu<input type="number" min="0" value={amountColumn} onChange={event=>setAmountColumn(event.target.value)}/></label>
+    </div>
+    <div className="form-actions"><button className="subtle-button" type="button" disabled={!csv.trim()||busy} onClick={inspect}>Önizlemeyi oluştur</button><button className="primary-button" type="button" disabled={!preview||preview.readyCount===0||busy} onClick={()=>void importRows()}>{busy?'İşleniyor…':(preview?.readyCount??0)+' işlemi içe aktar'}</button></div>
+    {preview&&<div className="import-preview">
+      <div className="allocation-results"><article className="allocation-result"><span>Yeni</span><b>{preview.readyCount}</b></article><article className="allocation-result"><span>Yinelenen</span><b>{preview.duplicateCount}</b></article><article className="allocation-result"><span>Hatalı</span><b>{preview.invalidCount}</b></article></div>
+      <div className="audit-issues">{preview.rows.slice(0,30).map(row=><article className="audit-issue" key={row.rowNumber}><div><b>#{row.rowNumber} · {row.title||'Okunamayan satır'}</b><small>{row.status==='ready'?'İçe aktarılabilir':row.reason} {row.amountMinorUnits?' · '+(row.amountMinorUnits/100).toLocaleString('tr-TR',{minimumFractionDigits:2})+' '+row.currency:''}</small></div></article>)}</div>
+      {preview.rows.length>30&&<p className="form-hint">İlk 30 satır gösteriliyor; tüm satırlar doğrulandı.</p>}
+    </div>}
+    {lastBatch&&<button className="secondary-button" type="button" disabled={busy} onClick={()=>void undo()}>Son içe aktarma grubunu geri al</button>}
+    {message&&<p className="form-hint" role="status">{message}</p>}
+  </section>
+}
