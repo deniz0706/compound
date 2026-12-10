@@ -667,3 +667,10 @@ table,.import-preview,.import-table-wrap{
 
 .card-statement-payment{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .card-statement-payment .subtle-button{font-size:.74rem;padding:4px 7px}
+
+
+.card-statement-debts{display:grid;gap:8px;padding:10px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--surface-subtle,#f8fafc)}
+.card-statement-debts>b{font-size:.82rem}
+.card-statement-debts>small{font-size:.76rem;color:var(--text-secondary,#667085)}
+.card-statement-debts .card-statement-reconcile input{min-width:140px;flex:1}
+@media(max-width:560px){.card-statement-debts .card-statement-reconcile input,.card-statement-debts .card-statement-reconcile select,.card-statement-debts .card-statement-reconcile button{width:100%}}
