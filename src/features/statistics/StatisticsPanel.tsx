@@ -52,6 +52,7 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
     const categoryRows = buildCategoryRows('expense')
     const incomeCategoryRows = buildCategoryRows('income')
     const totalExpense = categoryRows.reduce((sum, item) => sum + item.amount, 0)
+    const totalIncome = currentMonth.income
     const totalIncomeByCategory = incomeCategoryRows.reduce((sum, item) => sum + item.amount, 0)
     const savingsRate = currentMonth.income > 0 ? (currentMonth.income - currentMonth.expense) / currentMonth.income * 100 : null
     const maxMonthly = Math.max(1, ...monthly.flatMap(item => [item.income, item.expense]))
