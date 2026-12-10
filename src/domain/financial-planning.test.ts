@@ -30,7 +30,7 @@ describe('buildCashflowForecast',()=>{
 })
 describe('calculateDailySpendable',()=>{
  it('divides free balance by remaining days to month end',()=>{
-  expect(calculateDailySpendable(31000,new Date('2026-12-10T12:00:00+03:00'))).toMatchObject({minorUnits:1477,daysRemaining:21,periodEnd:'2026-12-31'})
+  expect(calculateDailySpendable(31000,new Date('2026-12-10T12:00:00+03:00'))).toMatchObject({minorUnits:1409,daysRemaining:22,periodEnd:'2026-12-31'})
  })
  it('uses an earlier next-income date when supplied',()=>{
   expect(calculateDailySpendable(10000,new Date('2026-12-10T12:00:00+03:00'),'2026-12-14')).toMatchObject({minorUnits:2000,daysRemaining:5})
