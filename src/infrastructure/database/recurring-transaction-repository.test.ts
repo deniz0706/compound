@@ -5,8 +5,10 @@ import { IndexedDbRecurringTransactionRepository } from './recurring-transaction
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
+import { createSystemCategories } from '../../domain/category'
+const expenseCategoryId = createSystemCategories().find(item => item.name === 'Konut' && item.kind === 'expense')!.id
 const account:FinancialAccount={id:'rec-account',created_at:'2026-12-01T00:00:00.000Z',updated_at:'2026-12-01T00:00:00.000Z',deleted_at:null,owner_id:null,name:'Banka',type:'bank',openingBalance:{minorUnits:0,currency:'TRY'},institution:null}
-const template:RecurringTransaction={id:'rec-1',created_at:'2026-12-01T00:00:00.000Z',updated_at:'2026-12-01T00:00:00.000Z',deleted_at:null,owner_id:null,title:'Kira',kind:'expense',amount:{minorUnits:100000,currency:'TRY'},accountId:account.id,categoryId:'Konut',frequency:'monthly',interval:1,nextDueOn:'2026-12-15',anchorDay:15,anchorMonth:12,endDate:null,status:'active',note:null}
+const template:RecurringTransaction={id:'rec-1',created_at:'2026-12-01T00:00:00.000Z',updated_at:'2026-12-01T00:00:00.000Z',deleted_at:null,owner_id:null,title:'Kira',kind:'expense',amount:{minorUnits:100000,currency:'TRY'},accountId:account.id,categoryId:expenseCategoryId,frequency:'monthly',interval:1,nextDueOn:'2026-12-15',anchorDay:15,anchorMonth:12,endDate:null,status:'active',note:null}
 const occurrence:FinancialTransaction={id:'rec-tx-1',created_at:'2026-12-15T09:00:00.000Z',updated_at:'2026-12-15T09:00:00.000Z',deleted_at:null,owner_id:null,kind:'expense',amount:{minorUnits:100000,currency:'TRY'},title:'Kira',categoryId:'Konut',accountId:account.id,destinationAccountId:null,occurredAt:'2026-12-15T09:00:00.000Z',note:null,recurringTemplateId:template.id,recurringOccurrenceDate:'2026-12-15'}
 afterAll(async()=>closeDatabaseForTests())
 describe('recurring repository',()=>{
