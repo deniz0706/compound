@@ -32,6 +32,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function backupRecordKey(store: BackupStoreName, row: unknown): string {
+  if (!isObject(row)) throw new TypeError('Yedekte geçersiz kayıt bulundu.')
+  const key = store === 'syncOutbox' ? row.operationId : store === 'syncConflicts' ? row.conflictId : row.id
+  if (typeof key !== 'string' || !key.trim()) throw new TypeError(store + ' içinde geçersiz kayıt anahtarı bulundu.')
+  return key
+}
+
 function validateRecordMetadata(value: unknown, label: string): asserts value is Record<string, unknown> {
   if (!isObject(value)) throw new TypeError(label + ' kaydı nesne olmalı.')
   if (typeof value.id !== 'string' || !value.id.trim()) throw new TypeError(label + ' kaydında geçerli bir ID yok.')
@@ -192,10 +199,10 @@ export async function restoreCompoundBackup(input: unknown, mode: RestoreMode): 
     const current = await objectStore.getAll() as unknown[]
     const incoming = backup.data[name]
     if (mode === 'merge') {
-      const existingIds = new Set(current.map(row => (row as { id: string }).id))
-      const collision = incoming.find(row => existingIds.has((row as { id: string }).id))
+      const existingIds = new Set(current.map(row => backupRecordKey(name, row)))
+      const collision = incoming.find(row => existingIds.has(backupRecordKey(name, row)))
       if (collision) {
-        throw new TypeError('Birleştirme durduruldu: ' + name + ' içinde aynı ID zaten mevcut. Mevcut veriler değiştirilmedi.')
+        throw new TypeError('Birleştirme durduruldu: ' + name + ' içinde aynı kayıt anahtarı zaten mevcut. Mevcut veriler değiştirilmedi.')
       }
       stores.set(name, [...current, ...incoming])
     } else {
