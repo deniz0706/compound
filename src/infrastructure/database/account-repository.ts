@@ -1,13 +1,14 @@
 import type { FinancialAccount } from '../../domain/account'
 import { validateAccount } from '../../domain/account'
 import { markDeleted } from '../../domain/record'
+import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbAccountRepository {
   async save(account: FinancialAccount): Promise<void> {
     validateAccount(account)
     const database = await getDatabase()
-    await database.put('accounts', account)
+    await persistLocalMutation('accounts', account)
   }
 
   async findActive(): Promise<FinancialAccount[]> {
