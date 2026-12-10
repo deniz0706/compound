@@ -40,6 +40,7 @@ export function parseBankAmount(input: string): number {
   value = value.replace(/[^0-9,.-]/g, '')
   if (value.includes(',') && value.includes('.')) value = value.lastIndexOf(',') > value.lastIndexOf('.') ? value.replace(/\./g, '').replace(',', '.') : value.replace(/,/g, '')
   else if (value.includes(',')) value = value.replace(',', '.')
+  else if (value.includes('.') && value.length - value.lastIndexOf('.') - 1 === 3) value = value.replace(/\\./g, '')
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value)
   if (!match) throw new TypeError('Banka tutarı okunamadı: ' + input)
   const minor = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0') || '0')
@@ -89,9 +90,9 @@ export function previewStatementImport(
       const explicitKind = profile.columns.kind === undefined ? null : (cells[profile.columns.kind] ?? '').toLocaleLowerCase('tr-TR')
       let kind: TransactionKind
       if (explicitKind) {
-        if (/gelir|gelen|alacak|income|credit/.test(explicitKind)) kind = 'income'
+        if (/gelir|gelen|alacak|income|credit|maaş|maas|para girisi/.test(explicitKind)) kind = 'income'
         else if (/transfer|eft|havale/.test(explicitKind)) kind = 'transfer'
-        else if (/gider|harcama|borç|borc|debit|expense/.test(explicitKind)) kind = 'expense'
+        else if (/gider|harcama|alışveriş|alisveris|ödeme|odeme|borç|borc|debit|expense/.test(explicitKind)) kind = 'expense'
         else throw new TypeError('İşlem türü sütunu tanınmadı: ' + explicitKind)
       } else kind = rawAmount >= 0 ? 'income' : 'expense'
       if (kind === 'transfer') throw new TypeError('CSV transfer satırları bu içe aktarma akışında desteklenmiyor; ayrı işlem olarak gir.')
