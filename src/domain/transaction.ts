@@ -16,6 +16,9 @@ export interface FinancialTransaction extends RecordMetadata {
   installmentPlan?: InstallmentPlan
   recurringTemplateId?: string
   recurringOccurrenceDate?: string
+  /** Local import batch reference; enables a single-step rollback of an imported statement. */
+  importBatchId?: string
+  importHash?: string
 }
 
 export function validateTransaction(transaction: FinancialTransaction): void {
@@ -34,5 +37,8 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.kind !== 'expense' && transaction.installmentPlan) throw new TypeError('Only expense transactions can have installment plans.')
   if (transaction.installmentPlan) validateInstallmentPlan(transaction.installmentPlan, transaction.amount.minorUnits)
   if (Boolean(transaction.recurringTemplateId) !== Boolean(transaction.recurringOccurrenceDate)) throw new TypeError('Recurring references must be provided together.')
-  if (transaction.recurringTemplateId && (!/^\d{4}-\d{2}-\d{2}$/.test(transaction.recurringOccurrenceDate!))) throw new TypeError('Invalid recurring transaction occurrence.')
+  if (transaction.recurringTemplateId && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(transaction.recurringOccurrenceDate!))) throw new TypeError('Invalid recurring transaction occurrence.')
+  if (transaction.importBatchId !== undefined && !transaction.importBatchId.trim()) throw new TypeError('Import batch ID cannot be empty.')
+  if (transaction.importHash !== undefined && !transaction.importHash.trim()) throw new TypeError('Import hash cannot be empty.')
+  if (Boolean(transaction.importBatchId) !== Boolean(transaction.importHash)) throw new TypeError('Import batch and hash must be provided together.')
 }
