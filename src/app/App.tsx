@@ -189,7 +189,7 @@ function App() {
   const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthSavingsRate = calculateSavingsRate(createMoney(monthIncome, 'TRY'), monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount))
-  const netWorthHistory = calculateNetWorthHistory(accounts, transactions, 'TRY', new Date(), 6)
+  const netWorthHistory = calculateNetWorthHistory(accounts, transactions, 'TRY', new Date(), 6, exchangeRates)
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const filteredTransactions = useMemo(() => {
     const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
