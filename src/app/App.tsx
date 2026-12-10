@@ -176,18 +176,35 @@ function App() {
     setBackupMessage('')
     try {
       const backup = await createCompoundBackup()
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'compound-yedek-' + localDateString() + '.json'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setBackupMessage('Yedek dosyası hazırlandı. Dosyayı güvenli bir yerde sakla.')
+      const fileName = 'compound-yedek-' + localDateString() + '.json'
+      const json = JSON.stringify(backup, null, 2)
+      const file = new File([json], fileName, { type: 'application/json' })
+      if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'COMPOUND yedeği',
+          text: 'Yedek dosyasını Dosyalar uygulamasına veya güvenli bir konuma kaydet.'
+        })
+        setBackupMessage('Paylaşım ekranı açıldı. Dosyalar veya Drive seçerek JSON yedeğini kaydedebilirsin.')
+      } else {
+        const blob = new Blob([json], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = fileName
+        link.style.display = 'none'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 3000)
+        setBackupMessage('İndirme başlatıldı. Dosyayı tarayıcının İndirilenler bölümünde bulabilirsin.')
+      }
     } catch (cause) {
-      setBackupMessage(cause instanceof Error ? cause.message : 'Yedek oluşturulamadı.')
+      if (cause instanceof Error && cause.name === 'AbortError') {
+        setBackupMessage('Paylaşım iptal edildi; yedek verilerin değiştirilmedi.')
+      } else {
+        setBackupMessage(cause instanceof Error ? cause.message : 'Yedek oluşturulamadı.')
+      }
     } finally { setBackupBusy(false) }
   }
 
@@ -1070,8 +1087,8 @@ function App() {
             <div className="section-heading section-heading-top"><div><h2>Veri ve güvenlik</h2><p>Finansal kayıtların bu cihazda saklanır. Yedeklerini düzenli olarak dışarı aktar.</p></div></div>
             <section className="panel-card">
               <div className="panel-title"><div><h2>Yerel veri yedeği</h2><p>Hesaplar, işlemler, bütçeler, hedefler, kur kayıtları ve arşivlenmiş kayıtlar dahil.</p></div></div>
-              <p className="budget-note">Yedek dosyası tüm finansal verilerini içerir. Dosyayı herkese açık alanlarda paylaşma; güvenli bir yerde sakla. COMPOUND yedeği buluta göndermez.</p>
-              <button className="primary-button" type="button" disabled={backupBusy} onClick={() => void downloadBackup()}>{backupBusy ? 'İşleniyor…' : 'Tüm verileri yedekle'}</button>
+              <p className="budget-note">Yedek dosyası tüm finansal verilerini içerir. Android tablette paylaşım ekranından Dosyalar veya Drive seçerek kaydedebilirsin. Dosyayı herkese açık alanlarda paylaşma; COMPOUND yedeği kendiliğinden buluta göndermez.</p>
+              <button className="primary-button" type="button" disabled={backupBusy} onClick={() => void downloadBackup()}>{backupBusy ? 'İşleniyor…' : 'Yedek oluştur / kaydet'}</button>
             </section>
             <section className="panel-card">
               <div className="panel-title"><div><h2>Veri bütünlüğü denetimi</h2><p>Hesap, işlem, kategori, ödeme, hedef ve kur bağlantılarını salt okunur biçimde kontrol et.</p></div></div>
