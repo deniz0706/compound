@@ -14,6 +14,7 @@ describe('bank-confirmed card statement records', () => {
     expect(getCardStatementPaidMinorUnits(statement)).toBe(30000)
     expect(getCardStatementRemainingMinorUnits(statement)).toBe(70000)
     expect(getCardStatementMinimumDueRemainingMinorUnits(statement)).toBe(0)
+    expect(getCardStatementMinimumDueRemainingMinorUnits({ ...statement, payments: [{ transactionId: 'partial', amountMinorUnits: 5000, paidAt: '2026-12-20T10:00:00.000Z' }] })).toBe(15000)
   })
 
   it('accepts a valid statement and rejects a minimum due above the statement balance', () => {
