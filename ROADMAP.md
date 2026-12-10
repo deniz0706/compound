@@ -298,3 +298,19 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Order queued mutations by per-record version dependencies, including equal creation timestamps.
 - [ ] Verify the full CI build on the latest commit.
 - [ ] Add server-side idempotency ledger, authenticated push/pull API, cursor checkpoints, and conflict resolution UI.
+
+
+## Implementation checkpoint — Supabase server foundation — 2026-12-10
+
+- [x] Add an owner-scoped generic record table with per-record revisions and a monotonic pull sequence.
+- [x] Enable RLS and restrict authenticated clients to reading only their own records and operation receipts.
+- [x] Revoke direct client mutation privileges; route writes through an authenticated security-definer RPC.
+- [x] Add per-record transaction locking and optimistic base-version checks.
+- [x] Add an idempotency receipt ledger; exact retries return the original accepted revision and altered reuse is rejected.
+- [x] Preserve soft-delete tombstones on the server.
+- [x] Document project setup and the required two-user isolation / conflict / retry verification matrix in `SUPABASE-SETUP.md`.
+- [ ] Apply and test the SQL migration in a real Supabase project with two separate users.
+- [ ] Implement the Supabase client adapter, auth flow, pull pagination/checkpoint, and safe retry worker.
+- [ ] Build the conflict review UI and perform Android ↔ iPhone end-to-end tests.
+
+Latest complete app verification before the SQL-only migration/docs changes: GitHub Actions verify passed (tests and production build) on commit `3cb0c3e`. APK production was skipped as expected because this was not a versioned release.
