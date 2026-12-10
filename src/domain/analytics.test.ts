@@ -28,3 +28,49 @@ describe('calculateSavingsRate', () => {
     ])).toThrow(RangeError)
   })
 })
+
+import { calculateNetWorthHistory } from './analytics'
+import type { FinancialAccount } from './account'
+import type { FinancialTransaction } from './transaction'
+
+const metadata = (id: string, created = '2026-01-01T00:00:00.000Z') => ({
+  id, created_at: created, updated_at: created, deleted_at: null, owner_id: null
+})
+const account = (id: string, type: FinancialAccount['type'], opening: number): FinancialAccount => ({
+  ...metadata(id), name: id, type, openingBalance: { minorUnits: opening, currency: 'TRY' }, institution: null
+})
+const transaction = (id: string, kind: FinancialTransaction['kind'], amount: number, accountId: string, occurredAt: string, destinationAccountId: string | null = null): FinancialTransaction => ({
+  ...metadata(id, occurredAt), kind, amount: { minorUnits: amount, currency: 'TRY' }, title: id,
+  categoryId: null, accountId, destinationAccountId, occurredAt, note: null
+})
+
+describe('calculateNetWorthHistory', () => {
+  it('reconstructs assets and card liabilities at each month end', () => {
+    const bank = account('bank', 'bank', 10000)
+    const card = account('card', 'credit', 0)
+    const savings = account('savings', 'savings', 2000)
+    const rows = calculateNetWorthHistory([bank, card, savings], [
+      transaction('salary', 'income', 5000, 'bank', '2026-12-05T12:00:00.000Z'),
+      transaction('purchase', 'expense', 2000, 'card', '2026-12-06T12:00:00.000Z'),
+      transaction('move-out', 'transfer', 3000, 'bank', '2026-12-07T12:00:00.000Z', 'savings')
+    ], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 2)
+    expect(rows).toEqual([
+      { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000 },
+      { month: '2026-12', assetsMinorUnits: 17000, liabilitiesMinorUnits: 2000, netWorthMinorUnits: 15000 }
+    ])
+  })
+
+  it('excludes deleted transactions, future-created accounts, and other currencies', () => {
+    const bank = account('bank', 'bank', 10000)
+    const future = account('future', 'bank', 9000)
+    future.created_at = '2026-12-20T00:00:00.000Z'
+    const usd = { ...account('usd', 'bank', 5000), openingBalance: { minorUnits: 5000, currency: 'USD' } }
+    const deleted = { ...transaction('deleted', 'income', 3000, 'bank', '2026-12-05T12:00:00.000Z'), deleted_at: '2026-12-08T00:00:00.000Z' }
+    const rows = calculateNetWorthHistory([bank, future, usd], [deleted], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 1)
+    expect(rows[0].netWorthMinorUnits).toBe(10000)
+  })
+
+  it('validates the requested history range', () => {
+    expect(() => calculateNetWorthHistory([], [], 'TRY', new Date(), 0)).toThrow(RangeError)
+  })
+})
