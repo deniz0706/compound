@@ -19,8 +19,8 @@ describe('compound backup', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules'], 'readwrite')
-    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules'] as const) await tx.objectStore(name).clear()
+    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules','cardStatements'], 'readwrite')
+    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules','cardStatements'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
 
@@ -34,18 +34,21 @@ describe('compound backup', () => {
     expect(backup.data.syncOutbox).toEqual([])
     expect(backup.data.syncConflicts).toEqual([])
     expect(backup.data.categoryRules).toEqual([])
+    expect(backup.data.cardStatements).toEqual([])
     expect(validateCompoundBackup(backup)).toEqual(backup)
   })
 
-  it('imports legacy v1 backups without sync metadata as empty sync stores', async () => {
+  it('imports legacy v1 backups without sync metadata or card statements as empty stores', async () => {
     const current = await createCompoundBackup()
     const legacyData = { ...current.data } as Record<string, unknown[]>
     delete legacyData.syncOutbox
     delete legacyData.syncConflicts
+    delete legacyData.cardStatements
     const legacy = { ...current, formatVersion: 1, databaseVersion: 9, data: legacyData }
     const validated = validateCompoundBackup(legacy)
     expect(validated.data.syncOutbox).toEqual([])
     expect(validated.data.syncConflicts).toEqual([])
+    expect(validated.data.cardStatements).toEqual([])
   })
 
   it('converts v2 name-based category references and seeds stable system IDs', async () => {
@@ -76,7 +79,7 @@ describe('compound backup', () => {
     const fallback = validated.data.categories.find(row => (row as { name: string }).name === 'Eski etiket') as { id: string }
     expect((validated.data.transactions[1] as { categoryId: string }).categoryId).toBe(fallback.id)
     expect(validated.data.categories.some(row => (row as { name: string; isSystem: boolean }).name === 'Market' && (row as { isSystem: boolean }).isSystem)).toBe(true)
-    expect(validated.formatVersion).toBe(4)
+    expect(validated.formatVersion).toBe(5)
   })
 
   it('rejects malformed and unsupported backups before writing', async () => {
