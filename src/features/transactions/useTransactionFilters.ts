@@ -12,7 +12,7 @@ export function useTransactionFilters(
 ) {
   const filteredTransactions = useMemo(
     () => filterTransactions(transactions, accounts, categories, options),
-    [transactions, accounts, categories, options.search, options.kind, options.accountId, options.fromDate, options.toDate, options.minimumMinorUnits, options.maximumMinorUnits]
+    [transactions, accounts, categories, options.search, options.kind, options.accountId, options.fromDate, options.toDate, options.minimumMinorUnits, options.maximumMinorUnits, options.amountCurrency]
   )
   const recent = useMemo(() => recentTransactions(transactions), [transactions])
   return { filteredTransactions, recent }
