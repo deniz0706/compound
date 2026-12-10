@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
+import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
 import { simulateCompoundGrowth } from '../domain/compound-growth'
 import { calculateNetWorthHistory, calculateSavingsRate } from '../domain/analytics'
@@ -21,14 +22,16 @@ import { IndexedDbObligationRepository } from '../infrastructure/database/obliga
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
+import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Hesaplar', icon: Wallet },
+  { id: 'exchange', label: 'Döviz & Kurlar', icon: Coins },
   { id: 'budgets', label: 'Bütçe', icon: CreditCard },
   { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
   { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
@@ -53,6 +56,7 @@ const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
 const recurringRepo = new IndexedDbRecurringTransactionRepository()
+const exchangeRateRepo = new IndexedDbExchangeRateRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
@@ -64,6 +68,12 @@ function App() {
   const [growthRate, setGrowthRate] = useState('10')
   const [growthYears, setGrowthYears] = useState('10')
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
+  const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([])
+  const [rateBaseCurrency, setRateBaseCurrency] = useState('USD')
+  const [rateQuoteCurrency, setRateQuoteCurrency] = useState('TRY')
+  const [rateValue, setRateValue] = useState('')
+  const [rateEffectiveAt, setRateEffectiveAt] = useState(new Date().toISOString().slice(0, 16))
+  const [rateSourceLabel, setRateSourceLabel] = useState('Manuel giriş')
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
   const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
@@ -137,7 +147,7 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
         budgetRepo.findActive(),
@@ -145,9 +155,11 @@ function App() {
         obligationRepo.findActive(),
         allocationRepo.findActive(),
         capitalGoalRepo.findActive(),
-        recurringRepo.findActive()
+        recurringRepo.findActive(),
+        exchangeRateRepo.findActive()
       ])
       setAccounts(nextAccounts)
+      setExchangeRates(nextExchangeRates)
       setTransactions(nextTransactions)
       setBudgets(nextBudgets)
       setCustomCategories(nextCategories)
@@ -199,6 +211,31 @@ function App() {
     expense: forecastRows.filter(row => row.kind === 'expense' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0)
   })).filter(row => row.income > 0 || row.expense > 0)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
+
+  async function saveExchangeRate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      if (rateBaseCurrency === rateQuoteCurrency) throw new Error('Kur için iki farklı para birimi seç.')
+      const effectiveDate = new Date(rateEffectiveAt)
+      if (!Number.isFinite(effectiveDate.getTime())) throw new Error('Geçerli bir kur tarihi seç.')
+      const now = new Date()
+      const rate: ExchangeRate = {
+        ...newRecordMetadata(now),
+        baseCurrency: rateBaseCurrency,
+        quoteCurrency: rateQuoteCurrency,
+        rateScaled: parseExchangeRateInput(rateValue),
+        effectiveAt: effectiveDate.toISOString(),
+        source: 'manual',
+        sourceLabel: rateSourceLabel.trim() || 'Manuel giriş'
+      }
+      await exchangeRateRepo.save(rate)
+      setRateValue('')
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Kur kaydedilemedi.')
+    }
+  }
 
   async function saveAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -636,6 +673,26 @@ function App() {
             </section>
           </>}
  
+          {tab === 'exchange' && !loading && <>
+            <div className="section-heading section-heading-top"><div><h2>Döviz kurları</h2><p>Kur değerlerini tarihleriyle kaydet; geçmiş hesaplamalarda doğru snapshot kullanılabilsin.</p></div></div>
+            <form className="entry-form" onSubmit={saveExchangeRate}>
+              <div className="form-heading"><div><h3>Manuel kur ekle</h3><p>1 birim temel para biriminin kaç birim karşılık para ettiğini gir.</p></div></div>
+              <div className="form-row">
+                <label>Temel para birimi<select value={rateBaseCurrency} onChange={event => setRateBaseCurrency(event.target.value)}>{['TRY','USD','EUR','GBP','JPY','CHF','CAD','AUD'].map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+                <label>Karşılık para birimi<select value={rateQuoteCurrency} onChange={event => setRateQuoteCurrency(event.target.value)}>{['TRY','USD','EUR','GBP','JPY','CHF','CAD','AUD'].map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+              </div>
+              <div className="form-row">
+                <label>Kur (1 {rateBaseCurrency} = ? {rateQuoteCurrency})<input inputMode="decimal" value={rateValue} onChange={event => setRateValue(event.target.value)} placeholder="Örn. 32,125" required /></label>
+                <label>Geçerlilik tarihi<input type="datetime-local" value={rateEffectiveAt} onChange={event => setRateEffectiveAt(event.target.value)} required /></label>
+              </div>
+              <label>Kaynak / not<input value={rateSourceLabel} onChange={event => setRateSourceLabel(event.target.value)} placeholder="Örn. Banka alış kuru" maxLength={80} /></label>
+              <div className="form-actions"><button className="primary-button" type="submit">Kuru kaydet</button></div>
+            </form>
+            <div className="section-heading"><div><h2>Kur geçmişi</h2><p>{exchangeRates.length} kayıt · En yeni geçerlilik tarihinden başlayarak</p></div></div>
+            {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><b>1 {rate.baseCurrency} = {(rate.rateScaled / 100000000).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')} {rate.quoteCurrency}</b><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><strong>Manuel</strong></article>)}</div> : <EmptyState icon={<Coins size={21} />} title="Henüz kur kaydı yok" detail="İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla." />}
+            <div className="budget-note">Bu aşamada kurlar güvenli biçimde saklanır; hesap bakiyeleri ve net varlık henüz otomatik çevrilmez. Kur dönüşümü yalnızca açıkça seçilen tarihsel kurla yapılacak.</div>
+          </>}
+
           {tab === 'accounts' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Hesapların</h2><p>Nakit, banka ve birikim hesaplarını tek yerde takip et.</p></div><button className="primary-button" onClick={() => { setShowAccountForm(value => !value); setShowTransactionForm(false) }}><Plus size={16} /> Hesap ekle</button></div>
             {showAccountForm && <form className="entry-form" onSubmit={saveAccount}>
