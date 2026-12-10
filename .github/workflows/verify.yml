@@ -1,11 +1,30 @@
-name: Verify and build Android upgrade test APKs
+name: Verify and build signed Android APK
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
 
 jobs:
-  verify-and-android:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+
+  android-apk:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,35 +35,69 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm install
-      - run: npm test
-      - run: npm run build
-      - name: Generate Android project
-        run: npx cap add android
-      - name: Build baseline APK
+      - name: Check signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.COMPOUND_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.COMPOUND_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.COMPOUND_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.COMPOUND_KEY_PASSWORD }}
         run: |
+          test -n "$KEYSTORE_B64" || (echo "::error::Add COMPOUND_KEYSTORE_BASE64 to GitHub Actions secrets." && exit 1)
+          test -n "$STORE_PASSWORD" || (echo "::error::Add COMPOUND_KEYSTORE_PASSWORD to GitHub Actions secrets." && exit 1)
+          test -n "$KEY_ALIAS" || (echo "::error::Add COMPOUND_KEY_ALIAS to GitHub Actions secrets." && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Add COMPOUND_KEY_PASSWORD to GitHub Actions secrets." && exit 1)
+      - name: Install dependencies and generate Android project
+        run: |
+          npm install
+          npm run build
+          npx cap add android
           npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-          mkdir -p ../upgrade-test
-          cp app/build/outputs/apk/debug/app-debug.apk ../upgrade-test/compound-baseline.apk
-      - name: Build in-place update APK with the same debug signing key
+      - name: Configure stable release signing and version
+        env:
+          KEYSTORE_B64: ${{ secrets.COMPOUND_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.COMPOUND_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.COMPOUND_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.COMPOUND_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
         run: |
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/compound-release.jks"
+          export COMPOUND_KEYSTORE_PATH="$RUNNER_TEMP/compound-release.jks"
           python3 - <<'PY'
+          import os
           from pathlib import Path
           path = Path("android/app/build.gradle")
           source = path.read_text()
-          if "versionCode 1" not in source:
-              raise SystemExit("Could not locate generated Android versionCode 1; refusing to create an unverified upgrade APK.")
-          path.write_text(source.replace("versionCode 1", "versionCode 2", 1))
+          source = source.replace("versionCode 1", f"versionCode {100000 + int(os.environ['VERSION_CODE'])}", 1)
+          source = source.replace('versionName "1.0"', f'versionName "0.1.{os.environ["VERSION_CODE"]}"', 1)
+          if "buildTypes {" not in source:
+              raise SystemExit("Unexpected Android Gradle template: buildTypes block missing.")
+          signing = """signingConfigs {
+              release {
+                  storeFile file(System.getenv("COMPOUND_KEYSTORE_PATH"))
+                  storePassword System.getenv("STORE_PASSWORD")
+                  keyAlias System.getenv("KEY_ALIAS")
+                  keyPassword System.getenv("KEY_PASSWORD")
+              }
+          }
+
+          """
+          source = source.replace("buildTypes {", signing + "buildTypes {", 1)
+          marker = "release {"
+          idx = source.find(marker, source.find("buildTypes {"))
+          if idx < 0:
+              raise SystemExit("Unexpected Android Gradle template: release build type missing.")
+          insert = idx + len(marker)
+          source = source[:insert] + "\n            signingConfig signingConfigs.release" + source[insert:]
+          path.write_text(source)
           PY
           cd android
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../upgrade-test/compound-update.apk
+          chmod +x gradlew
+          STORE_PASSWORD="$STORE_PASSWORD" KEY_ALIAS="$KEY_ALIAS" KEY_PASSWORD="$KEY_PASSWORD" COMPOUND_KEYSTORE_PATH="$COMPOUND_KEYSTORE_PATH" ./gradlew assembleRelease
+          mkdir -p ../release-apk
+          cp app/build/outputs/apk/release/app-release.apk ../release-apk/COMPOUND.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: compound-android-upgrade-test
-          path: upgrade-test/*.apk
+          name: compound-signed-apk
+          path: release-apk/COMPOUND.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
