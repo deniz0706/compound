@@ -573,3 +573,4 @@ table,.import-preview,.import-table-wrap{
 .statistics-donut{width:min(100%,190px)}
 @media(max-width:900px){.statistics-rings-grid{grid-template-columns:1fr}.statistics-category-layout{grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr)}}
 @media(max-width:700px){.statistics-rings-grid{grid-template-columns:1fr}.statistics-category-layout{grid-template-columns:1fr}.statistics-donut{width:min(64vw,210px)}}
+.statistics-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.statistics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.statistics-kpis{grid-template-columns:1fr}}
