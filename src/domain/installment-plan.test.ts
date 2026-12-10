@@ -20,4 +20,59 @@ describe('installment plans', () => {
     expect(() => validateInstallmentPlan(plan, 9000)).not.toThrow()
     expect(() => validateInstallmentPlan(plan, 9001)).toThrow()
   })
+  it('tracks partial and complete repayment evidence without changing the purchase total', () => {
+    const plan = createInstallmentPlan(9000, 3, '2026-12-10')
+    const partial = {
+      ...plan,
+      installments: plan.installments.map((item, index) => index === 0 ? {
+        ...item,
+        payments: [{ transactionId: 'repayment-1', amountMinorUnits: 1000, paidAt: '2026-12-20T10:00:00.000Z' }]
+      } : item)
+    }
+    expect(() => validateInstallmentPlan(partial, 9000)).not.toThrow()
+    const complete = {
+      ...partial,
+      installments: partial.installments.map((item, index) => index === 0 ? {
+        ...item,
+        status: 'paid' as const,
+        paidAt: '2026-12-20T10:00:00.000Z',
+        payments: [{ transactionId: 'repayment-1', amountMinorUnits: 3000, paidAt: '2026-12-20T10:00:00.000Z' }]
+      } : item)
+    }
+    expect(() => validateInstallmentPlan(complete, 9000)).not.toThrow()
+  })
+
+  it('rejects duplicate, over-allocated, and falsely fully-paid installment matches', () => {
+    const plan = createInstallmentPlan(9000, 3, '2026-12-10')
+    const duplicate = {
+      ...plan,
+      installments: plan.installments.map((item, index) => index === 0 ? {
+        ...item,
+        payments: [
+          { transactionId: 'same-transfer', amountMinorUnits: 1000, paidAt: '2026-12-20T10:00:00.000Z' },
+          { transactionId: 'same-transfer', amountMinorUnits: 1000, paidAt: '2026-12-20T10:00:00.000Z' }
+        ]
+      } : item)
+    }
+    expect(() => validateInstallmentPlan(duplicate, 9000)).toThrow('same payment transfer')
+    const overAllocated = {
+      ...plan,
+      installments: plan.installments.map((item, index) => index === 0 ? {
+        ...item,
+        payments: [{ transactionId: 'too-much', amountMinorUnits: 3001, paidAt: '2026-12-20T10:00:00.000Z' }]
+      } : item)
+    }
+    expect(() => validateInstallmentPlan(overAllocated, 9000)).toThrow('cannot exceed')
+    const falselyPaid = {
+      ...plan,
+      installments: plan.installments.map((item, index) => index === 0 ? {
+        ...item,
+        status: 'paid' as const,
+        paidAt: '2026-12-20T10:00:00.000Z',
+        payments: [{ transactionId: 'partial', amountMinorUnits: 1000, paidAt: '2026-12-20T10:00:00.000Z' }]
+      } : item)
+    }
+    expect(() => validateInstallmentPlan(falselyPaid, 9000)).toThrow('partially matched')
+  })
+
 })
