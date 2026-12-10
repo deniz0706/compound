@@ -207,8 +207,12 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
 
 export async function closeDatabaseForTests(): Promise<void> {
   for (const databasePromise of databasePromises.values()) {
-    const database = await databasePromise
-    database.close()
+    try {
+      const database = await databasePromise
+      database.close()
+    } catch {
+      // Failed version-change opens have no live connection to close.
+    }
   }
   databasePromises.clear()
 }
