@@ -95,8 +95,8 @@ function normalizeMerchantText(value: string): string {
   return value.toLocaleLowerCase('tr-TR')
     .replace(/[ş]/g, 's').replace(/[ç]/g, 'c').replace(/[ğ]/g, 'g')
     .replace(/[ı]/g, 'i').replace(/[ö]/g, 'o').replace(/[ü]/g, 'u')
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
-    .replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 function suggestMerchantCategory(title: string, kind: 'income' | 'expense', categories: FinancialCategory[]) {
