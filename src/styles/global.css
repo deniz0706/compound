@@ -279,3 +279,23 @@
 .tool-disclosure-body .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tool-disclosure-body .form-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px}
 @media(max-width:650px){.tool-disclosure-body .form-grid{grid-template-columns:1fr}}
+
+/* Phase 3 financial planning */
+.planning-card{margin:14px 0;padding:18px}
+.planning-card>.panel-title>strong{font:700 18px Manrope,sans-serif;color:var(--green);white-space:nowrap}
+.forecast-currency{padding:13px 0;border-top:1px solid var(--line)}
+.forecast-currency-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.forecast-currency-head b{font-size:12px;color:var(--green)}
+.forecast-currency-head span,.forecast-currency-head strong{font-size:10px;color:var(--muted)}
+.forecast-currency-head strong{margin-left:auto}
+.forecast-low-date{font-size:9px;color:var(--muted);margin-top:7px}
+.forecast-event-list{display:grid;gap:8px;margin-top:11px}
+.forecast-event-list>div{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:9px}
+.forecast-event-list span{font-size:9px;color:var(--muted)}.forecast-event-list b{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.forecast-event-list strong{font-size:10px;white-space:nowrap}
+.budget-suggestions{margin:0 0 14px;padding:17px}
+.budget-suggestion-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.budget-suggestion-row>div{display:grid;gap:4px;min-width:0}.budget-suggestion-row b{font-size:11px}.budget-suggestion-row small{font-size:9px;color:var(--muted)}.budget-suggestion-row>strong{font-size:11px;white-space:nowrap}
+.transaction-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px;color:var(--muted);font-size:10px}
+.transaction-pagination>div{display:flex;gap:7px}
+.transaction-pagination button{min-height:34px}
+@media(max-width:650px){.planning-card{padding:14px}.forecast-currency-head{gap:7px}.forecast-currency-head strong{margin-left:0;width:100%}.forecast-event-list>div{grid-template-columns:72px minmax(0,1fr) auto;gap:6px}.forecast-event-list b,.forecast-event-list strong{font-size:9px}.budget-suggestion-row{grid-template-columns:minmax(0,1fr) auto}.budget-suggestion-row .subtle-button{grid-column:1/-1;justify-content:flex-start}.transaction-pagination{align-items:flex-start;flex-direction:column}}
