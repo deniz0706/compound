@@ -13,31 +13,57 @@ export class IndexedDbAccountRepository {
   async findActive(): Promise<FinancialAccount[]> {
     const database = await getDatabase()
     return (await database.getAll('accounts'))
-      .filter(account => account.deleted_at === null)
+      .filter(account => account.deleted_at === null && account.archivedAt == null)
       .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
   }
 
+  async findAll(): Promise<FinancialAccount[]> {
+    const database = await getDatabase()
+    return (await database.getAll('accounts')).filter(account => account.deleted_at === null)
+  }
+
+  /** Archives without deleting history or breaking transaction references. */
+  async archive(id: string, now = new Date()): Promise<void> {
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('accounts')
+    const account = await store.get(id)
+    if (!account || account.deleted_at !== null || account.archivedAt != null) { await tx.done; return }
+    const archived = { ...account, archivedAt: now.toISOString(), updated_at: now.toISOString() }
+    await store.put(archived)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('accounts', archived, account, now))
+    await tx.done
+  }
+
+  async unarchive(id: string, now = new Date()): Promise<void> {
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('accounts')
+    const account = await store.get(id)
+    if (!account || account.deleted_at !== null || account.archivedAt == null) { await tx.done; return }
+    const restored = { ...account, archivedAt: null, updated_at: now.toISOString() }
+    await store.put(restored)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('accounts', restored, account, now))
+    await tx.done
+  }
+
+  /** Physical-history deletion remains guarded; use archive for normal account closure. */
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
     const tx = database.transaction(['accounts', 'transactions', 'obligations', 'capitalGoals', 'recurringTransactions', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const account = await accounts.get(id)
-    if (!account || account.deleted_at !== null) {
-      await tx.done
-      return
-    }
+    if (!account || account.deleted_at !== null) { await tx.done; return }
     const [transactions, obligations, goals, recurring] = await Promise.all([
-      tx.objectStore('transactions').getAll(),
-      tx.objectStore('obligations').getAll(),
-      tx.objectStore('capitalGoals').getAll(),
-      tx.objectStore('recurringTransactions').getAll()
+      tx.objectStore('transactions').getAll(), tx.objectStore('obligations').getAll(),
+      tx.objectStore('capitalGoals').getAll(), tx.objectStore('recurringTransactions').getAll()
     ])
     const referenced =
       transactions.some(item => item.deleted_at === null && (item.accountId === id || item.destinationAccountId === id)) ||
       obligations.some(item => item.deleted_at === null && item.accountId === id) ||
       goals.some(item => item.deleted_at === null && item.accountId === id) ||
       recurring.some(item => item.deleted_at === null && item.accountId === id)
-    if (referenced) throw new TypeError('Bu hesap aktif finansal kayıtlara bağlı. Önce bağlı kayıtları kaldır veya başka hesaba taşı.')
+    if (referenced) throw new TypeError('Bu hesap aktif finansal kayıtlara bağlı. Silmek yerine arşivleyebilirsin.')
     const deleted = markDeleted(account, now)
     await accounts.put(deleted)
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('accounts', deleted, account, now))
