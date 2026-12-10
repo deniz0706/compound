@@ -908,8 +908,8 @@ function App() {
 
   let minimumTransactionMinorUnits: number | null = null
   let maximumTransactionMinorUnits: number | null = null
-  try { if(transactionMinAmount.trim()) minimumTransactionMinorUnits=parseMoneyInput(transactionMinAmount,'TRY').minorUnits } catch { /* Incomplete input does not crash the screen. */ }
-  try { if(transactionMaxAmount.trim()) maximumTransactionMinorUnits=parseMoneyInput(transactionMaxAmount,'TRY').minorUnits } catch { /* Incomplete input does not crash the screen. */ }
+  try { if(transactionMinAmount.trim()) minimumTransactionMinorUnits=parseMoneyInput(transactionMinAmount,transactionAmountCurrency).minorUnits } catch { /* Incomplete input does not crash the screen. */ }
+  try { if(transactionMaxAmount.trim()) maximumTransactionMinorUnits=parseMoneyInput(transactionMaxAmount,transactionAmountCurrency).minorUnits } catch { /* Incomplete input does not crash the screen. */ }
   const { recent, filteredTransactions } = useTransactionFilters(transactions, accounts, customCategories, {
     search: transactionSearch, kind: transactionKindFilter, accountId: transactionAccountFilter,
     fromDate: transactionFromDate || undefined, toDate: transactionToDate || undefined,
@@ -931,6 +931,10 @@ function App() {
     setEntryDate(localDateString())
     setEntryKind('expense')
     setEntryCategory('')
+    setEntryTags('')
+    setEntrySplitEnabled(false)
+    setEntrySplitCategory('')
+    setEntrySplitAmount('')
     setInstallmentEnabled(false)
     setInstallmentCount('3')
     setInstallmentFirstDueOn(localDateString())
