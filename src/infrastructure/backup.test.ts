@@ -78,6 +78,7 @@ describe('compound backup', () => {
       ...newRecordMetadata(), id: 'backup-card-statement', accountId: card.id, currency: 'TRY' as const,
       closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
       statementBalanceMinorUnits: 80000, actualMinimumPaymentMinorUnits: 16000,
+      otherDebtItems: [{ id: 'backup-fee', title: 'Kart aidatı', kind: 'fee' as const, amountMinorUnits: 2500 }],
       payments: [{ transactionId: transfer.id, amountMinorUnits: 10000, paidAt: transfer.occurredAt }]
     }
     const secondStatement = {
@@ -91,6 +92,7 @@ describe('compound backup', () => {
     await statementRepository.save(secondStatement)
     const backup = await createCompoundBackup()
     expect(validateCompoundBackup(backup).data.cardStatements).toEqual([firstStatement, secondStatement])
+    expect((validateCompoundBackup(backup).data.cardStatements[0] as { otherDebtItems?: unknown[] }).otherDebtItems).toEqual(firstStatement.otherDebtItems)
     const validated = validateCompoundBackup(backup)
     const savedPurchase = validated.data.transactions.find(row => (row as FinancialTransaction).id === installmentPurchase.id) as FinancialTransaction
     expect(savedPurchase.installmentPlan?.installments[1].payments).toEqual([{ transactionId: transfer.id, amountMinorUnits: 2000, paidAt: transfer.occurredAt }])
