@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, CreditCard, Percent, Target } from 'lucide-react'
 import { createMoney, formatMoney } from '../../domain/money'
-import { calculateAccountBalance, calculateCapitalGoalProgress, type FinancialAccount } from '../../domain/account'
+import { calculateAccountBalance, type FinancialAccount } from '../../domain/account'
+import { calculateCapitalGoalProgress, type CapitalGoal } from '../../domain/capital-goal'
 import type { FinancialTransaction } from '../../domain/transaction'
-import type { CapitalGoal } from '../../domain/capital-goal'
 import type { FinancialCategory } from '../../domain/category'
 import type { useDashboardMetrics } from './useDashboardMetrics'
 import type { buildFinancialInsights } from '../../domain/financial-insights'
@@ -22,7 +22,6 @@ interface OverviewPanelProps {
   recentTransactions: FinancialTransaction[]
   inAppReminders: { id: string; date: string; body: string }[]
   showInAppReminders: boolean
-  onCreateTransaction: () => void
   onOpenTransactions: () => void
   onOpenGoals: () => void
   onDeleteTransaction: (id: string) => void
@@ -32,7 +31,7 @@ interface OverviewPanelProps {
 export function OverviewPanel({
   metrics, accounts, transactions, capitalGoals, categories, financialInsights,
   recentTransactions, inAppReminders, showInAppReminders,
-  onCreateTransaction, onOpenTransactions, onOpenGoals, onDeleteTransaction, onEditTransaction
+  onOpenTransactions, onOpenGoals, onDeleteTransaction, onEditTransaction
 }: OverviewPanelProps) {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, monthIncome, monthExpense,
