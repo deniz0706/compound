@@ -69,6 +69,10 @@ function App() {
   const [customCategories, setCustomCategories] = useState<FinancialCategory[]>([])
   const [obligations, setObligations] = useState<FinancialObligation[]>([])
   const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
+  const [allocationAmount, setAllocationAmount] = useState('')
+  const [allocationSourceAccount, setAllocationSourceAccount] = useState('')
+  const [allocationEmergencyGoal, setAllocationEmergencyGoal] = useState('')
+  const [allocationInvestmentGoal, setAllocationInvestmentGoal] = useState('')
   const [capitalGoals, setCapitalGoals] = useState<CapitalGoal[]>([])
   const [recurringItems, setRecurringItems] = useState<RecurringTransaction[]>([])
   const [showRecurringForm, setShowRecurringForm] = useState(false)
@@ -314,6 +318,50 @@ function App() {
       await allocationRepo.save(rule)
       setAllocationRule(rule)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dağılım kuralı kaydedilemedi.') }
+  }
+
+  async function executeAllocation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      const amount = parseMoneyInput(allocationAmount, 'TRY')
+      if (amount.minorUnits <= 0) throw new Error('Dağıtılacak tutar sıfırdan büyük olmalı.')
+      const source = accounts.find(item => item.id === allocationSourceAccount && item.deleted_at === null)
+      if (!source || source.type === 'credit' || source.openingBalance.currency !== 'TRY') throw new Error('Geçerli bir TRY kaynak hesabı seç.')
+      const emergencyGoal = capitalGoals.find(item => item.id === allocationEmergencyGoal && item.kind === 'emergency')
+      const investmentGoal = capitalGoals.find(item => item.id === allocationInvestmentGoal && item.kind === 'investment')
+      const rule = allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 }
+      const split = calculateIncomeAllocation(amount, [], rule)
+      const now = new Date()
+      const transfers: FinancialTransaction[] = []
+      if (split.emergency.minorUnits > 0) {
+        if (!emergencyGoal) throw new Error('Acil durum payı için önce bir acil durum sermaye hedefi ve bağlı hesap oluştur.')
+        const destination = accounts.find(item => item.id === emergencyGoal.accountId && item.deleted_at === null)
+        if (!destination || destination.type === 'credit' || destination.openingBalance.currency !== 'TRY') throw new Error('Acil durum hedefinin TRY hesabı geçerli değil.')
+        transfers.push({
+          ...newRecordMetadata(now), kind: 'transfer', amount: split.emergency, title: 'Acil durum rezervi aktarımı',
+          categoryId: null, accountId: source.id, destinationAccountId: destination.id,
+          occurredAt: now.toISOString(), note: 'Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.'
+        })
+      }
+      if (split.investment.minorUnits > 0) {
+        if (!investmentGoal) throw new Error('Yatırım payı için önce bir yatırım sermayesi hedefi ve bağlı hesap oluştur.')
+        const destination = accounts.find(item => item.id === investmentGoal.accountId && item.deleted_at === null)
+        if (!destination || destination.type === 'credit' || destination.openingBalance.currency !== 'TRY') throw new Error('Yatırım hedefinin TRY hesabı geçerli değil.')
+        transfers.push({
+          ...newRecordMetadata(now), kind: 'transfer', amount: split.investment, title: 'Yatırım sermayesi aktarımı',
+          categoryId: null, accountId: source.id, destinationAccountId: destination.id,
+          occurredAt: now.toISOString(), note: 'Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.'
+        })
+      }
+      if (transfers.some(item => item.destinationAccountId === source.id)) throw new Error('Kaynak hesap hedef hesabıyla aynı olamaz.')
+      if (transfers.length === 0) throw new Error('Acil durum ve yatırım yüzdeleri sıfır; aktarılacak hedef payı yok.')
+      await transactionRepo.saveTransfers(transfers)
+      setAllocationAmount('')
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Dağıtım transferleri oluşturulamadı.')
+    }
   }
 
   async function saveBudget(event: FormEvent<HTMLFormElement>) {
