@@ -906,6 +906,11 @@ function App() {
     await reload()
   }
 
+  async function permanentlyDeleteAccount(id: string) {
+    await accountRepo.deletePermanently(id)
+    await reload()
+  }
+
   async function restoreAccount(id: string) {
     await accountRepo.unarchive(id)
     await reload()
@@ -1072,7 +1077,7 @@ function App() {
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAccountForm(false)}>Vazgeç</button><button className="primary-button" type="submit">Hesabı kaydet</button></div>
             </form>}
             {accounts.length ? <div className="account-list">{accounts.map(account => <article className="account-item" key={account.id}><div className="account-symbol"><Wallet size={19} /></div><div className="account-info"><b>{account.name}</b><span>{accountTypes.find(type => type.value === account.type)?.label}{account.archivedAt ? ' · ARŞİVLİ' : ''} · {account.type === 'credit' ? `Kesim ${account.statementClosingDay ?? '—'} · Son ödeme ${account.paymentDueDay ?? '—'} (${account.paymentDueDay ? getNextCardPaymentDate(account.paymentDueDay) : 'tarih yok'}) · Asgari %${account.minimumPaymentPercent ?? '—'} · Tahmini asgari ${formatMoney(createMoney(estimateMinimumCardPayment(Math.max(0, calculateAccountBalance(account, transactions)), account.minimumPaymentPercent) ?? 0, account.openingBalance.currency))}` : 'Açılış'} {formatMoney(account.openingBalance)}</span>{account.type === 'credit' && (() => { const statement = buildLatestCardStatement(account, transactions); return statement ? <small className="account-statement-summary">Son ekstre ({statement.closingDate}) · {formatMoney(createMoney(statement.statementBalanceMinorUnits, statement.currency))} · Son ödeme {statement.paymentDueDate}</small> : null })()}</div><strong>{formatMoney(createMoney(Math.abs(calculateAccountBalance(account, transactions)), account.openingBalance.currency))}{account.type === 'credit' ? <small className="account-debt-label">{calculateAccountBalance(account, transactions) < 0 ? 'Alacak' : 'Borç'}</small> : null}</strong>{account.archivedAt ? <button className="subtle-button" onClick={() => void restoreAccount(account.id)}>Geri yükle</button> : <button className="delete-button" onClick={() => void deleteAccount(account.id)} aria-label={account.name + ' hesabını arşivle'}><Trash2 size={16} /></button>}</article>)}</div> : <EmptyState icon={<Wallet size={21} />} title="Henüz hesabın yok" detail="İlk hesabını ekle; mevcut paranı COMPOUND içinde takip etmeye başlayalım." />}
-            <AccountMaintenancePanel sections={['reconciliation','archive']} accounts={accounts} transactions={transactions} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} onCreateRecurring={async () => {}} />
+            <AccountMaintenancePanel sections={['reconciliation','archive']} accounts={accounts} transactions={transactions} onDeletePermanently={permanentlyDeleteAccount} onSave={async item => { await transactionRepo.save(item); await reload() }} onArchive={async id => { await accountRepo.archive(id); await reload() }} onUnarchive={async id => { await accountRepo.unarchive(id); await reload() }} onCreateRecurring={async () => {}} />
           </>}
 
           {tab === 'transactions' && !loading && <>
