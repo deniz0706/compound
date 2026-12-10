@@ -64,7 +64,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     await tx.done
   }
 
-  async saveMany(items: FinancialTransaction[]): Promise<void> {
+  async saveMany(items: FinancialTransaction[], requireNewIds = false): Promise<void> {
     if (items.length === 0) return
     for (const item of items) validateTransaction(item)
     const database = await getDatabase()
@@ -90,7 +90,8 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
           if (existing.some(row => row.deleted_at === null && row.importHash === item.importHash)) throw new TypeError('Bu ekstre satırı daha önce içe aktarılmış.')
         }
         const previous = await store.get(item.id)
-        await store.add(item)
+        if (requireNewIds && previous) throw new TypeError('İçe aktarma işlem kimliği zaten mevcut.')
+        await store.put(item)
         await outbox.add(createSyncOutboxEntry('transactions', item, previous))
       }
       await tx.done
@@ -103,7 +104,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
 
   async importBatch(items: FinancialTransaction[]): Promise<void> {
     if (items.some(item => !item.importBatchId || !item.importHash)) throw new TypeError('İçe aktarma kayıtlarında batch ID ve hash gerekli.')
-    await this.saveMany(items)
+    await this.saveMany(items, true)
   }
 
   async undoImportBatch(batchId: string, now = new Date()): Promise<number> {
