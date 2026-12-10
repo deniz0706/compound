@@ -7,6 +7,7 @@ import type { FinancialObligation } from './obligation'
 import { buildLatestCardStatement } from './card-statement'
 import type { Money } from './money'
 import { localDateString, localMonthKey } from './date'
+import { normalizeTitle } from './categorization'
 
 export interface CashflowEvent {
   date: string
@@ -101,7 +102,8 @@ export function buildCashflowForecast(input:{
  for(const card of input.accounts.filter(item=>item.type==='credit'&&item.archivedAt==null&&item.deleted_at===null)){
   const statement=buildLatestCardStatement(card,input.transactions,reference)
   if(!statement||statement.paymentDueDate<start||statement.paymentDueDate>end||statement.statementBalanceMinorUnits<=0)continue
-  const paymentAlreadyListed=input.obligations.some(item=>item.deleted_at===null&&item.status==='pending'&&item.dueOn===statement.paymentDueDate&&item.amount.currency===statement.currency&&item.amount.minorUnits===statement.statementBalanceMinorUnits&&item.title.toLocaleLowerCase('tr-TR').includes(card.name.toLocaleLowerCase('tr-TR')))
+  const normalizedCardName=normalizeTitle(card.name)
+  const paymentAlreadyListed=input.obligations.some(item=>item.deleted_at===null&&item.status==='pending'&&item.dueOn===statement.paymentDueDate&&item.amount.currency===statement.currency&&item.amount.minorUnits===statement.statementBalanceMinorUnits&&(item.accountId===card.id||(normalizedCardName.length>0&&normalizeTitle(item.title).includes(normalizedCardName))))
   if(!paymentAlreadyListed)events.push({date:statement.paymentDueDate,title:card.name+' · ekstre ödemesi',currency:statement.currency,amountMinorUnits:statement.statementBalanceMinorUnits,direction:'out',source:'card-statement',kind:'expense',accountId:null})
  }
  const currencies=new Set([...balances.keys(),...events.map(item=>item.currency)])
