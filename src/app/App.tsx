@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, Circle
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import { simulateCompoundGrowth } from '../domain/compound-growth'
-import { calculateSavingsRate } from '../domain/analytics'
+import { calculateNetWorthHistory, calculateSavingsRate } from '../domain/analytics'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { forecastRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
@@ -174,6 +174,7 @@ function App() {
   const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthSavingsRate = calculateSavingsRate(createMoney(monthIncome, 'TRY'), monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount))
+  const netWorthHistory = calculateNetWorthHistory(accounts, transactions, 'TRY', new Date(), 6)
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const filteredTransactions = useMemo(() => {
     const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
@@ -572,8 +573,21 @@ function App() {
               </section>
               <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefleri</h2><p>Acil durum rezervin ve yatırım havuzun</p></div><button className="subtle-button" onClick={() => setTab('goals')}>Tümünü gör <ChevronRight size={14} /></button></div>{capitalGoals.length ? <div className="goal-overview-list">{capitalGoals.slice(0,2).map(goal => { const account = accounts.find(item => item.id === goal.accountId); const progress = account ? calculateCapitalGoalProgress(goal, account, calculateAccountBalance(account, transactions)) : {currentMinorUnits:0,remainingMinorUnits:goal.target.minorUnits,progressPercent:0}; return <div className="goal-overview-item" key={goal.id}><div><b>{goal.name}</b><span>{formatMoney(createMoney(progress.currentMinorUnits,goal.target.currency))} / {formatMoney(goal.target)}</span></div><div className="budget-track"><span style={{width:progress.progressPercent+'%'}} /></div></div>})}</div> : <div className="goal-empty"><Target size={23}/><span>Henüz sermaye hedefi yok.</span><button className="subtle-button" onClick={() => setTab('goals')}>Hedef oluştur <ChevronRight size={14}/></button></div>}</section>
             </div>
+            <section className="panel-card net-worth-history">
+              <div className="panel-title"><div><h2>Net varlık geçmişi</h2><p>Son 6 ay · TRY · Ay sonu bakiyeleri</p></div><strong>{formatMoney(createMoney(netWorthHistory[netWorthHistory.length - 1]?.netWorthMinorUnits ?? 0, 'TRY'))}</strong></div>
+              <div className="net-worth-chart">{netWorthHistory.map(point => {
+                const maximum = Math.max(1, ...netWorthHistory.map(item => Math.abs(item.netWorthMinorUnits)))
+                const height = Math.max(3, Math.abs(point.netWorthMinorUnits) / maximum * 100)
+                return <div className="net-worth-column" key={point.month}>
+                  <div className="net-worth-bar-wrap"><span className={point.netWorthMinorUnits < 0 ? 'net-worth-bar negative' : 'net-worth-bar'} style={{height: height + '%'}} /></div>
+                  <b>{formatMoney(createMoney(point.netWorthMinorUnits, 'TRY'))}</b>
+                  <small>{new Intl.DateTimeFormat('tr-TR', {month:'short'}).format(new Date(point.month + '-01T12:00:00'))}</small>
+                </div>
+              })}</div>
+              <div className="budget-note">Geçmiş değerler, o ay sonuna kadar kaydedilmiş hesap hareketlerinden yeniden hesaplanır. Kur dönüşümü yapılmaz; yalnızca TRY hesapları dahildir.</div>
+            </section>
           </>}
-
+ 
           {tab === 'accounts' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Hesapların</h2><p>Nakit, banka ve birikim hesaplarını tek yerde takip et.</p></div><button className="primary-button" onClick={() => { setShowAccountForm(value => !value); setShowTransactionForm(false) }}><Plus size={16} /> Hesap ekle</button></div>
             {showAccountForm && <form className="entry-form" onSubmit={saveAccount}>
