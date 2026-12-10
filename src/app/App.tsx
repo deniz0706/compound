@@ -9,7 +9,7 @@ import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-ra
 import { newRecordMetadata } from '../domain/record'
 import { type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
-import { getDueRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
+import type { RecurringTransaction } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
@@ -32,7 +32,6 @@ import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
-import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
 import { getInstallmentPaidMinorUnits } from '../domain/installment-plan'
@@ -47,6 +46,7 @@ import { TransactionToolsPanel } from '../features/transactions/TransactionTools
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
 import { RecurringTransactionsPanel } from '../features/recurring/RecurringTransactionsPanel'
+import { useRecurringTransactions } from '../features/recurring/useRecurringTransactions'
 import { CapitalGoalsPanel } from '../features/goals/CapitalGoalsPanel'
 import { SettingsPanel } from '../features/settings/SettingsPanel'
 import { BudgetPanel } from '../features/budgets/BudgetPanel'
@@ -80,7 +80,6 @@ const budgetRepo = new IndexedDbBudgetRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
-const recurringRepo = new IndexedDbRecurringTransactionRepository()
 const exchangeRateRepo = new IndexedDbExchangeRateRepository()
 const installmentReconciliationRepo = new IndexedDbInstallmentReconciliationRepository()
 
@@ -104,19 +103,6 @@ function App() {
   const [allocationSourceAccount, setAllocationSourceAccount] = useState('')
   const [allocationEmergencyGoal, setAllocationEmergencyGoal] = useState('')
   const [allocationInvestmentGoal, setAllocationInvestmentGoal] = useState('')
-  const [showRecurringForm, setShowRecurringForm] = useState(false)
-  const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null)
-  const [recurringTitle, setRecurringTitle] = useState('')
-  const [recurringAmount, setRecurringAmount] = useState('')
-  const [recurringAccount, setRecurringAccount] = useState('')
-  const [recurringKind, setRecurringKind] = useState<TransactionKind>('expense')
-  const [recurringDestination, setRecurringDestination] = useState('')
-  const [recurringAutoPost, setRecurringAutoPost] = useState(false)
-  const [recurringCategory, setRecurringCategory] = useState('')
-  const [recurringFrequency, setRecurringFrequency] = useState<RecurringFrequency>('monthly')
-  const [recurringInterval, setRecurringInterval] = useState('1')
-  const [recurringStartDate, setRecurringStartDate] = useState(localDateString())
-  const [recurringEndDate, setRecurringEndDate] = useState('')
   const [showGoalForm, setShowGoalForm] = useState(false)
   const [goalName, setGoalName] = useState('')
   const [goalKind, setGoalKind] = useState<CapitalGoalKind>('emergency')
@@ -148,7 +134,6 @@ function App() {
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [showTransactionForm, setShowTransactionForm] = useState(false)
   const [quickAddMode, setQuickAddMode] = useState(false)
-  const autoPostStarted = useRef(false)
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>([])
   const [retroactiveRule, setRetroactiveRule] = useState<CategoryRule | null>(null)
   const [bulkExpenseCategory, setBulkExpenseCategory] = useState('')
@@ -304,14 +289,10 @@ function App() {
 
   const { accounts, exchangeRates, transactions, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
 
+  const recurring = useRecurringTransactions({ accounts, recurringItems, loading, reload, setError })
+
   useEffect(() => { void reload() }, [reload])
   useEffect(() => { void categoryRuleRepo.findActive().then(setCategoryRules).catch(() => setError('Kategorilendirme kuralları okunamadı.')) }, [])
-
-  useEffect(() => {
-    if (loading || autoPostStarted.current) return
-    autoPostStarted.current = true
-    void processAutoPostRecurring()
-  }, [loading])
 
   useEffect(() => {
     if (!allocationRule) return
@@ -734,63 +715,6 @@ function App() {
     await obligationRepo.softDelete(id)
     await reload()
   }
-
-  async function saveRecurring(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError('')
-    try {
-      const selected = accounts.find(account => account.id === recurringAccount)
-      if (!selected || (selected.type === 'credit' && recurringKind !== 'expense')) throw new Error('Kredi kartı yalnızca tekrarlayan gider hesabı olabilir.')
-      const parsed = parseMoneyInput(recurringAmount, selected.openingBalance.currency)
-      if (parsed.minorUnits <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
-      const destination = recurringKind === 'transfer' ? accounts.find(account => account.id === recurringDestination) : null
-      if (recurringKind === 'transfer' && (!destination || destination.id === selected.id || destination.type === 'credit' || destination.openingBalance.currency !== parsed.currency)) throw new Error('Transfer için farklı, aynı para biriminde ve kredi kartı olmayan hedef hesap seç.')
-      const existing = recurringItems.find(item => item.id === editingRecurringId)
-      const start = new Date(recurringStartDate + 'T12:00:00')
-      if (Number.isNaN(start.getTime())) throw new Error('Başlangıç tarihi geçersiz.')
-      const item: RecurringTransaction = { ...(existing ?? newRecordMetadata()), title: recurringTitle.trim(), kind: recurringKind, amount: parsed, accountId: selected.id, destinationAccountId: destination?.id ?? null, categoryId: recurringKind === 'transfer' ? null : recurringCategory || null, frequency: recurringFrequency, interval: Number(recurringInterval), nextDueOn: existing ? existing.nextDueOn : recurringStartDate, anchorDay: existing ? existing.anchorDay : start.getDate(), anchorMonth: existing ? existing.anchorMonth : start.getMonth() + 1, endDate: recurringEndDate || null, status: existing?.status ?? 'active', autoPost: recurringAutoPost, note: null, updated_at: new Date().toISOString(), deleted_at: null }
-      await recurringRepo.save(item); setShowRecurringForm(false); setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringEndDate(''); await reload()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan kayıt kaydedilemedi.') }
-  }
-  function editRecurring(item: RecurringTransaction) {
-    setEditingRecurringId(item.id); setRecurringTitle(item.title); setRecurringAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ',')); setRecurringAccount(item.accountId); setRecurringKind(item.kind); setRecurringDestination(item.destinationAccountId ?? ''); setRecurringAutoPost(Boolean(item.autoPost)); setRecurringCategory(item.categoryId ?? ''); setRecurringFrequency(item.frequency); setRecurringInterval(String(item.interval)); setRecurringStartDate(item.nextDueOn); setRecurringEndDate(item.endDate ?? ''); setShowRecurringForm(true); setError('')
-  }
-  async function processAutoPostRecurring() {
-    const todayDate = localDateString()
-    let templates = await recurringRepo.findActive()
-    const due = getDueRecurringOccurrences(templates, todayDate, 3)
-    const dueTemplateIds = new Set(due.map(item => item.templateId))
-    for (const templateId of dueTemplateIds) {
-      let current = templates.find(item => item.id === templateId)
-      let count = 0
-      while (current && current.autoPost && current.status === 'active' && current.nextDueOn <= todayDate && count < 3) {
-        const transaction: FinancialTransaction = {
-          ...newRecordMetadata(), kind: current.kind, amount: current.amount, title: current.title,
-          categoryId: current.kind === 'transfer' ? null : current.categoryId,
-          accountId: current.accountId, destinationAccountId: current.destinationAccountId ?? null,
-          occurredAt: localDateNoonIso(current.nextDueOn), note: current.note,
-          recurringTemplateId: current.id, recurringOccurrenceDate: current.nextDueOn
-        }
-        try {
-          await recurringRepo.recordNextDue(current.id, transaction)
-          templates = await recurringRepo.findActive()
-          current = templates.find(item => item.id === templateId)
-          count += 1
-        } catch (cause) {
-          setError(cause instanceof Error ? cause.message : 'Otomatik tekrarlayan işlem oluşturulamadı.')
-          break
-        }
-      }
-    }
-    await reload()
-  }
-
-  async function recordRecurring(item: RecurringTransaction) {
-    try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: item.destinationAccountId ?? null, occurredAt: localDateNoonIso(item.nextDueOn), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan işlem oluşturulamadı.') }
-  }
-  async function skipRecurring(item: RecurringTransaction) { try { await recurringRepo.skipNextDue(item.id); await reload() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dönem atlanamadı.') } }
-  async function toggleRecurring(item: RecurringTransaction) { await recurringRepo.save({ ...item, status: item.status === 'active' ? 'paused' : 'active', updated_at: new Date().toISOString() }); await reload() }
-  async function deleteRecurring(id: string) { await recurringRepo.softDelete(id); await reload() }
 
   async function saveCategoryAutomationRule() {
     if (!entryTitle.trim() || !entryCategory || entryKind === 'transfer') return
@@ -1262,53 +1186,39 @@ function App() {
             dueRecurringItems={dueRecurringItems}
             forecastCount={forecastRows.length}
             forecastTotals={forecastTotals}
-            showForm={showRecurringForm}
-            editingId={editingRecurringId}
-            title={recurringTitle}
-            amount={recurringAmount}
-            accountId={recurringAccount}
-            kind={recurringKind}
-            destinationAccountId={recurringDestination}
-            autoPost={recurringAutoPost}
-            categoryId={recurringCategory}
-            frequency={recurringFrequency}
-            interval={recurringInterval}
-            startDate={recurringStartDate}
-            endDate={recurringEndDate}
-            onAdd={() => {
-              setEditingRecurringId(null)
-              setRecurringTitle('')
-              setRecurringAmount('')
-              setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? '')
-              setRecurringDestination('')
-              setRecurringAutoPost(false)
-              setRecurringKind('expense')
-              setRecurringCategory('')
-              setRecurringFrequency('monthly')
-              setRecurringInterval('1')
-              setRecurringStartDate(localDateString())
-              setRecurringEndDate('')
-              setShowRecurringForm(value => !value)
-            }}
-            onCloseForm={() => { setShowRecurringForm(false); setEditingRecurringId(null) }}
-            onSubmit={saveRecurring}
-            onTitleChange={setRecurringTitle}
-            onAmountChange={setRecurringAmount}
-            onAccountChange={setRecurringAccount}
-            onKindChange={value => { setRecurringKind(value); setRecurringCategory('') }}
-            onDestinationChange={setRecurringDestination}
-            onAutoPostChange={setRecurringAutoPost}
-            onCategoryChange={setRecurringCategory}
-            onFrequencyChange={setRecurringFrequency}
-            onIntervalChange={setRecurringInterval}
-            onStartDateChange={setRecurringStartDate}
-            onEndDateChange={setRecurringEndDate}
-            onRecordAllDue={async () => { for (const item of dueRecurringItems) await recordRecurring(item) }}
-            onRecord={item => void recordRecurring(item)}
-            onSkip={item => void skipRecurring(item)}
-            onEdit={editRecurring}
-            onToggle={item => void toggleRecurring(item)}
-            onDelete={id => void deleteRecurring(id)}
+            showForm={recurring.showForm}
+            editingId={recurring.editingId}
+            title={recurring.title}
+            amount={recurring.amount}
+            accountId={recurring.accountId}
+            kind={recurring.kind}
+            destinationAccountId={recurring.destinationAccountId}
+            autoPost={recurring.autoPost}
+            categoryId={recurring.categoryId}
+            frequency={recurring.frequency}
+            interval={recurring.interval}
+            startDate={recurring.startDate}
+            endDate={recurring.endDate}
+            onAdd={recurring.openNewForm}
+            onCloseForm={recurring.closeForm}
+            onSubmit={recurring.save}
+            onTitleChange={recurring.setTitle}
+            onAmountChange={recurring.setAmount}
+            onAccountChange={recurring.setAccountId}
+            onKindChange={recurring.setKind}
+            onDestinationChange={recurring.setDestinationAccountId}
+            onAutoPostChange={recurring.setAutoPost}
+            onCategoryChange={recurring.setCategoryId}
+            onFrequencyChange={recurring.setFrequency}
+            onIntervalChange={recurring.setInterval}
+            onStartDateChange={recurring.setStartDate}
+            onEndDateChange={recurring.setEndDate}
+            onRecordAllDue={() => void recurring.recordAllDue(dueRecurringItems)}
+            onRecord={item => void recurring.record(item)}
+            onSkip={item => void recurring.skip(item)}
+            onEdit={recurring.edit}
+            onToggle={item => void recurring.toggle(item)}
+            onDelete={id => void recurring.remove(id)}
           />}
 
           {tab === 'obligations' && !loading && <ObligationsPanel
