@@ -430,3 +430,14 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 
 
 **Verification note:** The latest code in this batch is committed through `45022cf92688b622003b8539d4c80f9e7760d4aa`. GitHub Actions test/build and PWA deployment runs were created for that commit but were still queued at the time of this checkpoint; do not mark CI or deployment as passed until those runs complete.
+
+
+## Implementation checkpoint — remaining app-shell UI extraction — 2026-12-10
+
+- [x] Extract the overview dashboard page into `src/features/dashboard/OverviewPanel.tsx`; keep dashboard metrics and ledger actions in the app shell.
+- [x] Extract the income-allocation suggestion dialog into `src/features/allocation/IncomeAllocationPrompt.tsx`; preserve obligation-first allocation preview and user-confirmed execution.
+- [x] Remove dashboard-only imports and the obsolete app-shell empty-state helper after extraction.
+- [x] Keep route composition, navigation, persistent form state, repositories, and financial actions in `App.tsx`.
+- [ ] Verify the latest combined extraction and type-fix commit through GitHub Actions; an earlier intermediate commit passed all 232 tests but failed TypeScript build due to extraction wiring errors.
+- [ ] Verify the latest PWA deployment after CI passes.
+- [ ] Continue with statement-specific actual minimum-payment entry and explicit card-statement payment reconciliation; do not treat ledger-derived statement history or percentage estimates as bank-confirmed statement data.
