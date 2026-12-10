@@ -84,6 +84,7 @@ function App() {
   const [rateValue, setRateValue] = useState('')
   const [rateEffectiveAt, setRateEffectiveAt] = useState(localDateTimeString())
   const [rateSourceLabel, setRateSourceLabel] = useState('Manuel giriş')
+  const [incomeAllocationPrompt, setIncomeAllocationPrompt] = useState<FinancialTransaction | null>(null)
   const [allocationAmount, setAllocationAmount] = useState('')
   const [allocationSourceAccount, setAllocationSourceAccount] = useState('')
   const [allocationEmergencyGoal, setAllocationEmergencyGoal] = useState('')
@@ -502,6 +503,36 @@ function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dağılım kuralı kaydedilemedi.') }
   }
 
+  async function applyIncomeAllocationPrompt() {
+    const income = incomeAllocationPrompt
+    if (!income) return
+    try {
+      const due = obligations.filter(item => item.status === 'pending' && item.deleted_at === null && item.amount.currency === income.amount.currency && item.dueOn >= localDateString() && item.dueOn.slice(0, 7) === localMonthKey())
+      const split = calculateIncomeAllocation(income.amount, due.map(item => item.amount), allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
+      const source = accounts.find(item => item.id === income.accountId && item.type !== 'credit')
+      if (!source) throw new Error('Gelirin kaydedildiği kaynak hesap artık kullanılamıyor.')
+      const transfers: FinancialTransaction[] = []
+      if (split.emergency.minorUnits > 0) {
+        const goal = capitalGoals.find(item => item.id === allocationEmergencyGoal && item.kind === 'emergency')
+        const destination = goal ? accounts.find(item => item.id === goal.accountId && item.type !== 'credit' && item.openingBalance.currency === income.amount.currency) : undefined
+        if (!destination) throw new Error('Acil durum payı için geçerli bir hedef hesap seç.')
+        transfers.push({ ...newRecordMetadata(), kind: 'transfer', amount: split.emergency, title: 'Gelir dağılımı · Acil durum', categoryId: null, accountId: source.id, destinationAccountId: destination.id, occurredAt: localDateNoonIso(localDateString()), note: 'Gelir sonrası dağılım önerisi kullanıcı onayıyla uygulandı.' })
+      }
+      if (split.investment.minorUnits > 0) {
+        const goal = capitalGoals.find(item => item.id === allocationInvestmentGoal && item.kind === 'investment')
+        const destination = goal ? accounts.find(item => item.id === goal.accountId && item.type !== 'credit' && item.openingBalance.currency === income.amount.currency) : undefined
+        if (!destination) throw new Error('Yatırım payı için geçerli bir hedef hesap seç.')
+        transfers.push({ ...newRecordMetadata(), kind: 'transfer', amount: split.investment, title: 'Gelir dağılımı · Yatırım', categoryId: null, accountId: source.id, destinationAccountId: destination.id, occurredAt: localDateNoonIso(localDateString()), note: 'Gelir sonrası dağılım önerisi kullanıcı onayıyla uygulandı.' })
+      }
+      if (transfers.some(item => item.destinationAccountId === source.id)) throw new Error('Kaynak hesap hedef hesapla aynı olamaz.')
+      if (transfers.length) await transactionRepo.saveTransfers(transfers)
+      setIncomeAllocationPrompt(null)
+      await reload()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gelir dağılımı uygulanamadı.')
+    }
+  }
+
   async function executeAllocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -712,6 +743,10 @@ function App() {
         ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
       }
       await transactionRepo.save(transaction)
+      if (!existing && transaction.kind === 'income' && transaction.amount.currency === 'TRY' && selected.type !== 'credit') {
+        setIncomeAllocationPrompt(transaction)
+        setAllocationSourceAccount(selected.id)
+      }
       setEntryTitle('')
       setEntryAmount('')
       setEntryDestination('')
@@ -1243,7 +1278,28 @@ function App() {
             </>
           })()}
 
-          <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
+          {incomeAllocationPrompt && <div className="modal-backdrop" role="presentation">
+            <section className="income-allocation-sheet" role="dialog" aria-modal="true" aria-labelledby="income-allocation-title">
+              <div className="form-heading"><div><h3 id="income-allocation-title">Gelir dağılımı önerisi</h3><p>{incomeAllocationPrompt.title} · {formatMoney(incomeAllocationPrompt.amount)}</p></div><button type="button" className="icon-button" onClick={() => setIncomeAllocationPrompt(null)}><X size={17}/></button></div>
+              {(() => {
+                const due = obligations.filter(item => item.status === 'pending' && item.deleted_at === null && item.amount.currency === incomeAllocationPrompt.amount.currency && item.dueOn >= localDateString() && item.dueOn.slice(0, 7) === localMonthKey())
+                const split = calculateIncomeAllocation(incomeAllocationPrompt.amount, due.map(item => item.amount), allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
+                return <>
+                  <div className="allocation-results">
+                    <article className="allocation-result"><span>Ödemelere ayrılan</span><b>{formatMoney(split.obligationsReserved)}</b></article>
+                    <article className="allocation-result"><span>Harcama için kalan</span><b>{formatMoney(split.spending)}</b></article>
+                    <article className="allocation-result"><span>Acil durum</span><b>{formatMoney(split.emergency)}</b></article>
+                    <article className="allocation-result"><span>Yatırım</span><b>{formatMoney(split.investment)}</b></article>
+                  </div>
+                  {split.emergency.minorUnits > 0 && <label>Acil durum hedefi<select value={allocationEmergencyGoal} onChange={event => setAllocationEmergencyGoal(event.target.value)}><option value="">Hedef seç</option>{capitalGoals.filter(goal => goal.kind === 'emergency').map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>}
+                  {split.investment.minorUnits > 0 && <label>Yatırım hedefi<select value={allocationInvestmentGoal} onChange={event => setAllocationInvestmentGoal(event.target.value)}><option value="">Hedef seç</option>{capitalGoals.filter(goal => goal.kind === 'investment').map(goal => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label>}
+                  <p className="field-hint">Bu yalnızca öneridir. Onaylarsan seçtiğin hedeflere transfer kayıtları tek bir atomik işlemle eklenir. Bankaya para gönderilmez.</p>
+                  <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setIncomeAllocationPrompt(null)}>Şimdi değil</button><button type="button" className="primary-button" onClick={() => void applyIncomeAllocationPrompt()}>Öneriyi uygula</button></div>
+                </>
+              })()}
+            </section>
+          </div>}
+\n          <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
       </section>
     </main>
