@@ -25,7 +25,9 @@ This repository now contains the first server-side sync migration. The applicati
 
 ## Automated database tests
 
-A pgTAP test file is included at `supabase/tests/compound_sync_rls.test.sql`. With the Supabase CLI and local Docker stack available, run `supabase start` followed by `supabase test db`. It checks owner isolation, same-UUID separation across users, exact retry behavior, idempotency-key misuse, and rejection of direct client inserts. The test file is committed but has not yet been executed against a local or hosted Supabase instance.
+A pgTAP test file is included at `supabase/tests/compound_sync_rls.test.sql`. Run `supabase start` followed by `supabase test db` locally. The test checks owner isolation, same-UUID separation across users, exact retry behavior, idempotency-key misuse, optimistic concurrency, tombstone retention, and rejection of direct client inserts.
+
+GitHub Actions now runs the database suite through `.github/workflows/supabase-db-test.yml` whenever Supabase files change, on pull requests touching those files, and on manual dispatch. The workflow initializes a temporary local Supabase configuration and starts the database stack; it does not connect to or modify a hosted project. A successful workflow run is required before changing the migration or enabling client sync.
 
 ## Required verification before connecting real financial data
 
