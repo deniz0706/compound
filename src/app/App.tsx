@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { buildCategoryLearningMap, suggestCategory } from '../domain/categorization'
+import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from '../domain/categorization'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu, Coins } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
@@ -19,6 +19,7 @@ import { calculateBudgetSpent } from '../domain/budget'
 import type { FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
+import { IndexedDbCategoryRuleRepository } from '../infrastructure/database/category-rule-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { useCategories } from '../features/categories/useCategories'
 import { CategoryPicker } from '../features/categories/CategoryPicker'
@@ -62,6 +63,7 @@ const accountTypes: { value: AccountType; label: string }[] = [
 
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
+const categoryRuleRepo = new IndexedDbCategoryRuleRepository()
 const budgetRepo = new IndexedDbBudgetRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
@@ -134,6 +136,8 @@ function App() {
   const [showTransactionForm, setShowTransactionForm] = useState(false)
   const [quickAddMode, setQuickAddMode] = useState(false)
   const autoPostStarted = useRef(false)
+  const [categoryRules, setCategoryRules] = useState<CategoryRule[]>([])
+  const [retroactiveRule, setRetroactiveRule] = useState<CategoryRule | null>(null)
   const [bulkExpenseCategory, setBulkExpenseCategory] = useState('')
   const [bulkIncomeCategory, setBulkIncomeCategory] = useState('')
   const [entryKind, setEntryKind] = useState<EntryKind>('expense')
@@ -257,6 +261,7 @@ function App() {
   const { accounts, exchangeRates, transactions, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
 
   useEffect(() => { void reload() }, [reload])
+  useEffect(() => { void categoryRuleRepo.findActive().then(setCategoryRules).catch(() => setError('Kategorilendirme kuralları okunamadı.')) }, [])
 
   useEffect(() => {
     if (loading || autoPostStarted.current) return
@@ -278,7 +283,9 @@ function App() {
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
   const learnedCategoryMap = buildCategoryLearningMap(transactions)
-  const categorySuggestion = entryKind === 'transfer' ? null : suggestCategory(entryTitle, { kind: entryKind, accountId: entryAccount }, learnedCategoryMap)
+  const ruleSuggestion = entryKind === 'transfer' ? null : matchCategoryRule(entryTitle, { kind: entryKind, accountId: entryAccount }, categoryRules)
+  const categorySuggestion = ruleSuggestion ?? (entryKind === 'transfer' ? null : suggestCategory(entryTitle, { kind: entryKind, accountId: entryAccount }, learnedCategoryMap))
+  const retroactiveMatches = retroactiveRule ? transactions.filter(item => item.kind === retroactiveRule.kind && item.categoryId === null && matchCategoryRule(item.title, { kind: item.kind, accountId: item.accountId, amountMinorUnits: item.amount.minorUnits }, [retroactiveRule]) !== null) : []
   const unassignedExpenses = transactions.filter(item => item.kind === 'expense' && item.categoryId === null)
   const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
   const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
@@ -707,6 +714,26 @@ function App() {
   async function toggleRecurring(item: RecurringTransaction) { await recurringRepo.save({ ...item, status: item.status === 'active' ? 'paused' : 'active', updated_at: new Date().toISOString() }); await reload() }
   async function deleteRecurring(id: string) { await recurringRepo.softDelete(id); await reload() }
 
+  async function saveCategoryAutomationRule() {
+    if (!entryTitle.trim() || !entryCategory || entryKind === 'transfer') return
+    try {
+      const rule: CategoryRule = { id: crypto.randomUUID(), pattern: normalizeTitle(entryTitle), matchType: 'contains', kind: entryKind, categoryId: entryCategory, priority: 100, enabled: true, hitCount: 0 }
+      await categoryRuleRepo.save(rule)
+      setCategoryRules(await categoryRuleRepo.findActive())
+      setRetroactiveRule(rule)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Kural kaydedilemedi.') }
+  }
+
+  async function applyRetroactiveRule() {
+    if (!retroactiveRule || !retroactiveMatches.length) return
+    try {
+      await transactionRepo.saveMany(retroactiveMatches.map(item => ({ ...item, categoryId: retroactiveRule.categoryId, updated_at: new Date().toISOString() })))
+      await categoryRuleRepo.save({ ...retroactiveRule, hitCount: retroactiveRule.hitCount + retroactiveMatches.length })
+      setRetroactiveRule(null)
+      await reload()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Geçmiş işlemlere kural uygulanamadı.') }
+  }
+
   async function applyBulkCategory(items: FinancialTransaction[], categoryId: string) {
     try {
       const now = new Date().toISOString()
@@ -947,7 +974,7 @@ function App() {
               {quickAddMode && !editingTransactionId ? <div className="quick-add-heading"><span>Hızlı ekle · son kullanılan hesap ve bugün seçili</span><button type="button" className="text-button" onClick={() => setQuickAddMode(false)}>Tam forma geç</button></div> : <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => { setEntryKind('expense'); setEntryCategory('') }}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => { setEntryKind('income'); setEntryCategory('') }}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => { setEntryKind('transfer'); setEntryCategory('') }}><ArrowLeftRight size={16} /> Transfer</button></div>}
               <label>İşlem adı<input list="transaction-title-suggestions" value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /><datalist id="transaction-title-suggestions">{recentTitles.map(title => <option key={title} value={title}/>)}</datalist></label>
               <div className="form-row"><label>Tutar<input inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></label>{!quickAddMode && <label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.openingBalance.currency})</option>)}</select></label>}</div>
-              {entryKind !== 'transfer' && <><label>Kategori<CategoryPicker categories={customCategories} kind={entryKind} value={entryCategory} onChange={setEntryCategory} allowNone /></label>{categorySuggestion && categorySuggestion.categoryId !== entryCategory && <button type="button" className="category-suggestion" onClick={() => setEntryCategory(categorySuggestion.categoryId)}>Öneriyi uygula: {customCategories.find(item => item.id === categorySuggestion.categoryId)?.name ?? 'Kategori'} · %{Math.round(categorySuggestion.confidence * 100)}<small>{categorySuggestion.reason}</small></button>}</>}
+              {entryKind !== 'transfer' && <><label>Kategori<CategoryPicker categories={customCategories} kind={entryKind} value={entryCategory} onChange={setEntryCategory} allowNone /></label>{categorySuggestion && categorySuggestion.categoryId !== entryCategory && <button type="button" className="category-suggestion" onClick={() => setEntryCategory(categorySuggestion.categoryId)}>Öneriyi uygula: {customCategories.find(item => item.id === categorySuggestion.categoryId)?.name ?? 'Kategori'} · %{Math.round(categorySuggestion.confidence * 100)}<small>{categorySuggestion.reason}</small></button>}{categorySuggestion && entryCategory && <button type="button" className="text-button" onClick={() => void saveCategoryAutomationRule()}>Bunu hep uygula</button>}</>}
               {quickAddMode && !editingTransactionId && <button type="button" className="text-button" onClick={() => { const last = transactions[0]; if (!last) return; setEntryTitle(last.title); setEntryAmount(String(last.amount.minorUnits / (10 ** getCurrencyFractionDigits(last.amount.currency))).replace('.', ',')); setEntryAccount(last.accountId); setEntryKind(last.kind === 'transfer' ? 'expense' : last.kind); setEntryCategory(last.categoryId ?? '') }}>Son işlemi tekrar ekle</button>}
               {entryKind === 'expense' && accounts.find(account => account.id === entryAccount)?.type === 'credit' && <div className="installment-entry"><label className="check-label"><input type="checkbox" checked={installmentEnabled || Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} disabled={Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} onChange={event => setInstallmentEnabled(event.target.checked)} /> Taksitli alışveriş</label>{installmentEnabled && !editingTransactionId && <div className="form-row"><label>Taksit sayısı<select value={installmentCount} onChange={event => setInstallmentCount(event.target.value)}>{Array.from({ length: 35 }, (_, index) => index + 2).map(count => <option key={count} value={count}>{count} taksit</option>)}</select></label><label>İlk taksit tarihi<input type="date" value={installmentFirstDueOn} onChange={event => setInstallmentFirstDueOn(event.target.value)} required /></label></div>}{editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan && <p className="field-hint">Bu alışverişin taksit planı mevcut. Planı ödeme takviminden takip et.</p>}<p className="field-hint">Alışverişin tamamı kart borcuna bir kez eklenir. Kart ödemesini ayrıca banka → kart transferi olarak kaydet.</p></div>}
               {!quickAddMode && entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
@@ -960,6 +987,7 @@ function App() {
               {unassignedExpenses.length > 0 && <div className="unassigned-row"><span>Gider · {unassignedExpenses.length} işlem</span><select value={bulkExpenseCategory} onChange={event => setBulkExpenseCategory(event.target.value)}><option value="">Gider kategorisi seç</option>{customCategories.filter(item => item.kind === 'expense' && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="secondary-button" disabled={!bulkExpenseCategory} onClick={() => void applyBulkCategory(unassignedExpenses, bulkExpenseCategory)}>Uygula</button></div>}
               {unassignedIncomes.length > 0 && <div className="unassigned-row"><span>Gelir · {unassignedIncomes.length} işlem</span><select value={bulkIncomeCategory} onChange={event => setBulkIncomeCategory(event.target.value)}><option value="">Gelir kategorisi seç</option>{customCategories.filter(item => item.kind === 'income' && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="secondary-button" disabled={!bulkIncomeCategory} onClick={() => void applyBulkCategory(unassignedIncomes, bulkIncomeCategory)}>Uygula</button></div>}
             </section>}
+            {retroactiveRule && <section className="retroactive-rule-panel"><div><b>Geçmişe dönük kural önizlemesi</b><span>“{retroactiveRule.pattern}” ifadesiyle eşleşen {retroactiveMatches.length} kategorisiz {retroactiveRule.kind === 'expense' ? 'gider' : 'gelir'} bulundu. Mevcut kategorili işlemler değiştirilmez.</span></div><div className="form-actions"><button className="secondary-button" onClick={() => setRetroactiveRule(null)}>Vazgeç</button><button className="primary-button" disabled={!retroactiveMatches.length} onClick={() => void applyRetroactiveRule()}>Eşleşenleri kategorilendir</button></div></section>}
             <CategoryManager
               categories={customCategories}
               showForm={showCategoryForm}
