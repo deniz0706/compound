@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb'
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { FinancialAccount } from '../../domain/account'
 import type { CategoryBudget } from '../../domain/budget'
@@ -33,10 +33,10 @@ const databasePromises = new Map<string, Promise<IDBPDatabase<CompoundDB>>>()
 type LegacyCategory = Record<string, unknown> & { id: string; name: string; kind: 'income' | 'expense'; created_at: string; updated_at: string; deleted_at: string | null; owner_id: string | null }
 
 async function migrateLegacyCategoryReferences(
-  transaction: IDBPTransaction<CompoundDB, Array<keyof CompoundDB>, 'versionchange'>
+  transaction: IDBPTransaction<CompoundDB, Array<StoreNames<CompoundDB>>, 'versionchange'>
 ): Promise<void> {
   const categoryStore = transaction.objectStore('categories')
-  const categories = await categoryStore.getAll() as LegacyCategory[]
+  const categories = await categoryStore.getAll() as unknown as LegacyCategory[]
   const now = new Date().toISOString()
   const migrated = categories.map(category => ({
     ...category,
@@ -82,7 +82,7 @@ async function migrateLegacyCategoryReferences(
     const store = transaction.objectStore(storeName)
     const rows = await store.getAll()
     for (const row of rows) {
-      const kind = storeName === 'budgets' ? 'expense' : row.kind === 'income' ? 'income' : 'expense'
+      const kind = storeName === 'budgets' ? 'expense' : ('kind' in row && row.kind === 'income' ? 'income' : 'expense')
       if (row.categoryId !== null && row.categoryId !== undefined) {
         row.categoryId = await resolve(row.categoryId, kind)
         await store.put(row)
@@ -119,11 +119,12 @@ async function migrateLegacyCategoryReferences(
     const entries = await conflicts.getAll()
     for (const conflict of entries) {
       for (const side of ['local', 'remote'] as const) {
-        const snapshot = conflict[side]
+        const mutableConflict = conflict as unknown as Record<string, unknown>
+        const snapshot = mutableConflict[side]
         if (!snapshot || typeof snapshot !== 'object') continue
-        const record = snapshot as unknown as Record<string, unknown>
+        const record = snapshot as Record<string, unknown>
         if (conflict.recordType === 'categories') {
-          conflict[side] = {
+          mutableConflict[side] = {
             ...record,
             parentId: typeof record.parentId === 'string' ? record.parentId : null,
             color: typeof record.color === 'string' ? record.color : '#9299A3',
@@ -132,11 +133,11 @@ async function migrateLegacyCategoryReferences(
             archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : typeof record.deleted_at === 'string' ? record.deleted_at : null,
             deleted_at: null,
             isSystem: record.isSystem === true
-          } as typeof conflict[typeof side]
+          }
         } else if (conflict.recordType === 'transactions' || conflict.recordType === 'budgets' || conflict.recordType === 'recurringTransactions') {
           const kind = conflict.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
           if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = await resolve(record.categoryId, kind)
-          conflict[side] = record as typeof conflict[typeof side]
+          mutableConflict[side] = record
         }
       }
       await conflicts.put(conflict)
