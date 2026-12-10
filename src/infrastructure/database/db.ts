@@ -123,6 +123,39 @@ function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
         cursor.continue()
       }
     }
+
+    if (transaction.objectStoreNames.contains('syncConflicts')) {
+      const conflicts = transaction.objectStore('syncConflicts')
+      const cursorRequest = conflicts.openCursor()
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result
+        if (!cursor) return
+        const conflict = cursor.value as Record<string, unknown>
+        for (const side of ['local', 'remote']) {
+          const snapshot = conflict[side]
+          if (!snapshot || typeof snapshot !== 'object') continue
+          const record = snapshot as Record<string, unknown>
+          if (conflict.recordType === 'categories') {
+            conflict[side] = {
+              ...record,
+              parentId: typeof record.parentId === 'string' ? record.parentId : null,
+              color: typeof record.color === 'string' ? record.color : '#9299A3',
+              icon: typeof record.icon === 'string' ? record.icon : 'shapes',
+              sortOrder: Number.isSafeInteger(record.sortOrder) ? Number(record.sortOrder) : 100,
+              archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : typeof record.deleted_at === 'string' ? record.deleted_at : null,
+              deleted_at: null,
+              isSystem: record.isSystem === true
+            }
+          } else if (conflict.recordType === 'transactions' || conflict.recordType === 'budgets' || conflict.recordType === 'recurringTransactions') {
+            const kind = conflict.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
+            if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = resolve(record.categoryId, kind)
+            conflict[side] = record
+          }
+        }
+        cursor.update(conflict)
+        cursor.continue()
+      }
+    }
   }
 }
 
