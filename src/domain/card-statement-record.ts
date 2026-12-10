@@ -66,3 +66,7 @@ export function getCardStatementPaidMinorUnits(statement: CardStatementRecord): 
 export function getCardStatementRemainingMinorUnits(statement: CardStatementRecord): number {
   return Math.max(0, statement.statementBalanceMinorUnits - getCardStatementPaidMinorUnits(statement))
 }
+
+export function getCardStatementMinimumDueRemainingMinorUnits(statement: CardStatementRecord): number {
+  return Math.max(0, statement.actualMinimumPaymentMinorUnits - getCardStatementPaidMinorUnits(statement))
+}
