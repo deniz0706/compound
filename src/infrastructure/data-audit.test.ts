@@ -63,6 +63,19 @@ describe('auditLocalData', () => {
     expect(report.issues.some(issue => issue.code === 'account-currency-mismatch')).toBe(true)
   })
 
+  it('detects duplicate active monthly budgets for the same category', async () => {
+    const db = await getDatabase()
+    const budget = {
+      ...metadata, id: 'budget-one', categoryId: 'Market',
+      amount: { minorUnits: 50000, currency: 'TRY' }, period: 'monthly' as const,
+      startsOn: '2026-12-01'
+    }
+    await db.put('budgets', budget)
+    await db.put('budgets', { ...budget, id: 'budget-two', amount: { minorUnits: 75000, currency: 'TRY' }, startsOn: '2026-12-15' })
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'duplicate-monthly-budget' && issue.store === 'budgets')).toBe(true)
+  })
+
   it('detects duplicate recurring occurrences and duplicate exchange snapshots', async () => {
     const db = await getDatabase()
     const recurringBase = {
