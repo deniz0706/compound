@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from './categorization'
+import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, validateCategoryRule, type CategoryRule } from './categorization'
 import { createMoney } from './money'
 import type { FinancialTransaction } from './transaction'
 
@@ -13,6 +13,12 @@ function tx(id: string, title: string, categoryId: string | null, accountId = 'a
 const rule: CategoryRule = { id: 'r1', pattern: 'migros', matchType: 'contains', kind: 'expense', categoryId: 'market', priority: 10, enabled: true, hitCount: 0 }
 
 describe('transaction categorization', () => {
+  it('validates bounded deterministic rules without accepting regular expressions', () => {
+    expect(() => validateCategoryRule(rule)).not.toThrow()
+    expect(() => validateCategoryRule({ ...rule, pattern: '   ' })).toThrow()
+    expect(() => validateCategoryRule({ ...rule, amountRange: { minMinorUnits: 20, maxMinorUnits: 10 } })).toThrow()
+    expect(() => validateCategoryRule({ ...rule, matchType: 'regex' as never })).toThrow()
+  })
   it('normalizes Turkish characters and removes POS/reference noise', () => {
     expect(normalizeTitle('ŞOK MARKET POS 123456 REF: AB-9988 * 12,50 TL')).toBe('sok market tl')
   })
