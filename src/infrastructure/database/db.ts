@@ -52,6 +52,16 @@ interface CompoundDB extends DBSchema {
     value: ExchangeRate
     indexes: { 'by-effective-at': string; 'by-pair': [string, string] }
   }
+  syncOutbox: {
+    key: string
+    value: SyncOutboxEntry
+    indexes: { 'by-created-at': string; 'by-record-id': string }
+  }
+  syncConflicts: {
+    key: string
+    value: SyncConflictEntry
+    indexes: { 'by-detected-at': string; 'by-record-id': string }
+  }
 }
 
 const DATABASE_NAME = 'compound-local'
@@ -96,6 +106,14 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
           const exchangeRates = database.createObjectStore('exchangeRates', { keyPath: 'id' })
           exchangeRates.createIndex('by-effective-at', 'effectiveAt')
           exchangeRates.createIndex('by-pair', ['baseCurrency', 'quoteCurrency'])
+        }
+        if (oldVersion < 10) {
+          const outbox = database.createObjectStore('syncOutbox', { keyPath: 'operationId' })
+          outbox.createIndex('by-created-at', 'createdAt')
+          outbox.createIndex('by-record-id', 'recordId')
+          const conflicts = database.createObjectStore('syncConflicts', { keyPath: 'conflictId' })
+          conflicts.createIndex('by-detected-at', 'detectedAt')
+          conflicts.createIndex('by-record-id', 'recordId')
         }
         if (oldVersion < 5) {
           const obligations = database.createObjectStore('obligations', { keyPath: 'id' })
