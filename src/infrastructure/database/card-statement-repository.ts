@@ -34,7 +34,8 @@ export class IndexedDbCardStatementRepository {
     const transactionStore = tx.objectStore('transactions')
     for (const payment of statement.payments) {
       const ledger = await transactionStore.get(payment.transactionId)
-      if (!ledger || ledger.deleted_at !== null || ledger.kind !== 'transfer' ||
+      const source = ledger ? await tx.objectStore('accounts').get(ledger.accountId) : undefined
+      if (!ledger || ledger.deleted_at !== null || ledger.kind !== 'transfer' || !source || source.deleted_at !== null || source.archivedAt != null || source.type === 'credit' ||
           ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency ||
           ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt ||
           localDateString(new Date(ledger.occurredAt)) < statement.closingDate) {
