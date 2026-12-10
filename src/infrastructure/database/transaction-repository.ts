@@ -21,6 +21,13 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     const source = await accounts.get(transaction.accountId)
     if (!source || source.deleted_at !== null || source.archivedAt != null) throw new TypeError('İşlem hesabı bulunamadı veya arşivlenmiş.')
     if (source.openingBalance.currency !== transaction.amount.currency) throw new TypeError('İşlem ve hesap para birimleri eşleşmiyor.')
+    if (transaction.splits) {
+      for (const split of transaction.splits) {
+        if (!split.categoryId) continue
+        const category = await tx.objectStore('categories').get(split.categoryId)
+        if (!category || category.deleted_at !== null || category.kind !== transaction.kind) throw new TypeError('Bölünmüş işlem kategorisi bulunamadı veya türü eşleşmiyor.')
+      }
+    }
     if (transaction.categoryId) {
       const category = await tx.objectStore('categories').get(transaction.categoryId)
       if (!category || category.deleted_at !== null || category.kind !== (transaction.kind === 'income' ? 'income' : 'expense')) throw new TypeError('İşlem kategorisi bulunamadı veya işlem türüyle eşleşmiyor.')
@@ -75,6 +82,13 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
       for (const item of items) {
         const account = await accounts.get(item.accountId)
         if (!account || account.deleted_at !== null || account.archivedAt != null || account.openingBalance.currency !== item.amount.currency) throw new TypeError('İşlem hesabı bulunamadı, arşivlenmiş veya para birimi eşleşmiyor.')
+        if (item.splits) {
+          for (const split of item.splits) {
+            if (!split.categoryId) continue
+            const category = await categories.get(split.categoryId)
+            if (!category || category.deleted_at !== null || category.kind !== item.kind) throw new TypeError('Bölünmüş işlem kategorisi bulunamadı veya türü eşleşmiyor.')
+          }
+        }
         if (item.categoryId) {
           const category = await categories.get(item.categoryId)
           if (!category || category.deleted_at !== null || category.kind !== (item.kind === 'income' ? 'income' : 'expense')) throw new TypeError('İşlem kategorisi bulunamadı veya türü eşleşmiyor.')
