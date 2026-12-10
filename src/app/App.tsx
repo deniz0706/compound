@@ -1448,6 +1448,10 @@ function App() {
             localRemindersEnabled={localRemindersEnabled}
             isNativePlatform={Capacitor.isNativePlatform()}
             onToggleReminders={() => void (localRemindersEnabled ? disableLocalReminders() : enableLocalReminders())}
+            reminderDaysBefore={reminderDaysBefore}
+            reminderTime={reminderTime}
+            onReminderDaysBeforeChange={updateReminderDaysBefore}
+            onReminderTimeChange={updateReminderTime}
             backupBusy={backupBusy}
             onDownloadBackup={() => void downloadBackup()}
             auditBusy={auditBusy}
