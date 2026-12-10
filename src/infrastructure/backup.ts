@@ -203,6 +203,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     validateMoney(row.amount, 'İşlem')
     validateTransaction(row)
     if (row.categoryId) { const category = categoryMap.get(row.categoryId); if (!category || category.kind !== (row.kind === 'income' ? 'income' : 'expense')) throw new TypeError('İşlem kategorisi yedekte bulunamadı veya türü uyuşmuyor.') }
+    for (const split of row.splits ?? []) { if (split.categoryId) { const category = categoryMap.get(split.categoryId); if (!category || category.kind !== row.kind) throw new TypeError('Bölünmüş işlem kategorisi yedekte bulunamadı veya türü uyuşmuyor.') } }
     const source = accountMap.get(row.accountId)
     if (!source || source.openingBalance.currency !== row.amount.currency) throw new TypeError('İşlem hesabı bulunamadı veya para birimi uyuşmuyor.')
     if (row.kind === 'transfer') {
