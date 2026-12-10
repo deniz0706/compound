@@ -16,7 +16,7 @@ export class IndexedDbRecurringTransactionRepository {
     if (account.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring currency must match account currency.')
     if (item.kind === 'transfer') {
       const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)
-      if (!destination || destination.deleted_at !== null || destination.type === 'credit' || destination.openingBalance.currency !== item.amount.currency) {
+      if (!destination || destination.deleted_at !== null || destination.archivedAt != null || destination.type === 'credit' || destination.openingBalance.currency !== item.amount.currency) {
         throw new TypeError('Recurring transfer destination must be an active same-currency non-credit account.')
       }
     }
@@ -48,7 +48,7 @@ export class IndexedDbRecurringTransactionRepository {
     if (!item || item.deleted_at !== null || item.status !== 'active') throw new TypeError('Recurring template is not active.')
     if (transaction.recurringTemplateId !== id || transaction.recurringOccurrenceDate !== item.nextDueOn) throw new TypeError('Occurrence does not match the next due date.')
     const source = await tx.objectStore('accounts').get(item.accountId)
-    if (!source || source.deleted_at !== null || source.openingBalance.currency !== item.amount.currency || (source.type === 'credit' && item.kind !== 'expense')) throw new TypeError('Recurring source account is invalid.')
+    if (!source || source.deleted_at !== null || source.archivedAt != null || source.openingBalance.currency !== item.amount.currency || (source.type === 'credit' && item.kind !== 'expense')) throw new TypeError('Recurring source account is invalid.')
     if (item.kind === 'transfer') {
       const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)
       if (!destination || destination.deleted_at !== null || destination.type === 'credit' || destination.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring transfer destination is invalid.')
