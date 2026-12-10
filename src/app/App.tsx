@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useRef, useMemo, type ChangeEvent, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
@@ -7,12 +7,12 @@ import { ArrowLeftRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashb
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
-import { calculateAccountBalance, type FinancialAccount, type AccountType } from '../domain/account'
+import { type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { getDueRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
-import { calculateCapitalGoalProgress, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
+import { type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
 import type { AllocationRule } from '../domain/allocation'
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
@@ -28,7 +28,6 @@ import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-rep
 import { useCategories } from '../features/categories/useCategories'
 import { useTransactionFilters } from '../features/transactions/useTransactionFilters'
 import { useFinancialData } from '../features/finance/useFinancialData'
-import { TransactionRow } from '../features/transactions/TransactionRow'
 import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
@@ -320,7 +319,7 @@ function App() {
 
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions,
-    monthPrefix, monthIncome, monthExpense, monthSavingsRate,
+    monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate,
     netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const financialInsights = useMemo(() => buildFinancialInsights({
@@ -1463,10 +1462,6 @@ function App() {
       </section>
     </main>
   )
-}
-
-function EmptyState({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
-  return <div className="empty-state"><div className="empty-icon">{icon}</div><b>{title}</b><span>{detail}</span></div>
 }
 
 export default App
