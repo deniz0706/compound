@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterAll, describe, expect, it } from 'vitest'
-import { closeDatabaseForTests } from './db'
+import { closeDatabaseForTests, getDatabase } from './db'
+import type { FinancialAccount } from '../../domain/account'
 import { IndexedDbTransactionRepository } from './transaction-repository'
 import type { FinancialTransaction } from '../../domain/transaction'
 
@@ -32,6 +33,30 @@ describe('IndexedDbTransactionRepository', () => {
     expect(records.some(record => record.id === sample.id)).toBe(true)
   })
 
+  it('saves a group of goal transfers atomically when the source has enough balance', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('allocation-source', 'Maaş hesabı', 100000))
+    await db.put('accounts', testAccount('allocation-emergency', 'Acil durum', 0))
+    await db.put('accounts', testAccount('allocation-investment', 'Yatırım', 0))
+    const repository = new IndexedDbTransactionRepository()
+    await repository.saveTransfers([
+      transfer('allocation-transfer-1', 20000, 'allocation-emergency'),
+      transfer('allocation-transfer-2', 30000, 'allocation-investment')
+    ])
+    expect((await repository.findActive()).filter(item => item.id.startsWith('allocation-transfer-'))).toHaveLength(2)
+  })
+
+  it('rejects an allocation batch that exceeds source balance without saving any transfer', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('allocation-small-source', 'Küçük hesap', 1000))
+    await db.put('accounts', testAccount('allocation-small-target', 'Hedef', 0))
+    const repository = new IndexedDbTransactionRepository()
+    const first = { ...transfer('allocation-overflow-1', 600, 'allocation-small-target'), accountId: 'allocation-small-source' }
+    const second = { ...transfer('allocation-overflow-2', 600, 'allocation-small-target'), accountId: 'allocation-small-source' }
+    await expect(repository.saveTransfers([first, second])).rejects.toThrow(/enough available balance/i)
+    expect((await repository.findActive()).filter(item => item.id.startsWith('allocation-overflow-'))).toHaveLength(0)
+  })
+
   it('soft-deletes without physically removing the record', async () => {
     const repository = new IndexedDbTransactionRepository()
     await repository.softDelete(sample.id, new Date('2026-12-09T11:00:00.000Z'))
@@ -41,4 +66,19 @@ describe('IndexedDbTransactionRepository', () => {
     })
     expect((await repository.findActive()).some(record => record.id === sample.id)).toBe(false)
   })
+})
+
+
+const testAccount = (id: string, name: string, opening: number): FinancialAccount => ({
+  id, created_at: '2026-12-09T10:00:00.000Z', updated_at: '2026-12-09T10:00:00.000Z',
+  deleted_at: null, owner_id: null, name, type: 'bank',
+  openingBalance: { minorUnits: opening, currency: 'TRY' }, institution: null
+})
+
+const transfer = (id: string, amount: number, destinationAccountId: string): FinancialTransaction => ({
+  id, created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z',
+  deleted_at: null, owner_id: null, kind: 'transfer',
+  amount: { minorUnits: amount, currency: 'TRY' }, title: 'Sermaye aktarımı',
+  categoryId: null, accountId: 'allocation-source', destinationAccountId,
+  occurredAt: '2026-12-10T10:00:00.000Z', note: null
 })
