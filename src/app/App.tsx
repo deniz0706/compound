@@ -909,8 +909,14 @@ function App() {
   async function updateInstallmentStatus(transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') {
     if (!transaction.installmentPlan) return
     const target = transaction.installmentPlan.installments[index]
-    if (status === 'paid' && target.payments?.length && getInstallmentPaidMinorUnits(target) < target.amountMinorUnits) {
-      throw new TypeError('Kısmi transfer eşleştirmesi bulunan taksit, kalan tutar ödenmeden tamamen ödendi işaretlenemez.')
+    const matchedAmount = getInstallmentPaidMinorUnits(target)
+    if (status === 'paid' && target.payments?.length && matchedAmount < target.amountMinorUnits) {
+      setError('Kısmi transfer eşleştirmesi bulunan taksit, kalan tutar ödenmeden tamamen ödendi işaretlenemez.')
+      return
+    }
+    if (status === 'pending' && matchedAmount === target.amountMinorUnits && matchedAmount > 0) {
+      setError('Bu taksit gerçek bir kart transferiyle tamamen eşleştirilmiş. Önce eşleşmeyi kaldır.')
+      return
     }
     const installments = transaction.installmentPlan.installments.map((item, itemIndex) => itemIndex === index ? { ...item, status, paidAt: status === 'paid' ? new Date().toISOString() : null } : item)
     await transactionRepo.save({ ...transaction, installmentPlan: { ...transaction.installmentPlan, installments }, updated_at: new Date().toISOString() })
@@ -921,6 +927,12 @@ function App() {
     const result = await installmentReconciliationRepo.reconcilePayment(payment.id)
     await reload()
     return result
+  }
+
+  async function unreconcileInstallmentPayment(payment: FinancialTransaction) {
+    const count = await installmentReconciliationRepo.unreconcilePayment(payment.id)
+    await reload()
+    return count
   }
 
   async function deleteTransaction(id: string) {
@@ -1320,6 +1332,7 @@ function App() {
             onAccountChange={setObligationAccount}
             onUpdateInstallment={(transaction, index, status) => void updateInstallmentStatus(transaction, index, status)}
             onReconcileInstallmentPayment={reconcileInstallmentPayment}
+            onUnreconcileInstallmentPayment={unreconcileInstallmentPayment}
             onUpdateObligation={(item, status) => void updateObligationStatus(item, status)}
             onDeleteObligation={id => void deleteObligation(id)}
             onSaveTransaction={async item => { await transactionRepo.save(item); await reload() }}
