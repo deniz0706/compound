@@ -21,16 +21,30 @@ export class IndexedDbCardStatementRepository {
   async save(statement: CardStatementRecord): Promise<void> {
     validateCardStatementRecord(statement)
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'cardStatements', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'transactions', 'cardStatements', 'syncOutbox'], 'readwrite')
     const account = await tx.objectStore('accounts').get(statement.accountId)
     if (!account || account.deleted_at !== null || account.type !== 'credit') {
       throw new TypeError('Ekstre yalnızca etkin bir kredi kartı hesabına kaydedilebilir.')
     }
     if (account.openingBalance.currency !== statement.currency) throw new TypeError('Ekstre ve kart hesabının para birimi eşleşmiyor.')
     const statements = tx.objectStore('cardStatements')
-    const all = await statements.index('by-account').getAll(statement.accountId)
-    const duplicate = all.find(item => item.deleted_at === null && item.closingDate === statement.closingDate && item.id !== statement.id)
+    const all = await statements.getAll()
+    const duplicate = all.find(item => item.deleted_at === null && item.accountId === statement.accountId && item.closingDate === statement.closingDate && item.id !== statement.id)
     if (duplicate) throw new TypeError('Bu kart ve ekstre kesim tarihi için kayıt zaten var.')
+    const transactionStore = tx.objectStore('transactions')
+    for (const payment of statement.payments) {
+      const ledger = await transactionStore.get(payment.transactionId)
+      if (!ledger || ledger.deleted_at !== null || ledger.kind !== 'transfer' ||
+          ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency ||
+          ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt ||
+          localDateString(new Date(ledger.occurredAt)) < statement.closingDate) {
+        throw new TypeError('Ekstre ödemesi, aynı karta yapılmış geçerli bir geri ödeme transferi olmalı.')
+      }
+    }
+    if (all.some(item => item.deleted_at === null && item.id !== statement.id &&
+        item.payments.some(payment => statement.payments.some(next => next.transactionId === payment.transactionId)))) {
+      throw new TypeError('Bir geri ödeme başka bir ekstreyle zaten mutabık kılınmış.')
+    }
     const previous = await statements.get(statement.id)
     const entry = createSyncOutboxEntry('cardStatements', statement, previous)
     await statements.put(statement)
@@ -56,7 +70,7 @@ export class IndexedDbCardStatementRepository {
     if (!card || card.type !== 'credit' || card.deleted_at !== null || card.openingBalance.currency !== statement.currency) {
       throw new TypeError('Ekstreye bağlı kart hesabı artık geçerli değil.')
     }
-    if (!source || source.deleted_at !== null || source.archivedAt != null || !destination ||
+    if (!source || source.deleted_at !== null || source.archivedAt != null || source.type === 'credit' || source.openingBalance.currency !== statement.currency || !destination ||
         destination.id !== card.id || destination.type !== 'credit' || destination.deleted_at !== null) {
       throw new TypeError('Geri ödeme, bu karta yapılmış etkin bir hesap transferi olmalı.')
     }
