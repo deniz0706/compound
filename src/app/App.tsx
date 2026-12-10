@@ -24,6 +24,7 @@ import { IndexedDbAllocationRepository } from '../infrastructure/database/alloca
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
+import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth'
 type EntryKind = TransactionKind
@@ -70,6 +71,8 @@ function App() {
   const [growthYears, setGrowthYears] = useState('10')
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([])
+  const [rateSyncing, setRateSyncing] = useState(false)
+  const [rateSyncMessage, setRateSyncMessage] = useState('')
   const [rateBaseCurrency, setRateBaseCurrency] = useState('USD')
   const [rateQuoteCurrency, setRateQuoteCurrency] = useState('TRY')
   const [rateValue, setRateValue] = useState('')
@@ -214,6 +217,25 @@ function App() {
   async function deleteExchangeRate(id: string) {
     await exchangeRateRepo.softDelete(id)
     await reload()
+  }
+
+  async function syncReferenceRates() {
+    if (rateSyncing) return
+    setRateSyncing(true)
+    setRateSyncMessage('')
+    setError('')
+    try {
+      const currencies = [...new Set(['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', ...accounts.map(account => account.openingBalance.currency)])]
+      const rates = await fetchFrankfurterReferenceRates('TRY', currencies)
+      await exchangeRateRepo.saveProviderSnapshot(rates)
+      const observationDate = rates.reduce((latest, rate) => rate.effectiveAt > latest ? rate.effectiveAt : latest, rates[0].effectiveAt)
+      setRateSyncMessage(`${rates.length} ECB referans kuru güncellendi. Veri tarihi: ${new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(observationDate))}.`)
+      await reload()
+    } catch (cause) {
+      setRateSyncMessage(cause instanceof Error ? cause.message : 'Referans kurları güncellenemedi.')
+    } finally {
+      setRateSyncing(false)
+    }
   }
 
   async function saveExchangeRate(event: FormEvent<HTMLFormElement>) {
@@ -693,9 +715,10 @@ function App() {
               <label>Kaynak / not<input value={rateSourceLabel} onChange={event => setRateSourceLabel(event.target.value)} placeholder="Örn. Banka alış kuru" maxLength={80} /></label>
               <div className="form-actions"><button className="primary-button" type="submit">Kuru kaydet</button></div>
             </form>
-            <div className="section-heading"><div><h2>Kur geçmişi</h2><p>{exchangeRates.length} kayıt · En yeni geçerlilik tarihinden başlayarak</p></div></div>
+            <div className="section-heading"><div><h2>Kur geçmişi</h2><p>{exchangeRates.length} kayıt · En yeni geçerlilik tarihinden başlayarak</p></div><button className="secondary-button" type="button" onClick={() => void syncReferenceRates()} disabled={rateSyncing}>{rateSyncing ? 'Kurlar alınıyor…' : 'Güncel kurları al'}</button></div>
+            {rateSyncMessage && <div className="budget-note" role="status">{rateSyncMessage}</div>}
             {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><b>1 {rate.baseCurrency} = {(rate.rateScaled / 100000000).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')} {rate.quoteCurrency}</b><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><button className="delete-button" onClick={() => deleteExchangeRate(rate.id)} aria-label="Kur kaydını sil"><Trash2 size={15} /></button></article>)}</div> : <EmptyState icon={<Coins size={21} />} title="Henüz kur kaydı yok" detail="İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla." />}
-            <div className="budget-note">Bu aşamada kurlar güvenli biçimde saklanır; hesap bakiyeleri ve net varlık henüz otomatik çevrilmez. Kur dönüşümü yalnızca açıkça seçilen tarihsel kurla yapılacak.</div>
+            <div className="budget-note">Otomatik kurlar Frankfurter üzerinden ECB günlük referans serisinden alınır; bunlar banka alış/satış fiyatı değildir. Her kayıt gözlem tarihini korur ve net varlık geçmişinde yalnızca ilgili tarihte geçerli kur kullanılır. Manuel kurlar da ayrıca saklanır. <a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Kaynak ve yöntem</a>.</div>
           </>}
 
           {tab === 'accounts' && !loading && <>
