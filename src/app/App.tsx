@@ -1216,7 +1216,12 @@ function App() {
             onStartDateChange={recurring.setStartDate}
             onEndDateChange={recurring.setEndDate}
             onRecordAllDue={() => void recurring.recordAllDue(dueRecurringItems)}
-            onRecord={item => void recurring.record(item)}
+            onRecord={recurring.record}
+             recordingId={recurring.recordingId}
+             recordAmount={recurring.recordAmount}
+             onRecordAmountChange={recurring.setRecordAmount}
+             onConfirmRecord={item => void recurring.confirmRecord(item)}
+             onCancelRecord={recurring.cancelRecord}
             onSkip={item => void recurring.skip(item)}
             onEdit={recurring.edit}
             onToggle={item => void recurring.toggle(item)}
