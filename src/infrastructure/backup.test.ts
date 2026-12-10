@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup } from './backup'
+import { closeDatabaseForTests, getDatabase } from './database/db'
+import { newRecordMetadata } from '../domain/record'
+import { createMoney } from '../domain/money'
+
+const account = {
+  ...newRecordMetadata(),
+  name: 'Günlük hesap',
+  type: 'bank' as const,
+  openingBalance: createMoney(125000, 'TRY'),
+  institution: null
+}
+
+describe('compound backup', () => {
+  beforeEach(async () => {
+    await closeDatabaseForTests()
+    const db = await getDatabase()
+    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates'], 'readwrite')
+    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates'] as const) await tx.objectStore(name).clear()
+    await tx.done
+  })
+
+  it('exports every store, including an empty store', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', account)
+    const backup = await createCompoundBackup(new Date('2026-12-10T10:00:00.000Z'))
+    expect(backup.app).toBe('COMPOUND')
+    expect(backup.data.accounts).toEqual([account])
+    expect(backup.data.exchangeRates).toEqual([])
+    expect(validateCompoundBackup(backup)).toEqual(backup)
+  })
+
+  it('rejects malformed and unsupported backups before writing', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', account)
+    const malformed = { app: 'COMPOUND', formatVersion: 99, databaseVersion: 9, exportedAt: new Date().toISOString(), data: {} }
+    await expect(restoreCompoundBackup(malformed, 'replace')).rejects.toThrow('Desteklenmeyen')
+    expect(await db.getAll('accounts')).toEqual([account])
+  })
+
+  it('restores a backup atomically in replace mode', async () => {
+    const db = await getDatabase()
+    const original = await createCompoundBackup()
+    await db.put('accounts', { ...account, id: 'another-account', name: 'Eski hesap' })
+    await restoreCompoundBackup(original, 'replace')
+    expect(await db.getAll('accounts')).toEqual([])
+  })
+
+  it('merges without overwriting and rejects ID collisions', async () => {
+    const db = await getDatabase()
+    const backup = await createCompoundBackup()
+    await db.put('accounts', account)
+    await expect(restoreCompoundBackup({ ...backup, data: { ...backup.data, accounts: [account] } }, 'merge')).rejects.toThrow('aynı ID')
+    expect(await db.getAll('accounts')).toEqual([account])
+  })
+})
