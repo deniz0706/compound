@@ -359,3 +359,10 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Verify strict TypeScript/production build and test suite in GitHub Actions: 32 test files, 162 tests passed on commit 0b1199bf1097c140b10c2a59c52409eeec2357f0.
 - [ ] Continue decomposing remaining page-level JSX out of App.tsx before adding automation flows.
 - [ ] Device-check migration from an actual pre-v11 install and test export/restore on Android and iPhone PWA.
+
+## Implementation checkpoint — growth simulator extraction — 2026-12-10
+
+- [x] Extract the growth simulator page UI into `src/features/growth/GrowthSimulatorPanel.tsx`.
+- [x] Keep its input state in the app shell so switching tabs does not reset the user's simulation values.
+- [x] Verify the change through GitHub Actions: tests and production build passed on commit `5ff3d5b57c4552532b68adacffa9a0d6bcb226b7`.
+- [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; this is one completed slice, not completion of the modularization task.
