@@ -201,3 +201,13 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Flag missing historical currencies per month and suppress misleading totals in the chart.
 - [ ] Confirm the latest Android verification and PWA deployment workflows complete successfully.
 - [ ] Add automatic rate-provider integration with source timestamps and explicit stale-rate handling.
+
+## Implementation checkpoint — automatic reference FX import
+
+- [x] Add a no-key Frankfurter adapter pinned to the ECB reference-rate series.
+- [x] Fetch a TRY-based snapshot for supported currencies on explicit user request; no background polling or hidden network activity.
+- [x] Preserve the provider's observation date separately from the import timestamp and store the source attribution.
+- [x] Upsert the same provider pair/date rather than creating duplicate daily rows; manual rates remain separate and take precedence on matching dates.
+- [x] Add validation, HTTP-error, persistence, idempotency, and manual-override tests.
+- [ ] Verify the latest CI and PWA deployment workflows.
+- [ ] Add explicit stale-observation warnings and configurable freshness policy before relying on unattended refresh.
