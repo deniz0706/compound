@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
+import { simulateCompoundGrowth } from '../domain/compound-growth'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import { forecastRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
@@ -20,7 +21,7 @@ import { IndexedDbAllocationRepository } from '../infrastructure/database/alloca
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -31,7 +32,8 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
   { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
   { id: 'allocation', label: 'Para dağılımı', icon: Percent },
-  { id: 'goals', label: 'Sermaye hedefleri', icon: Target }
+  { id: 'goals', label: 'Sermaye hedefleri', icon: Target },
+  { id: 'growth', label: 'Büyüme simülatörü', icon: TrendingUp }
 ]
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -55,6 +57,10 @@ const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık
 
 function App() {
   const [tab, setTab] = useState<Tab>('overview')
+  const [growthInitial, setGrowthInitial] = useState('100.000')
+  const [growthMonthly, setGrowthMonthly] = useState('5.000')
+  const [growthRate, setGrowthRate] = useState('10')
+  const [growthYears, setGrowthYears] = useState('10')
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
@@ -754,6 +760,47 @@ function App() {
               <div className="capital-goal-bottom"><span>%{progress.progressPercent.toFixed(1).replace('.',',')} tamamlandı</span><b>{progress.remainingMinorUnits===0?'Hedef tamamlandı':formatMoney(createMoney(progress.remainingMinorUnits,goal.target.currency))+' kaldı'}</b></div><div className="goal-history-block"><div className="goal-history-heading"><b>Son 6 ay</b><span>Hesap hareketlerinden</span></div><div className="goal-history-chart">{history.map(point=><div className="goal-history-column" key={point.month}><div className="goal-history-bar-wrap"><span className="goal-history-bar" style={{height:Math.max(5,point.balanceMinorUnits/historyMax*100)+'%'}} /></div><small>{new Intl.DateTimeFormat('tr-TR',{month:'short'}).format(new Date(point.month+'-01T12:00:00')).replace('.','')}</small></div>)}</div><div className="goal-history-totals"><span><i className="history-in-dot"/> Eklenen <b>{formatMoney(createMoney(contributed,goal.target.currency))}</b></span><span><i className="history-out-dot"/> Çekilen <b>{formatMoney(createMoney(withdrawn,goal.target.currency))}</b></span></div>{lastPoint&&<div className="goal-history-last">Son ay net değişim: <b className={lastPoint.netChangeMinorUnits>=0?'positive-text':'negative-text'}>{lastPoint.netChangeMinorUnits>0?'+':''}{formatMoney(createMoney(lastPoint.netChangeMinorUnits,goal.target.currency))}</b></div>}</div><div className="goal-monthly-pace">{progress.remainingMinorUnits===0?'Hedefe ulaşıldı':pace?`Hedef tarihine yetişmek için ayda ${formatMoney(createMoney(pace.minorUnits,goal.target.currency))} ayır.`:goal.targetDate?'Hedef tarihi geçmiş. Yeni tarih belirle.':'Hedef tarihi eklersen gerekli aylık katkıyı hesaplarım.'}</div>
             </article>})}</div> : <EmptyState icon={<Target size={21}/>} title="Henüz sermaye hedefin yok" detail="Acil durum fonu veya yatırım sermayesi için ilk hedefini oluştur."/>}
           </>}
+
+          {tab === 'growth' && !loading && (() => {
+            let simulation: ReturnType<typeof simulateCompoundGrowth> = []
+            let simulationError = ''
+            try {
+              const initial = parseMoneyInput(growthInitial || '0', 'TRY').minorUnits
+              const monthly = parseMoneyInput(growthMonthly || '0', 'TRY').minorUnits
+              simulation = simulateCompoundGrowth({ initialCapitalMinorUnits: initial, monthlyContributionMinorUnits: monthly, annualReturnPercent: Number(growthRate), years: Number(growthYears) })
+            } catch (cause) { simulationError = cause instanceof Error ? cause.message : 'Simülasyon hesaplanamadı.' }
+            const finalPoint = simulation[simulation.length - 1]
+            const annualPoints = simulation.filter(point => point.month > 0 && point.month % 12 === 0)
+            const maxBalance = Math.max(1, ...annualPoints.map(point => point.balanceMinorUnits))
+            return <>
+              <div className="section-heading section-heading-top"><div><h2>Sermayenin büyüme senaryosu</h2><p>Başlangıç paranı ve düzenli katkını zamana yayarak simüle et.</p></div></div>
+              <div className="budget-note">TRY bazında varsayımsal hesap. Yıllık oran efektif getiri varsayımıdır; aylık eşdeğer oranla bileşik hesaplanır, katkılar her ay sonunda eklenir.</div>
+              <form className="entry-form growth-form" onSubmit={event => event.preventDefault()}>
+                <div className="form-row">
+                  <label>Başlangıç sermayesi (TRY)<input inputMode="decimal" value={growthInitial} onChange={event => setGrowthInitial(event.target.value)} /></label>
+                  <label>Aylık katkı (TRY)<input inputMode="decimal" value={growthMonthly} onChange={event => setGrowthMonthly(event.target.value)} /></label>
+                </div>
+                <div className="form-row">
+                  <label>Varsayımsal yıllık getiri (%)<input type="number" min="0" max="100" step="0.1" value={growthRate} onChange={event => setGrowthRate(event.target.value)} /></label>
+                  <label>Süre (yıl)<input type="number" min="1" max="60" step="1" value={growthYears} onChange={event => setGrowthYears(event.target.value)} /></label>
+                </div>
+                {simulationError && <p className="form-hint">{simulationError}</p>}
+              </form>
+              {finalPoint && <>
+                <div className="allocation-results growth-results">
+                  <article className="allocation-result"><span>Dönem sonu tahmini sermaye</span><b>{formatMoney(createMoney(finalPoint.balanceMinorUnits, 'TRY'))}</b><small>{growthYears} yıl sonunda</small></article>
+                  <article className="allocation-result"><span>Toplam yatırılan</span><b>{formatMoney(createMoney(finalPoint.contributedMinorUnits, 'TRY'))}</b><small>Başlangıç + aylık katkılar</small></article>
+                  <article className="allocation-result"><span>Varsayımsal getiri</span><b className="amount-positive">{formatMoney(createMoney(finalPoint.gainMinorUnits, 'TRY'))}</b><small>Vergi, ücret ve enflasyon hariç</small></article>
+                  <article className="allocation-result"><span>Toplam katkı sayısı</span><b>{Number(growthYears) * 12}</b><small>Aylık, dönem sonunda</small></article>
+                </div>
+                <section className="panel-card growth-chart-card">
+                  <div className="panel-title"><div><h2>Yıllık büyüme</h2><p>Her sütun ilgili yılın sonundaki tahmini bakiyeyi gösterir.</p></div></div>
+                  <div className="growth-chart">{annualPoints.map(point => <div className="growth-column" key={point.month}><div className="growth-bar-wrap"><span className="growth-bar" style={{height: Math.max(2, point.balanceMinorUnits / maxBalance * 100) + '%'}} /></div><b>{formatMoney(createMoney(point.balanceMinorUnits, 'TRY'))}</b><small>{point.month / 12}. yıl</small></div>)}</div>
+                </section>
+              </>}
+              <div className="budget-note growth-disclaimer">Bu bir tahmindir, getiri garantisi değildir. Gerçek yatırım getirileri değişken olabilir. Vergiler, komisyonlar, enflasyon ve para yatırma zamanlamasındaki farklılıklar hesaba katılmaz. Bu simülasyon gerçek hesaplarına veya sermaye hedeflerine veri yazmaz.</div>
+            </>
+          })()}
 
           <footer>COMPOUND <span>·</span> Kişisel finans, daha büyük bir resim.</footer>
         </div>
