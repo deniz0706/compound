@@ -736,7 +736,7 @@ function App() {
         <div className="content">
           <div className="page-heading">
             <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
-            <button className="primary-button" onClick={openNewTransaction}><Plus size={17} /> Yeni işlem</button>
+            {tab === 'overview' && <button className="primary-button" onClick={openNewTransaction}><Plus size={17} /> Yeni işlem</button>}
           </div>
 
           {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={15} /></button></div>}
