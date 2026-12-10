@@ -1,0 +1,51 @@
+import {describe,it,expect} from 'vitest'
+import {buildCashflowForecast,calculateDailySpendable,recommendBudgetsFromHistory,calculateBudgetTrend} from './financial-planning'
+import type {FinancialAccount} from './account'
+import type {FinancialTransaction} from './transaction'
+import type {RecurringTransaction} from './recurring-transaction'
+import type {FinancialObligation} from './obligation'
+const meta=(id:string,date='2026-12-01T00:00:00.000Z')=>({id,created_at:date,updated_at:date,deleted_at:null,owner_id:null})
+const account=(id:string,type:FinancialAccount['type'],balance:number,extra:Partial<FinancialAccount>={}):FinancialAccount=>({...meta(id),name:id,type,openingBalance:{minorUnits:balance,currency:'TRY'},institution:null,...extra})
+const transaction=(id:string,kind:FinancialTransaction['kind'],amount:number,accountId:string,date:string,categoryId:string|null=null):FinancialTransaction=>({...meta(id,date),kind,amount:{minorUnits:amount,currency:'TRY'},title:id,categoryId,accountId,destinationAccountId:null,occurredAt:date,note:null})
+const recurring=(id:string,kind:RecurringTransaction['kind'],amount:number,accountId:string,due='2026-12-12'):RecurringTransaction=>({...meta(id),title:id,kind,amount:{minorUnits:amount,currency:'TRY'},accountId,destinationAccountId:null,categoryId:null,autoPost:false,frequency:'monthly',interval:1,nextDueOn:due,anchorDay:12,anchorMonth:12,endDate:null,status:'active',note:null})
+const obligation=(id:string,amount:number,due='2026-12-15'):FinancialObligation=>({...meta(id),title:id,amount:{minorUnits:amount,currency:'TRY'},dueOn:due,accountId:null,status:'pending',note:null})
+describe('buildCashflowForecast',()=>{
+ it('combines balances, recurring movements and pending obligations by currency',()=>{
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[],recurring:[recurring('salary','income',50000,'bank'),recurring('rent','expense',30000,'bank')],obligations:[obligation('bill',10000)],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:10})[0]
+  expect(result.startingBalanceMinorUnits).toBe(100000)
+  expect(result.days.find(day=>day.date==='2026-12-12')?.closingBalanceMinorUnits).toBe(120000)
+  expect(result.days.find(day=>day.date==='2026-12-15')?.closingBalanceMinorUnits).toBe(110000)
+ })
+ it('adds card statement due date as a projected cash outflow',()=>{
+  const card=account('card','credit',25000,{statementClosingDay:10,paymentDueDay:20})
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000),card],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-12T12:00:00+03:00'),days:20})[0]
+  expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2027-01-20')).toBe(false)
+  expect(result.events.some(item=>item.source==='card-statement'&&item.date==='2026-12-20')).toBe(true)
+ })
+ it('does not silently convert currencies or include credit-card account balances as cash',()=>{
+  const result=buildCashflowForecast({accounts:[account('bank','bank',10000),{...account('usd','bank',5000),openingBalance:{minorUnits:5000,currency:'USD'}},account('card','credit',9000)],transactions:[],recurring:[],obligations:[],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:1})
+  expect(result.map(item=>[item.currency,item.startingBalanceMinorUnits])).toEqual([['TRY',10000],['USD',5000]])
+ })
+ it('rejects invalid forecast horizon',()=>expect(()=>buildCashflowForecast({accounts:[],transactions:[],recurring:[],obligations:[],days:0})).toThrow(RangeError))
+})
+describe('calculateDailySpendable',()=>{
+ it('divides free balance by remaining days to month end',()=>{
+  expect(calculateDailySpendable(31000,new Date('2026-12-10T12:00:00+03:00'))).toMatchObject({minorUnits:1477,daysRemaining:21,periodEnd:'2026-12-31'})
+ })
+ it('uses an earlier next-income date when supplied',()=>{
+  expect(calculateDailySpendable(10000,new Date('2026-12-10T12:00:00+03:00'),'2026-12-14')).toMatchObject({minorUnits:2000,daysRemaining:5})
+ })
+ it('never recommends spending from a negative balance',()=>expect(calculateDailySpendable(-1000,new Date('2026-12-10T12:00:00+03:00')).minorUnits).toBe(0))
+})
+describe('budget recommendations',()=>{
+ it('averages the three completed months and adds a modest buffer',()=>{
+  const rows=[transaction('a','expense',10000,'x','2026-09-10T12:00:00+03:00','food'),transaction('b','expense',20000,'x','2026-10-10T12:00:00+03:00','food'),transaction('c','expense',30000,'x','2026-11-10T12:00:00+03:00','food'),transaction('current','expense',90000,'x','2026-12-10T12:00:00+03:00','food')]
+  expect(recommendBudgetsFromHistory(rows,new Date('2026-12-10T12:00:00+03:00'))[0]).toMatchObject({categoryId:'food',averageMonthlyMinorUnits:20000,recommendedMinorUnits:22000,monthsObserved:3})
+ })
+ it('omits categories with fewer than two active history months',()=>{
+  expect(recommendBudgetsFromHistory([transaction('a','expense',100,'x','2026-11-10T12:00:00+03:00','food')],new Date('2026-12-10T12:00:00+03:00'))).toEqual([])
+ })
+ it('detects trend and over-limit months',()=>{
+  expect(calculateBudgetTrend([100,150,250],200)).toEqual({averageMinorUnits:167,overLimitMonths:1,trend:'rising'})
+ })
+})
