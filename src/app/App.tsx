@@ -1086,7 +1086,7 @@ function App() {
 
           {tab === 'transactions' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
-            {showTransactionForm && <form className="entry-form" onSubmit={saveTransaction}>
+            {showTransactionForm && <div className="transaction-entry-overlay" onClick={event => { if (event.target === event.currentTarget) setShowTransactionForm(false) }}><form className="entry-form transaction-entry-sheet" onSubmit={saveTransaction}>
               <div className="form-heading"><div><h3>{editingTransactionId ? 'İşlemi düzenle' : 'Yeni işlem'}</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
               {quickAddMode && !editingTransactionId ? <div className="quick-add-heading"><span>Hızlı ekle · son kullanılan hesap ve bugün seçili</span><button type="button" className="text-button" onClick={() => setQuickAddMode(false)}>Tam forma geç</button></div> : <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => { setEntryKind('expense'); setEntryCategory('') }}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => { setEntryKind('income'); setEntryCategory('') }}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => { setEntryKind('transfer'); setEntryCategory('') }}><ArrowLeftRight size={16} /> Transfer</button></div>}
               <div className="form-row"><label className="money-entry-label">Tutar<div className="money-input-shell"><span>{accounts.find(account => account.id === entryAccount)?.openingBalance.currency ?? 'TRY'}</span><input className="money-entry-input" inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></div></label>{!quickAddMode && <label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id} disabled={account.archivedAt != null}>{account.name}{account.archivedAt ? ' · Arşivli' : ''} ({account.openingBalance.currency})</option>)}</select></label>}</div>
@@ -1103,7 +1103,7 @@ function App() {
               {!quickAddMode && <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>}
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingTransactionId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
-            </form>}
+            </form></div>}
 
             {transactions.length ? <>
               <div className="transaction-filters transaction-filters-primary">
