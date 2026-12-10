@@ -7,7 +7,6 @@ import { getDatabase } from './db'
 export class IndexedDbAllocationRepository {
   async save(rule: AllocationRule): Promise<void> {
     validateAllocationRule(rule)
-    const database = await getDatabase()
     await persistLocalMutation('allocationRules', rule)
   }
 
