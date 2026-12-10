@@ -1,6 +1,5 @@
 import type { FormEventHandler } from 'react'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, X } from 'lucide-react'
-import { getCurrencyFractionDigits } from '../../domain/money'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialCategory } from '../../domain/category'
 import type { FinancialTransaction, TransactionKind } from '../../domain/transaction'
