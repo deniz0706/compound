@@ -1,9 +1,19 @@
 import 'fake-indexeddb/auto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openDB } from 'idb'
 import { closeDatabaseForTests, getDatabase } from './db'
 
 describe('IndexedDB v11 migration', () => {
+  beforeAll(async () => {
+    await closeDatabaseForTests()
+    await new Promise<void>(resolve => {
+      const request = indexedDB.deleteDatabase('compound-local')
+      request.onsuccess = () => resolve()
+      request.onerror = () => resolve()
+      request.onblocked = () => resolve()
+    })
+  })
+
   afterAll(async () => {
     await closeDatabaseForTests()
     await new Promise<void>(resolve => {
