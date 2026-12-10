@@ -507,3 +507,19 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 
 **Behavior boundary:** A planned one-off income is an estimate, not money already received. It appears in forecasts but does not increase account balances or monthly realized income until a transaction is posted. If the amount differs from the estimate, the resulting transaction can be edited.
 
+
+## Implementation checkpoint — irregular-income cash-flow integration — 2026-12-10
+
+- [x] Preserve the schedule frequency on forecast occurrences so downstream views can distinguish one-time expectations from recurring income/expenses.
+- [x] Identify one-time planned movements separately in the daily cash-flow event model.
+- [x] Show one-time and recurring expected expenses in the payment calendar with clear forecast labels.
+- [x] Add a separate expected-income section to the payment calendar, including one-off freelance/commission/seasonal income and recurring income.
+- [x] Feed the next known TRY income date (including one-off expected income) into the daily-spendable horizon and display the expected amount/date to explain the calculation.
+- [x] Keep expected income separate from actual account balances and realized monthly income until a transaction is explicitly posted.
+- [x] Add regression tests proving one-off income enters the cash-flow scenario and informs the daily-spendable horizon without being counted as received at the forecast start.
+- [x] Verify strict TypeScript, production build, and 48 test files / 266 tests through GitHub Actions on commit `12b93d6884dee6548b7ebe3e84ca88ce5e7bc809`.
+- [x] Verify the PWA build and GitHub Pages deployment for the same commit.
+- [ ] Test expected-income display, next-income daily-spendable calculation, and manual posting on physical Android and iPhone devices.
+
+**Behavior boundary:** Expected income is a planning assumption, not an asset or realized income. It affects forecast scenarios and the date used to calculate a daily allowance, but it is not added to current spendable money or account balances before posting.
+
