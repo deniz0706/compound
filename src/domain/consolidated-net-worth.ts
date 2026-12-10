@@ -10,6 +10,7 @@ export interface ConsolidatedNetWorth {
   liabilitiesMinorUnits: number
   netWorthMinorUnits: number
   missingCurrencies: string[]
+  staleCurrencies: string[]
   complete: boolean
 }
 
@@ -40,6 +41,7 @@ export function calculateConsolidatedNetWorth(
   let assetsMinorUnits = 0
   let liabilitiesMinorUnits = 0
   const missing = new Set<string>()
+  const stale = new Set<string>()
   for (const account of accounts) {
     if (account.deleted_at !== null || account.created_at > at.toISOString()) continue
     const nativeBalance = calculateAccountBalance(account, transactions.filter(item => item.occurredAt <= at.toISOString()))
@@ -50,6 +52,8 @@ export function calculateConsolidatedNetWorth(
         missing.add(account.openingBalance.currency)
         continue
       }
+      const rateAgeMs = at.getTime() - Date.parse(rate.effectiveAt)
+      if (rateAgeMs > 5 * 24 * 60 * 60 * 1000) stale.add(account.openingBalance.currency)
       converted = convertMoney(createMoney(nativeBalance, account.openingBalance.currency), rate).minorUnits
     }
     if (account.type === 'credit') liabilitiesMinorUnits += converted
@@ -60,5 +64,5 @@ export function calculateConsolidatedNetWorth(
   }
   const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
   if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
-  return { currency: reportingCurrency, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), complete: missing.size === 0 }
+  return { currency: reportingCurrency, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), staleCurrencies: [...stale].sort(), complete: missing.size === 0 }
 }
