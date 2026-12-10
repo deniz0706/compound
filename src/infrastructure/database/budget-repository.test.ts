@@ -2,13 +2,14 @@ import 'fake-indexeddb/auto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { newRecordMetadata } from '../../domain/record'
 import type { CategoryBudget } from '../../domain/budget'
+import { createSystemCategories } from '../../domain/category'
 import { closeDatabaseForTests } from './db'
 import { IndexedDbBudgetRepository } from './budget-repository'
 
 const budget: CategoryBudget = {
   ...newRecordMetadata(new Date('2026-12-01T00:00:00.000Z')),
   id: 'f12f4c9e-6e70-4f72-99bb-123456789abc',
-  categoryId: 'Market',
+  categoryId: createSystemCategories().find(item => item.name === 'Market' && item.kind === 'expense')!.id,
   amount: { minorUnits: 150000, currency: 'TRY' },
   period: 'monthly',
   startsOn: '2026-12-01'
