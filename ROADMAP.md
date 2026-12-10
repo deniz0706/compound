@@ -423,14 +423,14 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Add ledger-derived six-cycle credit-card statement history; each period is calculated at its own closing date, so repayments affect only the periods after they occur.
 - [x] Show each calculated statement cycle, payment due date, and percentage-based minimum-payment estimate in the account panel. These are COMPOUND ledger calculations, not imported bank-issued statements or actual minimum dues.
 - [x] Add regression tests for multi-cycle dates, repayments between cycles, account creation date boundaries, and invalid history counts.
-- [ ] Verify strict TypeScript, all Vitest tests, and production build in GitHub Actions on the final commit.
-- [ ] Confirm PWA deployment for the final commit.
+- [x] Verify strict TypeScript, all Vitest tests, and production build in GitHub Actions on commit `0ebc4be615ff81433fcc9fa12b9b046cf5335a57` (46 test files, 249 tests passed).
+- [x] Confirm PWA build and GitHub Pages deployment for commit `0ebc4be615ff81433fcc9fa12b9b046cf5335a57`.
 - [ ] Test account creation/archive/restore, transaction entry/edit/split, import/undo, and card statement history on Android and iPhone.
 - [x] Extract the overview dashboard and income-allocation prompt from `src/app/App.tsx`; keep metrics, persistent state, and ledger actions in the app shell.
 - [x] Persist bank-reported actual minimum payment per statement and add explicit statement-payment reconciliation/history without double-counting card repayments.
 
 
-**Verification note:** The latest code in this batch is committed through `45022cf92688b622003b8539d4c80f9e7760d4aa`. GitHub Actions test/build and PWA deployment runs were created for that commit but were still queued at the time of this checkpoint; do not mark CI or deployment as passed until those runs complete.
+**Verification note:** The combined account/transaction UI extraction, overview extraction, and card statement implementation are included in commit `0ebc4be615ff81433fcc9fa12b9b046cf5335a57`. GitHub Actions passed all 46 test files / 249 tests, strict TypeScript, production build, and GitHub Pages deployment. The Android APK job was skipped because this was not a version-tagged release or manual release build; no new APK was produced.
 
 
 ## Implementation checkpoint — remaining app-shell UI extraction — 2026-12-10
@@ -440,8 +440,8 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Remove dashboard-only imports and the obsolete app-shell empty-state helper after extraction.
 - [x] Keep route composition, navigation, persistent form state, repositories, and financial actions in `App.tsx`.
 - [x] Resolve the overview metrics prop mismatch and remove obsolete imports/helpers reported by the first strict TypeScript build.
-- [ ] Verify the latest combined extraction and type-fix commit through GitHub Actions; an earlier intermediate commit passed all 232 tests but failed TypeScript build due to extraction wiring errors.
-- [ ] Verify the latest PWA deployment after CI passes.
+- [x] Verify the latest combined extraction and type-fix commit through GitHub Actions on `0ebc4be615ff81433fcc9fa12b9b046cf5335a57`; all 249 tests and the strict production build passed.
+- [x] Verify the latest PWA deployment after CI passes (`0ebc4be615ff81433fcc9fa12b9b046cf5335a57`).
 - [x] Add bank-confirmed statement balance and actual minimum-payment entry, plus explicit repayment reconciliation against existing ledger transfers.
 - [x] Ensure reconciliation does not create or duplicate a ledger movement; add a safe unmatch action.
 - [x] Keep estimated ledger-derived statement history visibly distinct from bank-confirmed statement records.
@@ -453,16 +453,19 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Upgrade IndexedDB to v13 with indexed `cardStatements` storage without clearing existing financial stores.
 - [x] Add repository-level validation for active credit-card accounts, currency, unique account/closing-date records, and ledger-backed repayment transfers.
 - [x] Reconcile existing card repayment transfers against a statement without creating another transaction or reducing the card balance twice.
-- [x] Prevent one repayment transfer from being matched to multiple statements and prevent reconciled payments from exceeding the statement balance.
+- [x] Prevent aggregate allocations from exceeding either the source repayment transfer or each statement balance.
 - [x] Allow users to undo a statement match without deleting or changing the underlying ledger transfer.
 - [x] Protect statement history during account deletion; permanent account deletion tombstones linked statement records.
 - [x] Include statement records and their sync mutations in backup format v5, restore validation, and the read-only local data audit.
 - [x] Add card statements to the local sync outbox contract and add the Supabase allowlist migration plus pgTAP coverage (14 database assertions passed on the migration test run).
 - [x] Add domain, repository, migration, backup, account-deletion, and audit regression tests.
-- [ ] Verify the latest full Vitest suite, strict TypeScript check, and production build after the migration-test expectation update and final repository hardening.
-- [ ] Verify the latest PWA deployment.
+- [x] Verify the latest full Vitest suite, strict TypeScript check, and production build after migration-test updates and repository hardening: 46 test files / 249 tests passed on `0ebc4be615ff81433fcc9fa12b9b046cf5335a57`.
+- [x] Verify the latest PWA deployment on `0ebc4be615ff81433fcc9fa12b9b046cf5335a57`.
 - [ ] Test real bank statement entry, repayment reconciliation/unmatching, and backup restore on Android and iPhone.
-- [ ] Add support for splitting one repayment transfer across multiple statement balances and include other card-related debts in the statement liability model.
+- [x] Allow one repayment transfer to be allocated across multiple statement balances, including repeated partial allocations, while enforcing the aggregate transfer limit.
+- [x] Show remaining bank-confirmed minimum dues in the payment calendar as informational rows; matched repayments reduce the displayed due amount without creating a reservation.
+- [x] Compare each bank-reported statement balance with COMPOUND's ledger-derived balance and show the difference.
+- [ ] Include other card-related debts in the statement liability model.
 - [ ] Add automatic installment-payment reconciliation against card repayment transfers.
 
-**Behavior boundary:** Statement balances and actual minimum dues are user-entered bank-reported values. They do not alter the account ledger. Reconciliation only links an already-recorded transfer to a statement; the same transfer cannot be counted twice. One transfer currently cannot be split across multiple statements.
+**Behavior boundary:** Statement balances and actual minimum dues are user-entered bank-reported values. They do not alter the account ledger. Reconciliation only allocates an already-recorded transfer to statement balances; it never creates another ledger movement. One transfer may be split across statements, but aggregate allocations cannot exceed the original transfer or any statement balance. Calendar rows are informational and do not create obligations or reserve funds. The Supabase migration and 14 pgTAP assertions passed locally in GitHub Actions; no hosted Supabase project has been configured or modified. Physical Android/iPhone verification remains pending.
