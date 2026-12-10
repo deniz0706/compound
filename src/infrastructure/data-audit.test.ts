@@ -100,7 +100,13 @@ describe('auditLocalData', () => {
       ...metadata, id: 'audit-card-statement', accountId: card.id, currency: 'TRY',
       closingDate: '2026-12-15', paymentDueDate: '2027-01-05',
       statementBalanceMinorUnits: 10000, actualMinimumPaymentMinorUnits: 2000,
-      payments: [{ transactionId: repayment.id, amountMinorUnits: 5000, paidAt: repayment.occurredAt }]
+      payments: [{ transactionId: repayment.id, amountMinorUnits: 2000, paidAt: repayment.occurredAt }]
+    })
+    await db.put('cardStatements', {
+      ...metadata, id: 'audit-card-statement-next', accountId: card.id, currency: 'TRY',
+      closingDate: '2026-12-16', paymentDueDate: '2027-01-05',
+      statementBalanceMinorUnits: 10000, actualMinimumPaymentMinorUnits: 2000,
+      payments: [{ transactionId: repayment.id, amountMinorUnits: 3000, paidAt: repayment.occurredAt }]
     })
     const report = await auditLocalData()
     expect(report.issues.some(issue => issue.store === 'cardStatements' && issue.code === 'invalid-card-statement-payment')).toBe(false)
