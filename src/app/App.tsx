@@ -26,6 +26,7 @@ import { IndexedDbRecurringTransactionRepository } from '../infrastructure/datab
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
+import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
@@ -150,11 +151,25 @@ function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [backupBusy, setBackupBusy] = useState(false)
+  const [auditBusy, setAuditBusy] = useState(false)
+  const [auditReport, setAuditReport] = useState<DataAuditReport | null>(null)
   const [backupMessage, setBackupMessage] = useState('')
   const [pendingBackup, setPendingBackup] = useState<CompoundBackup | null>(null)
   const [backupFileName, setBackupFileName] = useState('')
   const backupInputRef = useRef<HTMLInputElement>(null)
 
+
+
+  async function runDataAudit() {
+    setAuditBusy(true)
+    try {
+      setAuditReport(await auditLocalData())
+    } catch (cause) {
+      setBackupMessage(cause instanceof Error ? cause.message : 'Veri denetimi tamamlanamadı.')
+    } finally {
+      setAuditBusy(false)
+    }
+  }
 
   async function downloadBackup() {
     setBackupBusy(true)
@@ -1032,6 +1047,23 @@ function App() {
               <div className="panel-title"><div><h2>Yerel veri yedeği</h2><p>Hesaplar, işlemler, bütçeler, hedefler, kur kayıtları ve arşivlenmiş kayıtlar dahil.</p></div></div>
               <p className="budget-note">Yedek dosyası tüm finansal verilerini içerir. Dosyayı herkese açık alanlarda paylaşma; güvenli bir yerde sakla. COMPOUND yedeği buluta göndermez.</p>
               <button className="primary-button" type="button" disabled={backupBusy} onClick={() => void downloadBackup()}>{backupBusy ? 'İşleniyor…' : 'Tüm verileri yedekle'}</button>
+            </section>
+            <section className="panel-card">
+              <div className="panel-title"><div><h2>Veri bütünlüğü denetimi</h2><p>Hesap, işlem, kategori, ödeme, hedef ve kur bağlantılarını salt okunur biçimde kontrol et.</p></div></div>
+              <p className="budget-note">Denetim hiçbir kaydı değiştirmez veya silmez. Bulduğu sorunları listeler; düzeltme işlemleri daha sonra açık onayınla yapılır.</p>
+              <button className="subtle-button" type="button" disabled={auditBusy} onClick={() => void runDataAudit()}>{auditBusy ? "Veriler kontrol ediliyor…" : "Veri bütünlüğünü denetle"}</button>
+              {auditReport && <>
+                <div className="allocation-results">
+                  <article className="allocation-result"><span>Kontrol edilen kayıt</span><b>{auditReport.recordsChecked}</b><small>{new Date(auditReport.checkedAt).toLocaleString("tr-TR")}</small></article>
+                  <article className="allocation-result"><span>Hata</span><b>{auditReport.errors}</b><small>Giderilmesi gereken tutarsızlık</small></article>
+                  <article className="allocation-result"><span>Uyarı</span><b>{auditReport.warnings}</b><small>İncelenmesi önerilen kayıt</small></article>
+                </div>
+                {auditReport.issues.length === 0
+                  ? <p className="form-hint" role="status">Sorun bulunamadı. Yerel kayıtlar kontrol edilen kurallarla tutarlı görünüyor.</p>
+                  : <div className="audit-issues">{auditReport.issues.map((issue, index) => <article className="audit-issue" key={issue.code + ":" + issue.recordId + ":" + index}>
+                    <div><b>{issue.severity === "error" ? "Hata" : "Uyarı"} · {issue.message}</b><small>{issue.store}{issue.recordId ? " · " + issue.recordId : ""}</small></div>
+                  </article>)}</div>}
+              </>}
             </section>
             <section className="panel-card">
               <div className="panel-title"><div><h2>Yedekten geri yükle</h2><p>Önce dosya doğrulanır; veriler doğrulama tamamlanmadan değiştirilmez.</p></div></div>
