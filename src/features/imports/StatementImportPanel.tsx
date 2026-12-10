@@ -68,8 +68,7 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
     catch(error){setMessage(error instanceof Error?error.message:'Geri alma başarısız.')}
     finally{setBusy(false)}
   }
-  return <section className="panel-card">
-    <div className="panel-title"><div><h2>Banka ekstresi içe aktar</h2><p>CSV / metin · önce önizleme, sonra tek atomik kayıt</p></div></div>
+  return <section className="panel-card tool-panel statement-import-panel"><details className="tool-disclosure"><summary><span className="tool-disclosure-icon">⇧</span><span className="tool-disclosure-copy"><b>Banka ekstresi içe aktar</b><small>CSV / metin · önce önizleme, sonra tek atomik kayıt</small></span><span className="tool-disclosure-action">Aç</span></summary><div className="tool-disclosure-body">
     <p className="budget-note">Dosya cihazda işlenir. Banka bağlantısı kurulmaz. Türkçe tutar (1.234,56) ve gg.aa.yyyy tarih biçimi desteklenir.</p>
     <label>Hedef hesap<select value={accountId} onChange={event=>{setAccountId(event.target.value);setPreview(null)}}><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit'&&item.archivedAt==null).map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
     <label>CSV dosyası seç<input type="file" accept=".csv,text/csv,text/plain" onChange={async event=>{const file=event.target.files?.[0];if(file){setCsv(await file.text());setPreview(null);setMessage(file.name+' yüklendi. Sütunları kontrol edip önizleme oluştur.')}}}/></label>
@@ -94,6 +93,5 @@ export function StatementImportPanel({ accounts, transactions, categories, rules
       {preview.rows.length>30&&<p className="form-hint">İlk 30 satır gösteriliyor; tüm satırlar doğrulandı.</p>}
     </div>}
     {importBatches.length>0&&<div className="import-batches"><b>Geri alınabilir içe aktarmalar</b>{importBatches.slice(0,5).map(batch=><div className="unassigned-row" key={batch.id}><span>{batch.count} işlem · {new Date(batch.createdAt).toLocaleString('tr-TR')}</span><button className="secondary-button" type="button" disabled={busy} onClick={async()=>{await undoBatch(batch.id)}}>Bu grubu geri al</button></div>)}</div>}
-    {message&&<p className="form-hint" role="status">{message}</p>}
-  </section>
+    {message&&<p className="form-hint" role="status">{message}</p>}</div></details></section>
 }
