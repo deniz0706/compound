@@ -9,11 +9,11 @@ import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
 
-export const BACKUP_FORMAT_VERSION = 1
-export const BACKUP_DATABASE_VERSION = 9
+export const BACKUP_FORMAT_VERSION = 2
+export const BACKUP_DATABASE_VERSION = 10
 export const BACKUP_STORES = [
   'accounts', 'transactions', 'budgets', 'categories', 'obligations',
-  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates'
+  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts'
 ] as const
 
 export type BackupStoreName = typeof BACKUP_STORES[number]
@@ -109,6 +109,36 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   validateRows<ExchangeRate>(data.exchangeRates, 'Döviz kuru', validateExchangeRate)
+  const outboxIds = new Set<string>()
+  for (const row of data.syncOutbox as SyncOutboxEntry[]) {
+    if (!isObject(row) || typeof row.operationId !== 'string' || !row.operationId.trim() ||
+      typeof row.recordType !== 'string' || !BACKUP_STORES.slice(0, 9).includes(row.recordType as never) ||
+      typeof row.recordId !== 'string' || !row.recordId.trim() ||
+      !Number.isSafeInteger(row.attempts) || row.attempts < 0 ||
+      typeof row.createdAt !== 'string' || !Number.isFinite(Date.parse(row.createdAt)) ||
+      (row.baseUpdatedAt !== null && !Number.isFinite(Date.parse(row.baseUpdatedAt))) ||
+      !isObject(row.record) || row.record.id !== row.recordId) {
+      throw new TypeError('Senkronizasyon kuyruğunda geçersiz kayıt bulundu.')
+    }
+    validateRecordMetadata(row.record, 'Senkronizasyon kuyruğu')
+    if (outboxIds.has(row.operationId)) throw new TypeError('Senkronizasyon kuyruğunda yinelenen işlem kimliği var.')
+    outboxIds.add(row.operationId)
+  }
+  const conflictIds = new Set<string>()
+  for (const row of data.syncConflicts as SyncConflictEntry[]) {
+    if (!isObject(row) || typeof row.conflictId !== 'string' || !row.conflictId.trim() ||
+      typeof row.recordType !== 'string' || typeof row.recordId !== 'string' ||
+      typeof row.detectedAt !== 'string' || !Number.isFinite(Date.parse(row.detectedAt)) ||
+      (row.baseUpdatedAt !== null && !Number.isFinite(Date.parse(row.baseUpdatedAt))) ||
+      !isObject(row.local) || row.local.id !== row.recordId ||
+      (row.remote !== null && (!isObject(row.remote) || row.remote.id !== row.recordId))) {
+      throw new TypeError('Senkronizasyon çakışma kaydında geçersiz veri bulundu.')
+    }
+    validateRecordMetadata(row.local, 'Yerel çakışma')
+    if (row.remote) validateRecordMetadata(row.remote, 'Uzak çakışma')
+    if (conflictIds.has(row.conflictId)) throw new TypeError('Senkronizasyon çakışmalarında yinelenen kimlik var.')
+    conflictIds.add(row.conflictId)
+  }
 
   const goalAccounts = new Set<string>()
   for (const goal of data.capitalGoals as CapitalGoal[]) {
