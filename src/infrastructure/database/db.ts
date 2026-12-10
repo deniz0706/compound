@@ -28,7 +28,7 @@ interface CompoundDB extends DBSchema {
 const DATABASE_NAME = 'compound-local'
 const DATABASE_VERSION = 11
 
-let databasePromise: Promise<IDBPDatabase<CompoundDB>> | undefined
+const databasePromises = new Map<string, Promise<IDBPDatabase<CompoundDB>>>()
 
 type LegacyCategory = Record<string, unknown> & { id: string; name: string; kind: 'income' | 'expense'; created_at: string; updated_at: string; deleted_at: string | null; owner_id: string | null }
 
@@ -159,9 +159,10 @@ function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
   }
 }
 
-export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
+export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<CompoundDB>> {
+  let databasePromise = databasePromises.get(databaseName)
   if (!databasePromise) {
-    databasePromise = openDB<CompoundDB>(DATABASE_NAME, DATABASE_VERSION, {
+    databasePromise = openDB<CompoundDB>(databaseName, DATABASE_VERSION, {
       upgrade(database, oldVersion, _newVersion, transaction) {
         if (oldVersion < 1) {
           const transactions = database.createObjectStore('transactions', { keyPath: 'id' })
@@ -213,13 +214,15 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
         if (oldVersion < 11) migrateLegacyCategoryReferences(transaction)
       }
     })
+    databasePromises.set(databaseName, databasePromise)
   }
   return databasePromise
 }
 
 export async function closeDatabaseForTests(): Promise<void> {
-  if (!databasePromise) return
-  const database = await databasePromise
-  database.close()
-  databasePromise = undefined
+  for (const databasePromise of databasePromises.values()) {
+    const database = await databasePromise
+    database.close()
+  }
+  databasePromises.clear()
 }
