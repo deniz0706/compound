@@ -26,11 +26,6 @@ export interface DataAuditReport {
   issues: DataAuditIssue[]
 }
 
-const BUILT_IN_CATEGORIES: Record<'income' | 'expense', string[]> = {
-  income: ['Maaş', 'Serbest gelir', 'Yatırım getirisi', 'Diğer'],
-  expense: ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
-}
-
 function normalize(value: string): string {
   return value.trim().toLocaleLowerCase('tr-TR')
 }
@@ -64,16 +59,17 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   const rates = rows<ExchangeRate>('exchangeRates')
 
   const accountById = new Map(accounts.map(item => [item.id, item]))
-  const categoryByName = new Map<string, FinancialCategory>()
-  for (const category of categories.filter(item => item.deleted_at === null)) {
+  const categoryById = new Map<string, FinancialCategory>()
+  const categoryNames = new Set<string>()
+  for (const category of categories.filter(item => item.deleted_at === null && item.archivedAt === null)) {
     const key = category.kind + ':' + normalize(category.name)
-    if (categoryByName.has(key)) add('error', 'duplicate-category', 'categories', category.id, 'Aynı türde aynı isimle birden fazla etkin özel kategori var.')
-    else categoryByName.set(key, category)
+    if (categoryNames.has(key)) add('error', 'duplicate-category', 'categories', category.id, 'Aynı türde aynı isimle birden fazla etkin kategori var.')
+    else categoryNames.add(key)
   }
-  const categoryExists = (name: string | null, kind: 'income' | 'expense') => {
-    if (name === null) return true
-    return BUILT_IN_CATEGORIES[kind].some(item => normalize(item) === normalize(name)) ||
-      categoryByName.has(kind + ':' + normalize(name))
+  for (const category of categories.filter(item => item.deleted_at === null)) categoryById.set(category.id, category)
+  const categoryExists = (id: string | null, kind: 'income' | 'expense') => {
+    if (id === null) return true
+    return categoryById.get(id)?.kind === kind
   }
   const checkAccount = (accountId: string, currency: string, store: BackupStoreName, id: string, purpose: string, allowCredit = true) => {
     const account = accountById.get(accountId)
@@ -94,7 +90,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   validate('accounts', accounts, validateAccount)
   validate('transactions', transactions, validateTransaction)
   validate('budgets', budgets, validateBudget)
-  validate('categories', categories, validateCategory)
+  for (const category of categories) { try { validateCategory(category, categories) } catch (cause) { add('error', 'invalid-record', 'categories', category.id, cause instanceof Error ? cause.message : 'Kategori doğrulanamadı.') } }
   validate('obligations', obligations, validateObligation)
   validate('allocationRules', rules, validateAllocationRule)
   validate('capitalGoals', goals, validateCapitalGoal)
@@ -120,7 +116,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   const budgetKeys = new Set<string>()
   for (const item of active<CategoryBudget>('budgets')) {
     if (!categoryExists(item.categoryId, 'expense')) add('error', 'missing-budget-category', 'budgets', item.id, 'Bütçe kategorisi etkin bir gider kategorisi değil.')
-    const key = normalize(item.categoryId) + ':' + item.period + ':' + item.startsOn.slice(0, 7)
+    const key = item.categoryId + ':' + item.period + ':' + item.startsOn.slice(0, 7)
     if (budgetKeys.has(key)) add('error', 'duplicate-monthly-budget', 'budgets', item.id, 'Aynı kategori ve ay için birden fazla etkin bütçe kaydı var.')
     budgetKeys.add(key)
   }
