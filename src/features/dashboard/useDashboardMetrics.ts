@@ -19,6 +19,7 @@ export function useDashboardMetrics(
   obligations: FinancialObligation[],
   recurringItems: RecurringTransaction[]
 ) {
+  const todayKey = localDateString()
   return useMemo(() => {
     const consolidatedNetWorth = calculateConsolidatedNetWorth(accounts, transactions, exchangeRates, 'TRY')
     const netWorth = consolidatedNetWorth.netWorthMinorUnits
@@ -73,5 +74,5 @@ export function useDashboardMetrics(
       forecastRows,
       forecastTotals
     }
-  }, [accounts, transactions, exchangeRates, obligations, recurringItems])
+  }, [accounts, transactions, exchangeRates, obligations, recurringItems, todayKey])
 }
