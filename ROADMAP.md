@@ -376,3 +376,13 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Confirm the PWA deployment workflow completes for this commit.
 - [ ] Test manual rate creation, provider-rate import, and rate deletion on Android/iPhone.
 - [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; modularization is still in progress.
+
+
+## Implementation checkpoint — recurring transactions panel extraction — 2026-12-10
+
+- [x] Extract the recurring income/expense page UI into `src/features/recurring/RecurringTransactionsPanel.tsx`.
+- [x] Keep recurring-form state, persistence, occurrence generation, auto-post processing, and user actions in the app shell; the extracted panel receives state and callbacks.
+- [x] Preserve the existing recurring form fields, account/category filtering, due-item actions, 90-day forecast, and recurring-template controls without changing ledger behavior.
+- [ ] Verify strict TypeScript, tests, and production build in GitHub Actions; no workflow result is currently visible for this commit.
+- [ ] Test recurring template creation/editing, pause/resume, skip, manual posting, and auto-post behavior on Android/iPhone.
+- [ ] Continue extracting remaining page-level JSX from `src/app/App.tsx`; modularization is still in progress.
