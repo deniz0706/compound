@@ -283,3 +283,16 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add a dedicated v9-to-v10 migration regression test proving existing account data survives and both sync stores are created.
 - [ ] Run CI and verify the migration test on the latest commit.
 - [ ] Add authenticated server transport, idempotent server mutation endpoint, pull cursor, and explicit conflict review UI.
+
+
+## Implementation checkpoint — repository outbox coverage — 2026-12-10
+
+- [x] Queue account, budget, category, capital goal, allocation rule, obligation, recurring template, exchange-rate and transaction mutations.
+- [x] Queue soft deletions as tombstone snapshots rather than physically removing records.
+- [x] Keep account/obligation validation and their outbox writes in the same IndexedDB transaction.
+- [x] Keep transaction edits, recurring occurrence creation + template advancement, and goal-allocation transfer batches atomic with their outbox envelopes.
+- [x] Queue ECB provider-rate imports as an atomic snapshot batch.
+- [x] Require the exact operation ID, not only a matching timestamp, to recognize an acknowledged remote retry.
+- [x] Add transaction repository regression checks for queued creates and deletions.
+- [ ] Add broader repository-level outbox regression coverage and verify the full CI build.
+- [ ] Add server-side idempotency ledger, authenticated push/pull API, cursor checkpoints, and conflict resolution UI.
