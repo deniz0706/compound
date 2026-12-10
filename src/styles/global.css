@@ -272,3 +272,10 @@
 .reconciliation-row>div{display:grid;gap:4px;min-width:0}.reconciliation-row b{font-size:11px}.reconciliation-row small{font-size:9px;color:var(--muted)}
 @media(min-width:900px){.transaction-tools-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.statement-import-panel{grid-column:1/-1}.phase2-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phase2-tools>.panel-card{margin:0}.phase2-tools>.panel-card:first-child{grid-column:1/-1}}
 @media(max-width:650px){.tool-panel{padding:14px}.tool-panel .form-grid{grid-template-columns:1fr}.reconciliation-row{grid-template-columns:1fr 1fr}.reconciliation-row>div{grid-column:1/-1}.reconciliation-row button{min-height:38px}.tool-panel .form-actions>*{flex:1}.sms-draft-card>div{align-items:flex-start;flex-direction:column}}
+
+/* Import disclosure content uses stacked labels rather than inline form flow */
+.tool-disclosure-body>label,.tool-disclosure-body .form-grid label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;color:var(--muted);font-size:10px}
+.tool-disclosure-body input,.tool-disclosure-body select,.tool-disclosure-body textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.tool-disclosure-body .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tool-disclosure-body .form-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px}
+@media(max-width:650px){.tool-disclosure-body .form-grid{grid-template-columns:1fr}}
