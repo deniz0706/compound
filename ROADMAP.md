@@ -486,7 +486,8 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Add bank-statement itemization for other card-related debt components (installments, cash advance, fees, interest, other).
 - [x] Keep itemized other debts inside the bank-reported statement balance; they are a breakdown, not an additional liability added on top of the statement total.
 - [x] Preserve itemized debt components through the existing statement record, backup, and sync record contract without a destructive database migration.
-- [ ] Verify the latest full CI, PWA deployment, and production build after the final UI/import fixes.
+- [x] Verify strict TypeScript, all 47 Vitest files / 259 tests, and production build through GitHub Actions on commit `5938fb08ed3b391639595743a080e2d40c17c47b`.
+- [x] Verify the PWA build and GitHub Pages deployment for commit `5938fb08ed3b391639595743a080e2d40c17c47b`.
 - [ ] Test installment auto-match/unmatch and other-debt itemization with real card data on Android and iPhone.
 
 **Behavior boundary:** An installment match is evidence that a part of a card purchase was paid by an existing transfer. Statement reconciliation is another view of that same transfer; the two views overlap and must not be summed as separate cash payments. Installment matches across parts are capped by the source transfer amount. Other-debt line items are included within, never added to, the bank-reported statement total.
