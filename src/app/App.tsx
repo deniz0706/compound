@@ -266,8 +266,8 @@ function App() {
   useEffect(() => { void reload() }, [reload])
 
   const {
-    consolidatedNetWorth, netWorth, totalCardDebt, spendablePositions, tryPosition,
-    monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate,
+    consolidatedNetWorth, netWorth, totalCardDebt, tryPosition,
+    monthPrefix, monthIncome, monthExpense, monthSavingsRate,
     netWorthHistory, forecastRows, forecastTotals
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
