@@ -539,3 +539,19 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 
 **Behavior boundary:** The planned amount remains the template's future estimate. The posted transaction stores the actual amount entered at confirmation. A posted occurrence is not forecast again: the transaction contributes to the ledger balance and the schedule advances (or completes) atomically. Bulk approval and opt-in auto-post continue to use the planned amount.
 
+
+
+## Implementation checkpoint — actual posting date override — 2026-12-10
+
+- [x] Add an actual realization-date field to the manual recurring/one-off posting confirmation, prefilled with the planned due date.
+- [x] Allow the user to record a payment or income on the date it actually happened, independently of the schedule's due date.
+- [x] Keep `recurringOccurrenceDate` tied to the original planned due date for stable occurrence identity and duplicate prevention; store the selected actual date in `occurredAt`.
+- [x] Validate the selected date as a real calendar date in strict `YYYY-MM-DD` form before creating the ledger transaction.
+- [x] Preserve schedule advancement/completion and future planned amount behavior.
+- [x] Add IndexedDB regression coverage for a late posting whose actual date differs from its due date, while preserving the original occurrence identity and blocking duplicate posting.
+- [x] Add cash-flow regression coverage proving a posted one-off uses the actual ledger date and is not forecast again on its planned date.
+- [x] Verify 48 test files / 271 tests, strict TypeScript, and production build on commit `027b784b7e270ed6fef5d34ebba0b0e284b604bb`.
+- [x] Verify PWA build and GitHub Pages deployment for the same commit.
+- [ ] Test manual actual-date correction, late posting, resulting balances, and forecast behavior on physical Android and iPhone devices.
+
+**Behavior boundary:** The actual transaction date is the date money moved. The recurring occurrence date remains the scheduled due date, so late posting cannot create a second occurrence or shift the future schedule anchor. Bulk approval and opt-in auto-post continue to use the planned amount and due date.
