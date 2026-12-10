@@ -76,6 +76,7 @@ export function previewStatementImport(
 ): StatementPreview {
   const table = parseDelimitedText(input, profile.delimiter)
   if (table.length < 2) throw new TypeError('Başlık ve en az bir işlem satırı gerekli.')
+  if (profile.amountConvention === 'separate-kind' && profile.columns.kind === undefined) throw new TypeError('Bu banka profili için işlem türü sütununu eşle.')
   const rows: ImportPreviewRow[] = []
   const seen = new Set<string>()
   table.slice(1).forEach((cells, index) => {
@@ -86,7 +87,13 @@ export function previewStatementImport(
       if (!title) throw new TypeError('İşlem açıklaması boş.')
       const rawAmount = parseBankAmount(cells[profile.columns.amount] ?? '')
       const explicitKind = profile.columns.kind === undefined ? null : (cells[profile.columns.kind] ?? '').toLocaleLowerCase('tr-TR')
-      const kind: TransactionKind = explicitKind ? (/gelir|gelen|alacak|income/.test(explicitKind) ? 'income' : /transfer/.test(explicitKind) ? 'transfer' : 'expense') : rawAmount >= 0 ? 'income' : 'expense'
+      let kind: TransactionKind
+      if (explicitKind) {
+        if (/gelir|gelen|alacak|income|credit/.test(explicitKind)) kind = 'income'
+        else if (/transfer|eft|havale/.test(explicitKind)) kind = 'transfer'
+        else if (/gider|harcama|borç|borc|debit|expense/.test(explicitKind)) kind = 'expense'
+        else throw new TypeError('İşlem türü sütunu tanınmadı: ' + explicitKind)
+      } else kind = rawAmount >= 0 ? 'income' : 'expense'
       if (kind === 'transfer') throw new TypeError('CSV transfer satırları bu içe aktarma akışında desteklenmiyor; ayrı işlem olarak gir.')
       const amountMinorUnits = Math.abs(rawAmount)
       if (!Number.isSafeInteger(amountMinorUnits) || amountMinorUnits <= 0) throw new TypeError('Tutar sıfır veya geçersiz.')
