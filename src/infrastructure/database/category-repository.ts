@@ -85,6 +85,12 @@ export class IndexedDbCategoryRepository {
     if (source.isSystem) throw new TypeError('Hazır sistem kategorisi kaynak olarak birleştirilemez.')
     if (source.kind !== target.kind) throw new TypeError('Farklı türdeki kategoriler birleştirilemez.')
     if (all.some(item => item.parentId === sourceId && item.deleted_at === null && item.archivedAt === null)) throw new TypeError('Önce alt kategorileri taşı veya birleştir.')
+    const sourceBudgets = (await tx.objectStore('budgets').getAll()).filter(item => item.categoryId === sourceId && item.deleted_at === null)
+    const targetBudgets = (await tx.objectStore('budgets').getAll()).filter(item => item.categoryId === targetId && item.deleted_at === null)
+    if (sourceBudgets.some(sourceBudget => targetBudgets.some(targetBudget =>
+      sourceBudget.startsOn.slice(0, 7) === targetBudget.startsOn.slice(0, 7)
+    ))) throw new TypeError('Kategorilerde aynı aya ait iki bütçe var. Önce bütçeleri birleştir veya birini kaldır.')
+
     const timestamp = now.toISOString()
     const outbox = tx.objectStore('syncOutbox')
     for (const storeName of ['transactions', 'budgets', 'recurringTransactions'] as const) {
