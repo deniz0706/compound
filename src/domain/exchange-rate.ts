@@ -28,7 +28,7 @@ export function validateExchangeRate(rate: ExchangeRate): void {
   if (rate.source !== 'manual' && rate.source !== 'provider') throw new TypeError('Unsupported exchange-rate source.')
 }
 
-/** Convert using the exact rate snapshot supplied by the caller; rounds half up to the target currency's minor unit. */
+/** Convert using the exact rate snapshot supplied by the caller; rounds half away from zero to the target currency's minor unit. */
 export function convertMoney(amount: Money, rate: ExchangeRate): Money {
   validateExchangeRate(rate)
   if (amount.currency !== rate.baseCurrency) throw new TypeError('Amount currency must match the exchange-rate base currency.')
@@ -37,7 +37,9 @@ export function convertMoney(amount: Money, rate: ExchangeRate): Money {
   const quoteDigits = getCurrencyFractionDigits(rate.quoteCurrency)
   const numerator = BigInt(amount.minorUnits) * BigInt(rate.rateScaled) * (10n ** BigInt(quoteDigits))
   const denominator = BigInt(EXCHANGE_RATE_SCALE) * (10n ** BigInt(sourceDigits))
-  const rounded = numerator >= 0n\n    ? (numerator + denominator / 2n) / denominator\n    : -((-numerator + denominator / 2n) / denominator)
+  const rounded = numerator >= 0n
+    ? (numerator + denominator / 2n) / denominator
+    : -((-numerator + denominator / 2n) / denominator)
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER) || rounded < BigInt(Number.MIN_SAFE_INTEGER)) {
     throw new RangeError('Converted amount exceeds the safe integer range.')
   }
