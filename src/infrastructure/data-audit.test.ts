@@ -1,0 +1,90 @@
+import 'fake-indexeddb/auto'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { auditLocalData } from './data-audit'
+import { closeDatabaseForTests, getDatabase } from './database/db'
+import type { FinancialAccount } from '../domain/account'
+import type { FinancialTransaction } from '../domain/transaction'
+
+const metadata = {
+  created_at: '2026-12-10T08:00:00.000Z',
+  updated_at: '2026-12-10T08:00:00.000Z',
+  deleted_at: null,
+  owner_id: null
+}
+const account: FinancialAccount = {
+  ...metadata, id: 'audit-account', name: 'Günlük', type: 'bank',
+  openingBalance: { minorUnits: 100000, currency: 'TRY' }, institution: null
+}
+const transaction: FinancialTransaction = {
+  ...metadata, id: 'audit-transaction', kind: 'expense',
+  amount: { minorUnits: 2500, currency: 'TRY' }, title: 'Market',
+  categoryId: 'Market', accountId: account.id, destinationAccountId: null,
+  occurredAt: '2026-12-10T08:00:00.000Z', note: null
+}
+
+afterAll(async () => closeDatabaseForTests())
+
+describe('auditLocalData', () => {
+  beforeEach(async () => {
+    await closeDatabaseForTests()
+    const db = await getDatabase()
+    const names = ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates'] as const
+    const tx = db.transaction(names as never, 'readwrite')
+    for (const name of names) await tx.objectStore(name as never).clear()
+    await tx.done
+  })
+
+  it('reports a clean database without changing records', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', account)
+    await db.put('transactions', transaction)
+    const report = await auditLocalData(new Date('2026-12-10T09:00:00.000Z'))
+    expect(report.recordsChecked).toBe(2)
+    expect(report.errors).toBe(0)
+    expect(report.warnings).toBe(0)
+    expect(await db.get('transactions', transaction.id)).toEqual(transaction)
+  })
+
+  it('detects active transactions linked to a missing account', async () => {
+    const db = await getDatabase()
+    await db.put('transactions', { ...transaction, accountId: 'missing-account' })
+    const report = await auditLocalData()
+    expect(report.issues).toContainEqual(expect.objectContaining({
+      severity: 'error', code: 'missing-account', store: 'transactions', recordId: transaction.id
+    }))
+  })
+
+  it('detects currency mismatches and references to archived accounts', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', { ...account, deleted_at: '2026-12-10T08:30:00.000Z' })
+    await db.put('transactions', { ...transaction, amount: { minorUnits: 2500, currency: 'USD' } })
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'archived-account-reference')).toBe(true)
+    expect(report.issues.some(issue => issue.code === 'account-currency-mismatch')).toBe(true)
+  })
+
+  it('detects duplicate recurring occurrences and duplicate exchange snapshots', async () => {
+    const db = await getDatabase()
+    const recurringBase = {
+      ...metadata, id: 'recurring-a', title: 'Kira', kind: 'expense' as const,
+      amount: { minorUnits: 10000, currency: 'TRY' }, accountId: account.id,
+      categoryId: 'Konut', frequency: 'monthly' as const, interval: 1,
+      nextDueOn: '2026-12-10', anchorDay: 10, anchorMonth: 12,
+      endDate: null, status: 'active' as const, note: null
+    }
+    await db.put('accounts', account)
+    await db.put('recurringTransactions', recurringBase)
+    await db.put('transactions', { ...transaction, id: 'occurrence-1', recurringTemplateId: recurringBase.id, recurringOccurrenceDate: '2026-12-10' })
+    await db.put('transactions', { ...transaction, id: 'occurrence-2', recurringTemplateId: recurringBase.id, recurringOccurrenceDate: '2026-12-10' })
+    const rate = {
+      ...metadata, id: 'rate-1', baseCurrency: 'USD', quoteCurrency: 'TRY',
+      rateScaled: 3_500_000_000, effectiveAt: '2026-12-10T00:00:00.000Z',
+      source: 'provider' as const, sourceLabel: 'Test'
+    }
+    await db.put('exchangeRates', rate)
+    await db.put('exchangeRates', { ...rate, id: 'rate-2' })
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'duplicate-recurring-occurrence')).toBe(true)
+    expect(report.issues.some(issue => issue.code === 'duplicate-exchange-rate')).toBe(true)
+  })
+})
