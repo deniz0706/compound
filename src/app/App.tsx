@@ -172,6 +172,7 @@ function App() {
   const monthTransactions = transactions.filter(transaction => transaction.occurredAt.slice(0, 7) === monthPrefix && transaction.amount.currency === 'TRY')
   const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
   const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
+  const monthSavingsRate = monthIncome > 0 ? (monthIncome - monthExpense) / monthIncome * 100 : null
   const recent = useMemo(() => transactions.slice(0, 5), [transactions])
   const filteredTransactions = useMemo(() => {
     const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
@@ -560,6 +561,7 @@ function App() {
               <article className="stat-card"><div className="stat-icon income"><ArrowDownLeft size={18} /></div><span>Gelir</span><strong>{formatMoney(createMoney(monthIncome, 'TRY'))}</strong><small>Bu ay</small></article>
               <article className="stat-card"><div className="stat-icon expense"><ArrowUpRight size={18} /></div><span>Gider</span><strong>{formatMoney(createMoney(monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
               <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Net nakit akışı</span><strong>{formatMoney(createMoney(monthIncome - monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
+              <article className="stat-card"><div className="stat-icon transfer"><Percent size={18} /></div><span>Tasarruf oranı</span><strong>{monthSavingsRate === null ? '—' : '%' + monthSavingsRate.toFixed(1).replace('.', ',')}</strong><small>{monthIncome > 0 ? 'Net akış / gelir' : 'Gelir kaydı gerekli'}</small></article>
             </div>
             <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı · Kart borcu {formatMoney(createMoney(totalCardDebt, 'TRY'))}</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
             <div className="lower-grid">
