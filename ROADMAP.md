@@ -305,7 +305,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add an owner-scoped generic record table with per-record revisions and a monotonic pull sequence.
 - [x] Enable RLS and restrict authenticated clients to reading only their own records and operation receipts.
 - [x] Revoke direct client mutation privileges; route writes through an authenticated security-definer RPC.
-- [x] Add per-record transaction locking and optimistic base-version checks.
+- [x] Add per-owner transaction serialization plus per-record locking and optimistic base-version checks; owner serialization keeps paginated pull cursors commit-ordered.
 - [x] Add an idempotency receipt ledger; exact retries return the original accepted revision and altered reuse is rejected.
 - [x] Preserve soft-delete tombstones on the server.
 - [x] Document project setup and the required two-user isolation / conflict / retry verification matrix in `SUPABASE-SETUP.md`.
