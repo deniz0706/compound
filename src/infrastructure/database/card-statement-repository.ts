@@ -97,9 +97,15 @@ export class IndexedDbCardStatementRepository {
     if (paid + amountMinorUnits > statement.statementBalanceMinorUnits) {
       throw new TypeError('Geri ödeme tutarı ekstrede kalan borcu aşıyor. Kısmi ödeme kaydı henüz desteklenmiyor.')
     }
+    const existingPayment = statement.payments.find(row => row.transactionId === payment.id)
+    const updatedPayments = existingPayment
+      ? statement.payments.map(row => row.transactionId === payment.id
+        ? { ...row, amountMinorUnits: row.amountMinorUnits + amountMinorUnits }
+        : row)
+      : [...statement.payments, { transactionId: payment.id, amountMinorUnits, paidAt: payment.occurredAt }]
     const updated: CardStatementRecord = {
       ...statement,
-      payments: [...statement.payments, { transactionId: payment.id, amountMinorUnits, paidAt: payment.occurredAt }],
+      payments: updatedPayments,
       updated_at: new Date().toISOString()
     }
     validateCardStatementRecord(updated)
