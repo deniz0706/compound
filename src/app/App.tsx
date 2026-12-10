@@ -19,6 +19,7 @@ import { calculateIncomeAllocation, type AllocationRule } from '../domain/alloca
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
+import { recommendBudgetsFromHistory } from '../domain/financial-planning'
 import type { FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
@@ -305,7 +306,7 @@ function App() {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition,
     monthPrefix, monthIncome, monthExpense, monthSavingsRate,
-    netWorthHistory, forecastRows, forecastTotals
+    netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
   const learnedCategoryMap = buildCategoryLearningMap(transactions)
@@ -946,6 +947,20 @@ function App() {
               <article className="stat-card"><div className="stat-icon transfer"><Percent size={18} /></div><span>Tasarruf oranı</span><strong>{monthSavingsRate === null ? '—' : '%' + monthSavingsRate.toFixed(1).replace('.', ',')}</strong><small>{monthIncome > 0 ? 'Net akış / gelir' : 'Gelir kaydı gerekli'}</small></article>
             </div>
             <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı · Kart borcu {formatMoney(createMoney(totalCardDebt, 'TRY'))}</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
+            <section className="panel-card planning-card">
+              <div className="panel-title"><div><h2>Bugün harcayabileceğin</h2><p>Bekleyen rezervler çıktıktan sonra, ay sonuna veya bilinen bir sonraki gelire kadar.</p></div><strong>{dailySpendable ? formatMoney(createMoney(dailySpendable.minorUnits,'TRY'))+'/gün' : '—'}</strong></div>
+              {dailySpendable ? <p className="budget-note">{dailySpendable.daysRemaining} gün · dönem sonu {dailySpendable.periodEnd} · Bu tutar bir harcama hedefi değil, mevcut bakiyenin zamana bölünmüş üst sınır tahminidir.</p> : <p className="budget-note">TRY cinsinden aktif nakit/banka bakiyesi bulunamadı.</p>}
+            </section>
+            <section className="panel-card planning-card">
+              <div className="panel-title"><div><h2>90 günlük nakit akışı</h2><p>Mevcut bakiyeler, tekrarlayanlar, bekleyen ödemeler ve kart ekstre vadeleri.</p></div><span className="tool-count">{cashflowForecast.reduce((sum,item)=>sum+item.events.length,0)} planlı hareket</span></div>
+              {cashflowForecast.length ? cashflowForecast.map(forecast=><article className="forecast-currency" key={forecast.currency}>
+                <div className="forecast-currency-head"><b>{forecast.currency}</b><span>Başlangıç {formatMoney(createMoney(forecast.startingBalanceMinorUnits,forecast.currency))}</span><strong className={forecast.lowestBalanceMinorUnits<0?'negative-text':'positive-text'}>En düşük {formatMoney(createMoney(forecast.lowestBalanceMinorUnits,forecast.currency))}</strong></div>
+                <div className="forecast-low-date">En düşük bakiye günü: {forecast.lowestBalanceDate}</div>
+                <div className="forecast-event-list">{forecast.events.slice(0,4).map((event,index)=><div key={event.date+event.title+event.source+index}><span>{event.date}</span><b>{event.title}</b><strong className={event.direction==='in'?'amount-positive':'amount-negative'}>{event.direction==='in'?'+':'−'}{formatMoney(createMoney(event.amountMinorUnits,event.currency))}</strong></div>)}</div>
+                {forecast.events.length>4&&<small className="budget-note">+{forecast.events.length-4} planlı hareket daha</small>}
+              </article>) : <p className="budget-note">Projeksiyon oluşturmak için aktif hesap ekle.</p>}
+              <p className="budget-note">Bu bir senaryodur; plansız harcamaları, değişken gelirleri ve henüz girilmemiş ekstreleri öngöremez. Para birimleri birbirine çevrilmez.</p>
+            </section>
             <div className="lower-grid">
               <section className="panel-card activity-card">
                 <div className="panel-title"><div><h2>Son işlemler</h2><p>Kaydettiğin son finansal hareketler</p></div><button className="subtle-button" onClick={() => setTab('transactions')}>Tümünü gör <ChevronRight size={14} /></button></div>
@@ -1178,6 +1193,12 @@ function App() {
           {tab === 'budgets' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Aylık bütçelerin</h2><p>Kategorilere limit koy; harcadığın ve kalan tutarı takip et.</p></div><button className="primary-button" onClick={() => { setEditingBudgetId(null); setBudgetAmount(''); setBudgetIncludeDescendants(false); setShowBudgetForm(value => !value) }}><Plus size={16} /> Bütçe ekle</button></div>
             <div className="budget-note">Bütçeler şu an TRY ve takvim ayı bazında çalışır. Harcamalar, işlemlerde seçtiğin kategoriye göre hesaplanır.</div>
+            {(() => {
+              const suggestions = recommendBudgetsFromHistory(transactions).filter(item=>item.currency==='TRY'&&!budgets.some(budget=>budget.categoryId===item.categoryId&&budget.startsOn.slice(0,7)===monthPrefix))
+              return suggestions.length ? <section className="panel-card budget-suggestions"><div className="panel-title"><div><h2>Geçmiş harcamalardan bütçe önerileri</h2><p>Son üç tamamlanmış ayın ortalaması + %10 tampon. Mevcut ay dahil değil.</p></div></div>
+                {suggestions.slice(0,6).map(item=>{const category=customCategories.find(value=>value.id===item.categoryId);return <article className="budget-suggestion-row" key={item.categoryId}><div><b>{category?.name??'Arşivli kategori'}</b><small>Ortalama {formatMoney(createMoney(item.averageMonthlyMinorUnits,item.currency))} · {item.monthsObserved}/3 ay</small></div><strong>{formatMoney(createMoney(item.recommendedMinorUnits,item.currency))}</strong><button className="subtle-button" type="button" onClick={()=>{setBudgetCategory(item.categoryId);setBudgetAmount(String(item.recommendedMinorUnits/100).replace('.',','));setBudgetIncludeDescendants(false);setEditingBudgetId(null);setShowBudgetForm(true)}}>Öneriyi forma aktar</button></article>})}
+              </section> : null
+            })()}
             {showBudgetForm && <form className="entry-form" onSubmit={saveBudget}>
               <div className="form-heading"><div><h3>{editingBudgetId ? 'Bütçeyi düzenle' : 'Yeni aylık bütçe'}</h3><p>Bu ay için kategori harcama limiti belirle.</p></div><button type="button" className="icon-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null); setBudgetIncludeDescendants(false) }}><X size={17} /></button></div>
               <label>Kategori<CategoryPicker categories={customCategories} kind="expense" value={budgetCategory} onChange={setBudgetCategory} required /></label>
