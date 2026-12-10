@@ -9,12 +9,14 @@ const FAILURE_DATABASE = 'compound-migration-failure-test'
 describe('IndexedDB v11 migration', () => {
   beforeAll(async () => {
     await closeDatabaseForTests()
-    await new Promise<void>(resolve => {
-      const request = indexedDB.deleteDatabase(MIGRATION_DATABASE)
-      request.onsuccess = () => resolve()
-      request.onerror = () => resolve()
-      request.onblocked = () => resolve()
-    })
+    for (const name of [MIGRATION_DATABASE, FAILURE_DATABASE]) {
+      await new Promise<void>(resolve => {
+        const request = indexedDB.deleteDatabase(name)
+        request.onsuccess = () => resolve()
+        request.onerror = () => resolve()
+        request.onblocked = () => resolve()
+      })
+    }
   })
 
   afterAll(async () => {
