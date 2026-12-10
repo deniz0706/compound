@@ -88,6 +88,7 @@ export function previewStatementImport(
       if (!title) throw new TypeError('İşlem açıklaması boş.')
       const rawAmount = parseBankAmount(cells[profile.columns.amount] ?? '')
       const explicitKind = profile.columns.kind === undefined ? null : (cells[profile.columns.kind] ?? '').toLocaleLowerCase('tr-TR')
+      if (profile.amountConvention === 'separate-kind' && !explicitKind) throw new TypeError('İşlem türü hücresi boş.')
       let kind: TransactionKind
       if (explicitKind) {
         if (/gelir|gelen|alacak|income|credit|maaş|maas|para girisi/.test(explicitKind)) kind = 'income'
