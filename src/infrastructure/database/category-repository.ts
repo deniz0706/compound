@@ -1,7 +1,7 @@
 import type { FinancialCategory } from '../../domain/category'
 import { validateCategory } from '../../domain/category'
 import { markDeleted } from '../../domain/record'
-import { persistLocalMutation } from '../sync/indexeddb-sync-outbox'
+import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbCategoryRepository {
@@ -21,8 +21,13 @@ export class IndexedDbCategoryRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const category = await database.get('categories', id)
-    if (!category || category.deleted_at !== null) return
-    await database.put('categories', markDeleted(category, now))
+    const tx = database.transaction(['categories', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('categories')
+    const category = await store.get(id)
+    if (!category || category.deleted_at !== null) { await tx.done; return }
+    const deleted = markDeleted(category, now)
+    await store.put(deleted)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('categories', deleted, category, now))
+    await tx.done
   }
 }
