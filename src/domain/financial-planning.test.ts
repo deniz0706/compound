@@ -49,6 +49,22 @@ describe('buildCashflowForecast',()=>{
   expect(result.events).toContainEqual(expect.objectContaining({date:'2026-12-18',title:'freelance',amountMinorUnits:450000,direction:'in',source:'one-time',kind:'income'}))
   expect(result.days.find(day=>day.date==='2026-12-18')?.closingBalanceMinorUnits).toBe(550000)
  })
+ it('replaces a posted one-time income forecast with the actual ledger amount exactly once',()=>{
+  const oneOff={...recurring('commission','income',450000,'bank','2026-12-18'),frequency:'once' as const,status:'completed' as const}
+  const posted={...transaction('commission-received','income',425000,'bank','2026-12-18T09:00:00+03:00'),recurringTemplateId:oneOff.id,recurringOccurrenceDate:oneOff.nextDueOn}
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[posted],recurring:[oneOff],obligations:[],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:15})[0]
+  expect(result.startingBalanceMinorUnits).toBe(525000)
+  expect(result.events.filter(event=>event.kind==='income'&&event.date==='2026-12-18')).toHaveLength(0)
+  expect(result.days.find(day=>day.date==='2026-12-18')?.closingBalanceMinorUnits).toBe(525000)
+ })
+ it('keeps the next recurring forecast while the already posted occurrence is included in the ledger once',()=>{
+  const monthly=recurring('salary','income',50000,'bank','2027-01-12')
+  const posted={...transaction('salary-dec','income',48000,'bank','2026-12-12T09:00:00+03:00'),recurringTemplateId:monthly.id,recurringOccurrenceDate:'2026-12-12'}
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[posted],recurring:[monthly],obligations:[],referenceDate:new Date('2026-12-10T12:00:00+03:00'),days:40})[0]
+  expect(result.startingBalanceMinorUnits).toBe(148000)
+  expect(result.events.filter(event=>event.kind==='income').map(event=>[event.date,event.amountMinorUnits])).toContainEqual(['2027-01-12',50000])
+  expect(result.days.find(day=>day.date==='2026-12-12')?.closingBalanceMinorUnits).toBe(148000)
+ })
  it('moves future recurring credit-card charges to the estimated statement payment date',()=>{
   const card=account('card','credit',0,{statementClosingDay:10,paymentDueDay:20})
   const template=recurring('streaming','expense',12000,'card','2027-01-05')
