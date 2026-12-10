@@ -68,8 +68,8 @@ jobs:
           source = path.read_text()
           import re
           version_code = 100000 + int(os.environ["VERSION_CODE"])
-          source, code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {version_code}", source, count=1)
-          source, name_count = re.subn(r"versionName\\s+['\\\"][^'\\\"]+['\\\"]", f'versionName "0.1.{os.environ["VERSION_CODE"]}"', source, count=1)
+          source, code_count = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", source, count=1)
+          source, name_count = re.subn(r"""versionName\s+["'][^"']+["']""", f'versionName "0.1.{os.environ["VERSION_CODE"]}"', source, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not safely set Android versionCode/versionName.")
           if "buildTypes {" not in source:
