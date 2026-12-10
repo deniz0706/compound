@@ -7,11 +7,12 @@ export interface LocalReminder { id:string; title:string; body:string; date:stri
 export type ReminderLeadDays = 0 | 1 | 3 | 7
 export const REMINDER_LEAD_OPTIONS: ReminderLeadDays[] = [0, 1, 3, 7]
 export function getReminderScheduleDate(date:string, daysBefore:ReminderLeadDays, time:string):Date {
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))throw new TypeError('Hatırlatma tarihi veya saati geçersiz.')
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new TypeError('Hatırlatma tarihi veya saati geçersiz.')
  const [year,month,day]=date.split('-').map(Number)
  const [hour,minute]=time.split(':').map(Number)
+ const original=new Date(Date.UTC(year,month-1,day,12))
+ if(original.getUTCFullYear()!==year||original.getUTCMonth()!==month-1||original.getUTCDate()!==day)throw new TypeError('Hatırlatma tarihi geçersiz.')
  const target=new Date(Date.UTC(year,month-1,day-daysBefore,12))
- if(target.getUTCFullYear()!==year&&daysBefore===0)throw new TypeError('Hatırlatma tarihi geçersiz.')
  return new Date(target.getUTCFullYear(),target.getUTCMonth(),target.getUTCDate(),hour,minute,0,0)
 }
 function notificationId(value:string):number{
@@ -23,9 +24,9 @@ export function useLocalReminders(reminders:LocalReminder[],budgetWarnings:strin
  const [enabled,setEnabled]=useState(()=>typeof localStorage!=='undefined'&&localStorage.getItem('compound.local-reminders')==='enabled')
  const [status,setStatus]=useState('Kapalı')
  const [daysBefore,setDaysBefore]=useState<ReminderLeadDays>(()=>{const value=Number(typeof localStorage!=='undefined'?localStorage.getItem('compound.reminder-days-before')??'1':'1');return REMINDER_LEAD_OPTIONS.includes(value as ReminderLeadDays)?value as ReminderLeadDays:1})
- const [reminderTime,setReminderTime]=useState(()=>typeof localStorage!=='undefined'?localStorage.getItem('compound.reminder-time')??'09:00':'09:00')
+ const [reminderTime,setReminderTime]=useState(()=>{const value=typeof localStorage!=='undefined'?localStorage.getItem('compound.reminder-time')??'09:00':'09:00';return /^([01]\d|2[0-3]):[0-5]\d$/.test(value)?value:'09:00'})
  const updateDaysBefore=useCallback((value:ReminderLeadDays)=>{setDaysBefore(value);localStorage.setItem('compound.reminder-days-before',String(value))},[])
- const updateReminderTime=useCallback((value:string)=>{if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value))return;setReminderTime(value);localStorage.setItem('compound.reminder-time',value)},[])
+ const updateReminderTime=useCallback((value:string)=>{if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return;setReminderTime(value);localStorage.setItem('compound.reminder-time',value)},[])
  const inAppReminders=useMemo(()=>reminders.map(item=>({...item,date:item.kind==='due'?localDateString(getReminderScheduleDate(item.date,daysBefore,reminderTime)):item.date})).filter(item=>item.date<=localDateString(new Date(Date.now()+7*86400000))).sort((a,b)=>a.date.localeCompare(b.date)),[reminders,daysBefore,reminderTime])
  const enable=useCallback(async()=>{
   if(!Capacitor.isNativePlatform()){setStatus('PWA: uygulama içi hatırlatmalar');return}
