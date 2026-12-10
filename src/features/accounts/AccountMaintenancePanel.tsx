@@ -8,6 +8,9 @@ import { detectSubscriptionCandidates } from '../../domain/subscription-detectio
 import { calculateReconciliation } from '../../domain/reconciliation'
 import { buildLatestCardStatement } from '../../domain/card-statement'
 import { suggestCardPayment } from '../../domain/card-payment-suggestion'
+import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
+import type { RecurringTransaction } from '../../domain/recurring-transaction'
+import { localDateString } from '../../domain/date'
 
 interface Props {
  accounts:FinancialAccount[]
@@ -15,8 +18,9 @@ interface Props {
  onSave:(item:FinancialTransaction)=>Promise<void>
  onArchive:(id:string)=>Promise<void>
  onUnarchive:(id:string)=>Promise<void>
+ onCreateRecurring:(suggestion:SubscriptionSuggestion)=>Promise<void>
 }
-export function AccountMaintenancePanel({accounts,transactions,onSave,onArchive,onUnarchive}:Props){
+export function AccountMaintenancePanel({accounts,transactions,onSave,onArchive,onUnarchive,onCreateRecurring}:Props){
  const [sms,setSms]=useState(''),[smsAccount,setSmsAccount]=useState(''),[smsDraft,setSmsDraft]=useState<ReturnType<typeof parseBankSms>>(null),[smsMessage,setSmsMessage]=useState('')
  const [actual,setActual]=useState<Record<string,string>>({}),[message,setMessage]=useState('')
  const subscriptions=detectSubscriptionCandidates(transactions)
@@ -54,7 +58,7 @@ export function AccountMaintenancePanel({accounts,transactions,onSave,onArchive,
   </section>
   <section className="panel-card">
    <div className="panel-title"><div><h2>Abonelik ve tekrar tespiti</h2><p>Aynı açıklama, yaklaşık aylık aralık ve ±%10 tutar koşulu.</p></div><span>{subscriptions.length}</span></div>
-   {subscriptions.length?subscriptions.map(item=><article className="audit-issue" key={item.accountId+item.title}><div><b>{item.title}</b><small>{item.transactionIds.length} tekrar · ortalama {item.intervalDays} gün · yaklaşık {(item.typicalAmountMinorUnits/100).toLocaleString('tr-TR',{minimumFractionDigits:2})} {item.currency}</small></div><span>Şablon adayı</span></article>):<p className="budget-note">Henüz yeterli düzenli işlem bulunamadı. En az 3 benzer gider gerekli.</p>}
+   {subscriptions.length?subscriptions.map(item=><article className="audit-issue" key={item.accountId+item.title}><div><b>{item.title}</b><small>{item.transactionIds.length} tekrar · ortalama {item.intervalDays} gün · yaklaşık {(item.typicalAmountMinorUnits/100).toLocaleString('tr-TR',{minimumFractionDigits:2})} {item.currency}</small></div>{accounts.find(account=>account.id===item.accountId&&account.archivedAt==null)?<button type="button" className="subtle-button" onClick={()=>void onCreateRecurring(item)}>Aylık şablon oluştur</button>:<span>Hesap arşivli</span>}</article>):<p className="budget-note">Henüz yeterli düzenli işlem bulunamadı. En az 3 benzer gider gerekli.</p>}
   </section>
   <section className="panel-card">
    <div className="panel-title"><div><h2>Bakiye mutabakatı</h2><p>Gerçek bakiyeyi gir; farkı ayrı düzeltme işlemi olarak kaydet.</p></div></div>
