@@ -3,6 +3,7 @@ import { validateTransaction } from '../../domain/transaction'
 import { calculateAccountBalance } from '../../domain/account'
 import { markDeleted } from '../../domain/record'
 import { getDatabase } from './db'
+import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
 
 export interface TransactionRepository {
   save(transaction: FinancialTransaction): Promise<void>
@@ -15,7 +16,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
   async save(transaction: FinancialTransaction): Promise<void> {
     validateTransaction(transaction)
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'transactions'], 'readwrite')
+    const tx = database.transaction(['accounts', 'transactions', 'syncOutbox'], 'readwrite')
     const accounts = tx.objectStore('accounts')
     const source = await accounts.get(transaction.accountId)
     if (!source || source.deleted_at !== null) throw new TypeError('İşlem hesabı bulunamadı veya etkin değil.')
@@ -25,7 +26,11 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
       if (!destination || destination.deleted_at !== null) throw new TypeError('Transfer hedef hesabı bulunamadı veya etkin değil.')
       if (destination.openingBalance.currency !== transaction.amount.currency) throw new TypeError('Transfer tutarı ve hedef hesap para birimleri eşleşmiyor.')
     }
-    await tx.objectStore('transactions').put(transaction)
+    const transactionStore = tx.objectStore('transactions')
+    const previous = await transactionStore.get(transaction.id)
+    const entry = createSyncOutboxEntry('transactions', transaction, previous)
+    await transactionStore.put(transaction)
+    await tx.objectStore('syncOutbox').add(entry)
     await tx.done
   }
 
@@ -37,7 +42,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
       if (transfer.kind !== 'transfer') throw new TypeError('Only transfer transactions can be saved in a transfer batch.')
     }
     const database = await getDatabase()
-    const tx = database.transaction(['accounts', 'transactions'], 'readwrite')
+    const tx = database.transaction(['accounts', 'transactions', 'syncOutbox'], 'readwrite')
     const accountStore = tx.objectStore('accounts')
     const transactionStore = tx.objectStore('transactions')
     const [allAccounts, existingTransactions] = await Promise.all([accountStore.getAll(), transactionStore.getAll()])
@@ -60,7 +65,13 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
       const balance = calculateAccountBalance(source, existingTransactions)
       if (balance < total) throw new RangeError('Source account does not have enough available balance for these transfers.')
     }
-    for (const transfer of transfers) await transactionStore.add(transfer)
+    const outbox = tx.objectStore('syncOutbox')
+    for (const transfer of transfers) {
+      const previous = await transactionStore.get(transfer.id)
+      const entry = createSyncOutboxEntry('transactions', transfer, previous)
+      await transactionStore.add(transfer)
+      await outbox.add(entry)
+    }
     await tx.done
   }
 
@@ -79,8 +90,17 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
 
   async softDelete(id: string, now = new Date()): Promise<void> {
     const database = await getDatabase()
-    const transaction = await database.get('transactions', id)
-    if (!transaction || transaction.deleted_at !== null) return
-    await database.put('transactions', markDeleted(transaction, now))
+    const tx = database.transaction(['transactions', 'syncOutbox'], 'readwrite')
+    const store = tx.objectStore('transactions')
+    const transaction = await store.get(id)
+    if (!transaction || transaction.deleted_at !== null) {
+      await tx.done
+      return
+    }
+    const deleted = markDeleted(transaction, now)
+    const entry = createSyncOutboxEntry('transactions', deleted, transaction, now)
+    await store.put(deleted)
+    await tx.objectStore('syncOutbox').add(entry)
+    await tx.done
   }
 }
