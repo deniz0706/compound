@@ -145,7 +145,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   }
 
   const statementKeys = new Set<string>()
-  const reconciledPayments = new Set<string>()
+  const reconciledPayments = new Map<string, number>()
   for (const statement of active<CardStatementRecord>('cardStatements')) {
     const account = accountById.get(statement.accountId)
     if (!account || account.type !== 'credit' || account.openingBalance.currency !== statement.currency) add('error', 'invalid-card-statement-account', 'cardStatements', statement.id, 'Ekstre kart hesabı bulunamadı veya para birimi uyuşmuyor.')
@@ -154,10 +154,14 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
     statementKeys.add(key)
     for (const payment of statement.payments) {
       const ledger = transactions.find(item => item.id === payment.transactionId && item.deleted_at === null)
-      if (!ledger || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || ledger.amount.minorUnits !== payment.amountMinorUnits || ledger.occurredAt !== payment.paidAt) add('error', 'invalid-card-statement-payment', 'cardStatements', statement.id, 'Ekstre ödemesi karşılık gelen kart geri ödeme transferiyle uyuşmuyor.')
-      if (reconciledPayments.has(payment.transactionId)) add('error', 'duplicate-card-payment-reconciliation', 'cardStatements', statement.id, 'Bir geri ödeme birden fazla ekstreyle mutabık kılınmış.')
-      reconciledPayments.add(payment.transactionId)
+      if (!ledger || ledger.kind !== 'transfer' || ledger.destinationAccountId !== statement.accountId || ledger.amount.currency !== statement.currency || payment.amountMinorUnits > ledger.amount.minorUnits || ledger.occurredAt !== payment.paidAt) add('error', 'invalid-card-statement-payment', 'cardStatements', statement.id, 'Ekstre ödemesi karşılık gelen kart geri ödeme transferiyle uyuşmuyor.')
+      reconciledPayments.set(payment.transactionId, (reconciledPayments.get(payment.transactionId) ?? 0) + payment.amountMinorUnits)
     }
+  }
+
+  for (const [transactionId, allocated] of reconciledPayments) {
+    const ledger = transactions.find(item => item.id === transactionId && item.deleted_at === null)
+    if (ledger && allocated > ledger.amount.minorUnits) add('error', 'overallocated-card-payment', 'cardStatements', transactionId, 'Ekstrelerle mutabık kılınan toplam geri ödeme, defter transferi tutarını aşıyor.')
   }
 
   const rateKeys = new Set<string>()
