@@ -20,7 +20,7 @@ export class IndexedDbRecurringTransactionRepository {
         throw new TypeError('Recurring transfer destination must be an active same-currency non-credit account.')
       }
     }
-    if (item.kind === 'transfer') {\n      const source = await tx.objectStore('accounts').get(item.accountId)\n      const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)\n      if (!source || source.deleted_at !== null || !destination || destination.deleted_at !== null || source.openingBalance.currency !== item.amount.currency || destination.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring transfer accounts are invalid.')\n    }\n    if (item.categoryId) {
+    if (item.categoryId) {
       const category = await tx.objectStore('categories').get(item.categoryId)
       if (!category || category.deleted_at !== null || category.kind !== item.kind) throw new TypeError('Recurring category is missing or has the wrong type.')
     }
@@ -47,6 +47,12 @@ export class IndexedDbRecurringTransactionRepository {
     const item = await templates.get(id)
     if (!item || item.deleted_at !== null || item.status !== 'active') throw new TypeError('Recurring template is not active.')
     if (transaction.recurringTemplateId !== id || transaction.recurringOccurrenceDate !== item.nextDueOn) throw new TypeError('Occurrence does not match the next due date.')
+    const source = await tx.objectStore('accounts').get(item.accountId)
+    if (!source || source.deleted_at !== null || source.openingBalance.currency !== item.amount.currency || (source.type === 'credit' && item.kind !== 'expense')) throw new TypeError('Recurring source account is invalid.')
+    if (item.kind === 'transfer') {
+      const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)
+      if (!destination || destination.deleted_at !== null || destination.type === 'credit' || destination.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring transfer destination is invalid.')
+    }
     if (transaction.kind !== item.kind || transaction.accountId !== item.accountId ||
       transaction.destinationAccountId !== (item.destinationAccountId ?? null) ||
       transaction.amount.minorUnits !== item.amount.minorUnits || transaction.amount.currency !== item.amount.currency ||
