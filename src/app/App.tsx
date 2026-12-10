@@ -42,6 +42,7 @@ import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, ty
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 import { StatementImportPanel } from '../features/imports/StatementImportPanel'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
+import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
 import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenancePanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
@@ -1121,24 +1122,63 @@ function App() {
 
           {tab === 'transactions' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
-            {showTransactionForm && <div className="transaction-entry-overlay" onClick={event => { if (event.target === event.currentTarget) setShowTransactionForm(false) }}><form className="entry-form transaction-entry-sheet" onSubmit={saveTransaction}>
-              <div className="form-heading"><div><h3>{editingTransactionId ? 'İşlemi düzenle' : 'Yeni işlem'}</h3><p>Finansal hareketini yerel cihazına kaydet.</p></div><button type="button" className="icon-button" onClick={() => setShowTransactionForm(false)}><X size={17} /></button></div>
-              {quickAddMode && !editingTransactionId ? <div className="quick-add-heading"><span>Hızlı ekle · son kullanılan hesap ve bugün seçili</span><button type="button" className="text-button" onClick={() => setQuickAddMode(false)}>Tam forma geç</button></div> : <div className="kind-switch"><button type="button" className={entryKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => { setEntryKind('expense'); setEntryCategory('') }}><ArrowUpRight size={16} /> Gider</button><button type="button" className={entryKind === 'income' ? 'selected income-choice' : ''} onClick={() => { setEntryKind('income'); setEntryCategory('') }}><ArrowDownLeft size={16} /> Gelir</button><button type="button" className={entryKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => { setEntryKind('transfer'); setEntryCategory('') }}><ArrowLeftRight size={16} /> Transfer</button></div>}
-              <div className="form-row"><label className="money-entry-label">Tutar<div className="money-input-shell"><span>{accounts.find(account => account.id === entryAccount)?.openingBalance.currency ?? 'TRY'}</span><input className="money-entry-input" inputMode="decimal" value={entryAmount} onChange={event => setEntryAmount(event.target.value)} placeholder="0,00" required /></div></label>{!quickAddMode && <label>Hesap<select value={entryAccount} onChange={event => setEntryAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id} disabled={account.archivedAt != null}>{account.name}{account.archivedAt ? ' · Arşivli' : ''} ({account.openingBalance.currency})</option>)}</select></label>}</div>
-              <label>İşlem adı<input list="transaction-title-suggestions" value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder={entryKind === 'expense' ? 'Örn. Market alışverişi' : entryKind === 'income' ? 'Örn. Maaş' : 'Örn. Hesaplar arası aktarım'} required maxLength={70} /><datalist id="transaction-title-suggestions">{recentTitles.map(title => <option key={title} value={title}/>)}</datalist></label>
-              {entryKind !== 'transfer' && <><label>Kategori<CategoryPicker categories={customCategories} kind={entryKind} value={entryCategory} onChange={setEntryCategory} allowNone /></label>{categorySuggestion && categorySuggestion.categoryId !== entryCategory && <button type="button" className="category-suggestion" onClick={() => setEntryCategory(categorySuggestion.categoryId)}>Öneriyi uygula: {customCategories.find(item => item.id === categorySuggestion.categoryId)?.name ?? 'Kategori'} · %{Math.round(categorySuggestion.confidence * 100)}<small>{categorySuggestion.reason}</small></button>}{entryCategory && entryTitle.trim() && !editingTransactionId && <button type="button" className="text-button" onClick={() => void saveCategoryAutomationRule()}>Bunu hep uygula</button>}</>}
-              {quickAddMode && !editingTransactionId && <button type="button" className="text-button" onClick={() => { const last = transactions[0]; if (!last) return; setEntryTitle(last.title); setEntryAmount(String(last.amount.minorUnits / (10 ** getCurrencyFractionDigits(last.amount.currency))).replace('.', ',')); setEntryAccount(last.accountId); setEntryKind(last.kind); setQuickAddMode(last.kind !== 'transfer'); setEntryDestination(last.destinationAccountId ?? ''); setEntryCategory(last.splits?.[0]?.categoryId ?? last.categoryId ?? ''); setEntryTags((last.tags??[]).join(', ')); setEntrySplitEnabled(Boolean(last.splits?.length)); setEntrySplitCategory(last.splits?.[1]?.categoryId ?? ''); setEntrySplitAmount(last.splits?.[1] ? String(last.splits[1].amountMinorUnits/(10**getCurrencyFractionDigits(last.amount.currency))).replace('.',',') : '') }}>Son işlemi tekrar ekle</button>}
-              {entryKind!=='transfer'&&<div className="transaction-extra-fields">
-                <label className="check-label"><input type="checkbox" checked={entrySplitEnabled} onChange={event=>setEntrySplitEnabled(event.target.checked)}/> İşlemi iki kategoriye böl</label>
-                {entrySplitEnabled&&<div className="form-row"><label>İkinci kategori<CategoryPicker categories={customCategories} kind={entryKind} value={entrySplitCategory} onChange={setEntrySplitCategory} required/></label><label>İkinci kategori tutarı<input inputMode="decimal" value={entrySplitAmount} onChange={event=>setEntrySplitAmount(event.target.value)} placeholder="0,00" required/></label></div>}
-              </div>}
-              <label>Etiketler (virgülle ayır)<input value={entryTags} onChange={event=>setEntryTags(event.target.value)} placeholder="market, aile, iş" maxLength={200}/></label>
-              {entryKind === 'expense' && accounts.find(account => account.id === entryAccount)?.type === 'credit' && <div className="installment-entry"><label className="check-label"><input type="checkbox" checked={installmentEnabled || Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} disabled={Boolean(editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan)} onChange={event => setInstallmentEnabled(event.target.checked)} /> Taksitli alışveriş</label>{installmentEnabled && !editingTransactionId && <div className="form-row"><label>Taksit sayısı<select value={installmentCount} onChange={event => setInstallmentCount(event.target.value)}>{Array.from({ length: 35 }, (_, index) => index + 2).map(count => <option key={count} value={count}>{count} taksit</option>)}</select></label><label>İlk taksit tarihi<input type="date" value={installmentFirstDueOn} onChange={event => setInstallmentFirstDueOn(event.target.value)} required /></label></div>}{editingTransactionId && transactions.find(item => item.id === editingTransactionId)?.installmentPlan && <p className="field-hint">Bu alışverişin taksit planı mevcut. Planı ödeme takviminden takip et.</p>}<p className="field-hint">Alışverişin tamamı kart borcuna bir kez eklenir. Kart ödemesini ayrıca banka → kart transferi olarak kaydet.</p></div>}
-              {!quickAddMode && entryKind === 'transfer' && <label>Hedef hesap<select value={entryDestination} onChange={event => setEntryDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.archivedAt == null && account.id !== entryAccount && account.openingBalance.currency === accounts.find(item => item.id === entryAccount)?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
-              {!quickAddMode && <label>Tarih<input type="date" value={entryDate} onChange={event => setEntryDate(event.target.value)} required /></label>}
-              {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
-              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingTransactionId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
-            </form></div>}
+            <TransactionEntrySheet
+              accounts={accounts}
+              transactions={transactions}
+              categories={customCategories}
+              recentTitles={recentTitles}
+              show={showTransactionForm}
+              editingId={editingTransactionId}
+              quickAddMode={quickAddMode}
+              onQuickAddModeChange={setQuickAddMode}
+              kind={entryKind}
+              onKindChange={value => { setEntryKind(value); setEntryCategory('') }}
+              amount={entryAmount}
+              onAmountChange={setEntryAmount}
+              accountId={entryAccount}
+              onAccountChange={setEntryAccount}
+              title={entryTitle}
+              onTitleChange={setEntryTitle}
+              categoryId={entryCategory}
+              onCategoryChange={setEntryCategory}
+              categorySuggestion={categorySuggestion}
+              onSaveCategoryRule={() => void saveCategoryAutomationRule()}
+              onRepeatLast={() => {
+                const last = transactions[0]
+                if (!last) return
+                setEntryTitle(last.title)
+                setEntryAmount(String(last.amount.minorUnits / (10 ** getCurrencyFractionDigits(last.amount.currency))).replace('.', ','))
+                setEntryAccount(last.accountId)
+                setEntryKind(last.kind)
+                setQuickAddMode(last.kind !== 'transfer')
+                setEntryDestination(last.destinationAccountId ?? '')
+                setEntryCategory(last.splits?.[0]?.categoryId ?? last.categoryId ?? '')
+                setEntryTags((last.tags ?? []).join(', '))
+                setEntrySplitEnabled(Boolean(last.splits?.length))
+                setEntrySplitCategory(last.splits?.[1]?.categoryId ?? '')
+                setEntrySplitAmount(last.splits?.[1] ? String(last.splits[1].amountMinorUnits / (10 ** getCurrencyFractionDigits(last.amount.currency))).replace('.', ',') : '')
+              }}
+              splitEnabled={entrySplitEnabled}
+              onSplitEnabledChange={setEntrySplitEnabled}
+              splitCategoryId={entrySplitCategory}
+              onSplitCategoryChange={setEntrySplitCategory}
+              splitAmount={entrySplitAmount}
+              onSplitAmountChange={setEntrySplitAmount}
+              tags={entryTags}
+              onTagsChange={setEntryTags}
+              installmentEnabled={installmentEnabled}
+              onInstallmentEnabledChange={setInstallmentEnabled}
+              installmentCount={installmentCount}
+              onInstallmentCountChange={setInstallmentCount}
+              installmentFirstDueOn={installmentFirstDueOn}
+              onInstallmentFirstDueOnChange={setInstallmentFirstDueOn}
+              destinationAccountId={entryDestination}
+              onDestinationChange={setEntryDestination}
+              date={entryDate}
+              onDateChange={setEntryDate}
+              onClose={() => setShowTransactionForm(false)}
+              onSubmit={saveTransaction}
+            />
 
             {transactions.length ? <>
               <div className="transaction-filters transaction-filters-primary">
