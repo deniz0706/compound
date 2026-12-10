@@ -5,7 +5,7 @@ Personal finance and capital-management app focused on cash-flow control, delibe
 ## Stack
 - React + TypeScript + Vite
 - Capacitor Android shell (application ID: `com.deniz0706.compound`)
-- Installable PWA for iPhone Safari
+- Installable PWA for iPhone Safari (GitHub Pages deployment)
 - IndexedDB local persistence (repository abstraction)
 - Vitest for financial-domain and repository tests
 
@@ -35,7 +35,7 @@ The UI and workflows are an early prototype. Goal contribution history and autom
 - `npm test`
 - `npm run build`
 
-The first release is local-only: no sign-in, Supabase integration, or cloud sync. Records are designed for future sync using UUIDs and canonical timestamps.
+The first release is local-only: no sign-in, Supabase integration, or cloud sync. The hosted PWA serves the app shell only; financial records remain in the device's IndexedDB. Records are designed for future sync using UUIDs and canonical timestamps.
 
 ## Android
 After dependencies are installed:
