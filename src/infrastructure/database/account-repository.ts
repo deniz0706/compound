@@ -93,8 +93,8 @@ export class IndexedDbAccountRepository {
     await outbox.add(createSyncOutboxEntry('accounts', accountDeleted, account, now))
 
     const linkedStores = [
-      { name: 'transactions' as const, matches: (item: { accountId?: string; destinationAccountId?: string }) => item.accountId === id || item.destinationAccountId === id },
-      { name: 'obligations' as const, matches: (item: { accountId?: string }) => item.accountId === id },
+      { name: 'transactions' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id || item.destinationAccountId === id },
+      { name: 'obligations' as const, matches: (item: { accountId?: string | null; destinationAccountId?: string | null }) => item.accountId === id },
       { name: 'capitalGoals' as const, matches: (item: { accountId?: string }) => item.accountId === id },
       { name: 'recurringTransactions' as const, matches: (item: { accountId?: string; destinationAccountId?: string }) => item.accountId === id || item.destinationAccountId === id }
     ]
