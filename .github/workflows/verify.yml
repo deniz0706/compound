@@ -2,10 +2,9 @@ name: Verify and build signed Android APK
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-  push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,13 +38,13 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.COMPOUND_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.COMPOUND_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.COMPOUND_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.COMPOUND_KEY_PASSWORD }}
+          KEY_ALIAS: compoundrelease
+          KEY_PASSWORD: ${{ secrets.COMPOUND_KEYSTORE_PASSWORD }}
         run: |
           test -n "$KEYSTORE_B64" || (echo "::error::Add COMPOUND_KEYSTORE_BASE64 to GitHub Actions secrets." && exit 1)
           test -n "$STORE_PASSWORD" || (echo "::error::Add COMPOUND_KEYSTORE_PASSWORD to GitHub Actions secrets." && exit 1)
-          test -n "$KEY_ALIAS" || (echo "::error::Add COMPOUND_KEY_ALIAS to GitHub Actions secrets." && exit 1)
-          test -n "$KEY_PASSWORD" || (echo "::error::Add COMPOUND_KEY_PASSWORD to GitHub Actions secrets." && exit 1)
+          test -n "$KEY_ALIAS" || exit 1
+          test -n "$KEY_PASSWORD" || (echo "::error::Add COMPOUND_KEYSTORE_PASSWORD to GitHub Actions secrets." && exit 1)
       - name: Install dependencies and generate Android project
         run: |
           npm install
