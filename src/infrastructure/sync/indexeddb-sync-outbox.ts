@@ -8,6 +8,25 @@ import type { SyncableStore, SyncOutboxEntry, SyncConflictEntry, SyncOutboxRepos
  * This is an infrastructure primitive; existing feature repositories are
  * migrated to use it in a separate, store-by-store change.
  */
+export function createSyncOutboxEntry<T extends RecordMetadata>(
+  storeName: SyncableStore,
+  record: T,
+  previous: T | undefined,
+  now = new Date()
+): SyncOutboxEntry {
+  return {
+    operationId: crypto.randomUUID(),
+    recordType: storeName,
+    recordId: record.id,
+    baseUpdatedAt: previous?.updated_at ?? null,
+    record,
+    createdAt: now.toISOString(),
+    attempts: 0,
+    lastAttemptAt: null,
+    lastError: null
+  }
+}
+
 export async function persistLocalMutation<T extends RecordMetadata>(
   storeName: SyncableStore,
   record: T,
@@ -20,17 +39,7 @@ export async function persistLocalMutation<T extends RecordMetadata>(
   const tx = database.transaction([storeName, 'syncOutbox'] as ('accounts' | 'transactions' | 'budgets' | 'categories' | 'obligations' | 'allocationRules' | 'capitalGoals' | 'recurringTransactions' | 'exchangeRates' | 'syncOutbox')[], 'readwrite')
   const records = tx.objectStore(storeName)
   const previous = await records.get(record.id) as T | undefined
-  const entry: SyncOutboxEntry = {
-    operationId: crypto.randomUUID(),
-    recordType: storeName,
-    recordId: record.id,
-    baseUpdatedAt: previous?.updated_at ?? null,
-    record,
-    createdAt: now.toISOString(),
-    attempts: 0,
-    lastAttemptAt: null,
-    lastError: null
-  }
+  const entry = createSyncOutboxEntry(storeName, record, previous, now)
   await records.put(record as never)
   await tx.objectStore('syncOutbox').add(entry)
   await tx.done
