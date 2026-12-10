@@ -41,9 +41,10 @@ export function advanceRecurringTemplate(item: RecurringTransaction, now = new D
 export interface RecurringForecastOccurrence {
   templateId: string
   title: string
-  kind: 'income' | 'expense'
+  kind: TransactionKind
   amount: Money
   accountId: string
+  destinationAccountId: string | null
   dueOn: string
 }
 
