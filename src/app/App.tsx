@@ -663,17 +663,18 @@ function App() {
               <section className="panel-card goal-card"><div className="panel-title"><div><h2>Sermaye hedefleri</h2><p>Acil durum rezervin ve yatırım havuzun</p></div><button className="subtle-button" onClick={() => setTab('goals')}>Tümünü gör <ChevronRight size={14} /></button></div>{capitalGoals.length ? <div className="goal-overview-list">{capitalGoals.slice(0,2).map(goal => { const account = accounts.find(item => item.id === goal.accountId); const progress = account ? calculateCapitalGoalProgress(goal, account, calculateAccountBalance(account, transactions)) : {currentMinorUnits:0,remainingMinorUnits:goal.target.minorUnits,progressPercent:0}; return <div className="goal-overview-item" key={goal.id}><div><b>{goal.name}</b><span>{formatMoney(createMoney(progress.currentMinorUnits,goal.target.currency))} / {formatMoney(goal.target)}</span></div><div className="budget-track"><span style={{width:progress.progressPercent+'%'}} /></div></div>})}</div> : <div className="goal-empty"><Target size={23}/><span>Henüz sermaye hedefi yok.</span><button className="subtle-button" onClick={() => setTab('goals')}>Hedef oluştur <ChevronRight size={14}/></button></div>}</section>
             </div>
             <section className="panel-card net-worth-history">
-              <div className="panel-title"><div><h2>Net varlık geçmişi</h2><p>Son 6 ay · TRY · Ay sonu / güncel bakiye</p></div><strong>{formatMoney(createMoney(netWorthHistory[netWorthHistory.length - 1]?.netWorthMinorUnits ?? 0, 'TRY'))}</strong></div>
+              <div className="panel-title"><div><h2>Net varlık geçmişi</h2><p>Son 6 ay · TRY · Ay sonı / güncel bakiye</p></div><strong>{netWorthHistory[netWorthHistory.length - 1]?.complete ? formatMoney(createMoney(netWorthHistory[netWorthHistory.length - 1].netWorthMinorUnits, 'TRY')) : 'Eksik kur'}</strong></div>
               <div className="net-worth-chart">{netWorthHistory.map(point => {
-                const maximum = Math.max(1, ...netWorthHistory.map(item => Math.abs(item.netWorthMinorUnits)))
+                const maximum = Math.max(1, ...netWorthHistory.filter(item => item.complete).map(item => Math.abs(item.netWorthMinorUnits)))
                 const height = Math.max(3, Math.abs(point.netWorthMinorUnits) / maximum * 100)
                 return <div className="net-worth-column" key={point.month}>
-                  <div className="net-worth-bar-wrap"><span className={point.netWorthMinorUnits < 0 ? 'net-worth-bar negative' : 'net-worth-bar'} style={{height: height + '%'}} /></div>
-                  <b>{formatMoney(createMoney(point.netWorthMinorUnits, 'TRY'))}</b>
+                  <div className="net-worth-bar-wrap"><span className={point.netWorthMinorUnits < 0 ? 'net-worth-bar negative' : 'net-worth-bar'} style={{height: height + '%', opacity: point.complete ? 1 : 0.35}} /></div>
+                  <b>{point.complete ? formatMoney(createMoney(point.netWorthMinorUnits, 'TRY')) : '—'}</b>
                   <small>{new Intl.DateTimeFormat('tr-TR', {month:'short'}).format(new Date(point.month + '-01T12:00:00'))}</small>
+                  {!point.complete && <small>Kur eksik: {point.missingCurrencies.join(', ')}</small>}
                 </div>
               })}</div>
-              <div className="budget-note">Geçmiş aylar ay sonu, içinde bulunduğumuz ay bugüne kadar kaydedilmiş hareketlerle hesaplanır. Tüm hesaplar geçerli tarihsel TRY kurlarıyla çevrilir. Eksik kur bulunan para birimleri toplama dahil edilmez.</div>
+              <div className="budget-note">Geçmiş aylar ay sonunda geçerli olan kurlarla çevrilir; içinde bulunduğumuz ay bugüne kadar kaydedilmiş hareketlerle hesaplanır. Eksik kur olan aylarda toplam gösterilmez.</div>
             </section>
           </>}
  
