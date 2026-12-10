@@ -53,7 +53,7 @@ describe('transaction pagination',()=>{
 
 describe('transaction tag search',()=>{
  it('matches a transaction by its label',()=>{
-  const item={...transaction('labelled','expense',500,'cash','2026-12-10T12:00:00.000Z'),tags:['market','family']}
+  const item={...rows[0],id:'labelled',tags:['market','family']}
   expect(filterTransactions([item],[],[],{search:'family',kind:'all',accountId:'all'})).toEqual([item])
  })
 })
