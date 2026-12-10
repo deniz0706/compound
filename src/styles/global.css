@@ -222,3 +222,5 @@
 .category-list-name{display:grid;gap:3px;flex:1;min-width:0}.category-list-name b{font-size:11px;font-weight:600;overflow-wrap:anywhere}.category-list-name small{font-size:9px;color:var(--muted)}
 .category-list-item .delete-button{flex-shrink:0}
 @media(max-width:600px){.category-form{grid-template-columns:1fr;padding:12px}.category-icon-options{grid-template-columns:repeat(4,minmax(0,1fr))}.category-color-options{gap:10px}.category-list-item{gap:6px;padding:7px}.category-list-item .delete-button{width:27px;height:27px}}
+
+.category-picker{display:flex;align-items:center;gap:8px;min-width:0}.category-picker select{flex:1;min-width:0}.category-picker-preview{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;flex-shrink:0}
