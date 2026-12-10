@@ -1,3 +1,4 @@
+import type { SyncOutboxEntry, SyncConflictEntry } from './sync/sync-storage'
 import { getDatabase } from './database/db'
 import { validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
