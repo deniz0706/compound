@@ -119,10 +119,10 @@ export function CardStatementManager({ account, transactions }: Props) {
   }
 
   function updateOtherDebtDraft(statementId: string, patch: Partial<{ title: string; kind: CardStatementDebtKind; amount: string }>) {
-    setOtherDebtDrafts(current => ({
-      ...current,
-      [statementId]: { title: '', kind: 'other', amount: '', ...current[statementId], ...patch }
-    }))
+    setOtherDebtDrafts(current => {
+      const draft = current[statementId] ?? { title: '', kind: 'other' as const, amount: '' }
+      return { ...current, [statementId]: { ...draft, ...patch } }
+    })
   }
 
   async function addOtherDebt(statement: CardStatementRecord) {
