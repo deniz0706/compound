@@ -1,0 +1,77 @@
+import { useMemo } from 'react'
+import type { FinancialAccount } from '../../domain/account'
+import { calculateAccountBalance } from '../../domain/account'
+import type { FinancialTransaction } from '../../domain/transaction'
+import type { ExchangeRate } from '../../domain/exchange-rate'
+import type { FinancialObligation } from '../../domain/obligation'
+import type { RecurringTransaction } from '../../domain/recurring-transaction'
+import { calculateNetWorthHistory, calculateSavingsRate } from '../../domain/analytics'
+import { calculateConsolidatedNetWorth } from '../../domain/consolidated-net-worth'
+import { calculateSpendableByCurrency } from '../../domain/obligation'
+import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
+import { createMoney } from '../../domain/money'
+import { localDateString, localMonthKey } from '../../domain/date'
+
+export function useDashboardMetrics(
+  accounts: FinancialAccount[],
+  transactions: FinancialTransaction[],
+  exchangeRates: ExchangeRate[],
+  obligations: FinancialObligation[],
+  recurringItems: RecurringTransaction[]
+) {
+  return useMemo(() => {
+    const consolidatedNetWorth = calculateConsolidatedNetWorth(accounts, transactions, exchangeRates, 'TRY')
+    const netWorth = consolidatedNetWorth.netWorthMinorUnits
+    const totalCardDebt = accounts
+      .filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY')
+      .reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
+    const spendablePositions = calculateSpendableByCurrency(
+      accounts.filter(account => account.type !== 'credit').map(account => ({
+        currency: account.openingBalance.currency,
+        minorUnits: calculateAccountBalance(account, transactions)
+      })),
+      obligations
+    )
+    const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
+    const monthPrefix = localMonthKey()
+    const monthTransactions = transactions.filter(transaction =>
+      localMonthKey(new Date(transaction.occurredAt)) === monthPrefix && transaction.amount.currency === 'TRY'
+    )
+    const monthIncome = monthTransactions
+      .filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit')
+      .reduce((sum, item) => sum + item.amount.minorUnits, 0)
+    const monthExpense = monthTransactions
+      .filter(item => item.kind === 'expense')
+      .reduce((sum, item) => sum + item.amount.minorUnits, 0)
+    const monthSavingsRate = calculateSavingsRate(
+      createMoney(monthIncome, 'TRY'),
+      monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount)
+    )
+    const netWorthHistory = calculateNetWorthHistory(accounts, transactions, 'TRY', new Date(), 6, exchangeRates)
+    const forecastStart = new Date()
+    const forecastEnd = new Date(forecastStart)
+    forecastEnd.setDate(forecastEnd.getDate() + 90)
+    const forecastRows = forecastRecurringOccurrences(recurringItems, localDateString(forecastStart), localDateString(forecastEnd))
+    const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
+      currency,
+      income: forecastRows.filter(row => row.kind === 'income' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0),
+      expense: forecastRows.filter(row => row.kind === 'expense' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0)
+    })).filter(row => row.income > 0 || row.expense > 0)
+
+    return {
+      consolidatedNetWorth,
+      netWorth,
+      totalCardDebt,
+      spendablePositions,
+      tryPosition,
+      monthPrefix,
+      monthTransactions,
+      monthIncome,
+      monthExpense,
+      monthSavingsRate,
+      netWorthHistory,
+      forecastRows,
+      forecastTotals
+    }
+  }, [accounts, transactions, exchangeRates, obligations, recurringItems])
+}
