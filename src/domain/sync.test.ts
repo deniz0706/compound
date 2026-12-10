@@ -57,7 +57,7 @@ describe('resolveSyncMutation', () => {
     expect(result.kind).toBe('conflict')
     if (result.kind !== 'conflict') throw new Error('Expected conflict')
     expect(result.conflict.local.amount).toBe(125)
-    expect(result.conflict.remote.amount).toBe(110)
+    expect(result.conflict.remote?.amount).toBe(110)
     expect(result.conflict.detectedAt).toBe('2026-12-10T10:00:00.000Z')
   })
 
