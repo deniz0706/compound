@@ -69,7 +69,7 @@ describe('compound backup', () => {
     }
     installmentPurchase.installmentPlan.installments[1] = {
       ...installmentPurchase.installmentPlan.installments[1],
-      payments: [{ transactionId: transfer.id, amountMinorUnits: 5000, paidAt: transfer.occurredAt }],
+      payments: [{ transactionId: transfer.id, amountMinorUnits: 2000, paidAt: transfer.occurredAt }],
       status: 'pending',
       paidAt: null
     }
@@ -93,11 +93,11 @@ describe('compound backup', () => {
     expect(validateCompoundBackup(backup).data.cardStatements).toEqual([firstStatement, secondStatement])
     const validated = validateCompoundBackup(backup)
     const savedPurchase = validated.data.transactions.find(row => (row as FinancialTransaction).id === installmentPurchase.id) as FinancialTransaction
-    expect(savedPurchase.installmentPlan?.installments[1].payments).toEqual([{ transactionId: transfer.id, amountMinorUnits: 5000, paidAt: transfer.occurredAt }])
+    expect(savedPurchase.installmentPlan?.installments[1].payments).toEqual([{ transactionId: transfer.id, amountMinorUnits: 2000, paidAt: transfer.occurredAt }])
     const invalid = structuredClone(backup)
     const invalidPurchase = invalid.data.transactions.find(row => (row as FinancialTransaction).id === installmentPurchase.id) as FinancialTransaction
     invalidPurchase.installmentPlan!.installments[1].payments = [{ transactionId: transfer.id, amountMinorUnits: 25001, paidAt: transfer.occurredAt }]
-    expect(() => validateCompoundBackup(invalid)).toThrow('taksit eşleştirmeleri transfer tutarını aşıyor')
+    expect(() => validateCompoundBackup(invalid)).toThrow('Installment payments cannot exceed')
   })
 
 
