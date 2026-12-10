@@ -152,16 +152,19 @@ export function recommendBudgetsFromHistory(transactions:FinancialTransaction[],
  return [...grouped.entries()].map(([key,totals])=>{
   const [categoryId,currency]=key.split('|')
   const total=totals.reduce((sum,value)=>safeAdd(sum,value,'Budget average'),0)
-  const average=Math.ceil(total/3)
-  return {categoryId,currency,averageMonthlyMinorUnits:average,recommendedMinorUnits:Math.ceil(average*1.1),monthsObserved:totals.filter(value=>value>0).length,monthlyTotals:totals}
+  const average=Number((BigInt(total)+2n)/3n)
+  const recommended=Number((BigInt(average)*110n+99n)/100n)
+  if(!Number.isSafeInteger(average)||!Number.isSafeInteger(recommended))throw new RangeError('Recommended budget exceeds the safe integer range.')
+  return {categoryId,currency,averageMonthlyMinorUnits:average,recommendedMinorUnits:recommended,monthsObserved:totals.filter(value=>value>0).length,monthlyTotals:totals}
  }).filter(item=>item.monthsObserved>=2).sort((a,b)=>b.recommendedMinorUnits-a.recommendedMinorUnits)
 }
 
 export function calculateBudgetTrend(monthlyTotals:number[],limitMinorUnits:number):{averageMinorUnits:number;overLimitMonths:number;trend:'rising'|'falling'|'stable'}{
  if(!Number.isSafeInteger(limitMinorUnits)||limitMinorUnits<=0)throw new RangeError('Budget limit must be positive minor units.')
  if(monthlyTotals.length===0||monthlyTotals.some(value=>!Number.isSafeInteger(value)||value<0))throw new RangeError('Monthly totals must be non-negative safe integers.')
- const average=Math.ceil(monthlyTotals.reduce((sum,value)=>safeAdd(sum,value,'Budget trend'),0)/monthlyTotals.length)
+ const total=monthlyTotals.reduce((sum,value)=>safeAdd(sum,value,'Budget trend'),0)
+ const average=Number((BigInt(total)+BigInt(monthlyTotals.length)-1n)/BigInt(monthlyTotals.length))
  const first=monthlyTotals[0],last=monthlyTotals[monthlyTotals.length-1]
- const trend=last>first*1.1?'rising':last<first*.9?'falling':'stable'
+ const trend=BigInt(last)*10n>BigInt(first)*11n?'rising':BigInt(last)*10n<BigInt(first)*9n?'falling':'stable'
  return {averageMinorUnits:average,overLimitMonths:monthlyTotals.filter(value=>value>limitMinorUnits).length,trend}
 }
