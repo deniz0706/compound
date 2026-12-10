@@ -23,6 +23,7 @@ import { useCategories } from '../features/categories/useCategories'
 import { CategoryPicker } from '../features/categories/CategoryPicker'
 import { CategoryManager } from '../features/categories/CategoryManager'
 import { useTransactionFilters } from '../features/transactions/useTransactionFilters'
+import { TransactionRow } from '../features/transactions/TransactionRow'
 import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
@@ -1148,20 +1149,6 @@ function App() {
 
 function EmptyState({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
   return <div className="empty-state"><div className="empty-icon">{icon}</div><b>{title}</b><span>{detail}</span></div>
-}
-
-function TransactionRow({ item, accounts, categories, onDelete, onEdit }: { item: FinancialTransaction; accounts: FinancialAccount[]; categories: FinancialCategory[]; onDelete: (id: string) => void; onEdit: (transaction: FinancialTransaction) => void }) {
-  const income = item.kind === 'income'
-  const transfer = item.kind === 'transfer'
-  const account = accounts.find(candidate => candidate.id === item.accountId)
-  const destination = accounts.find(candidate => candidate.id === item.destinationAccountId)
-  return <div className="transaction-row">
-    <div className={'transaction-symbol ' + (transfer ? 'transfer' : income ? 'income' : 'expense')}>{transfer ? <ArrowLeftRight size={17} /> : income ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</div>
-    <div className="transaction-info"><b>{item.title}</b><span>{transfer ? (account?.name ?? 'Hesap') + ' → ' + (destination?.name ?? 'Hedef hesap') : (account?.name ?? 'Hesap')}{item.categoryId ? ' · ' + (customCategories.find(category => category.id === item.categoryId)?.name ?? item.categoryId) : ''} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(item.occurredAt))}</span></div>
-    <strong className={transfer ? 'amount-transfer' : income ? 'amount-positive' : 'amount-negative'}>{transfer ? '' : income ? '+' : '−'}{formatMoney(item.amount)}</strong>
-    <button className="delete-button" onClick={() => onEdit(item)} aria-label={item.title + ' işlemini düzenle'}><Pencil size={14} /></button>
-    <button className="delete-button" onClick={() => onDelete(item.id)} aria-label={item.title + ' işlemini sil'}><Trash2 size={15} /></button>
-  </div>
 }
 
 export default App
