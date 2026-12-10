@@ -5,6 +5,7 @@ import { closeDatabaseForTests, getDatabase } from './database/db'
 import { newRecordMetadata } from '../domain/record'
 import { createMoney } from '../domain/money'
 import { createInstallmentPlan } from '../domain/installment-plan'
+import type { FinancialTransaction } from '../domain/transaction'
 import { persistLocalMutation } from './sync/indexeddb-sync-outbox'
 import { IndexedDbCardStatementRepository } from './database/card-statement-repository'
 import { IndexedDbAccountRepository } from './database/account-repository'
@@ -90,11 +91,12 @@ describe('compound backup', () => {
     await statementRepository.save(secondStatement)
     const backup = await createCompoundBackup()
     expect(validateCompoundBackup(backup).data.cardStatements).toEqual([firstStatement, secondStatement])
-    const savedPurchase = (validateCompoundBackup(backup).data.transactions as Array<{ id: string; installmentPlan?: { installments: Array<{ payments?: Array<{ transactionId: string; amountMinorUnits: number }> }> }> }>).find(row => row.id === installmentPurchase.id)!
+    const validated = validateCompoundBackup(backup)
+    const savedPurchase = validated.data.transactions.find(row => (row as FinancialTransaction).id === installmentPurchase.id) as FinancialTransaction
     expect(savedPurchase.installmentPlan?.installments[1].payments).toEqual([{ transactionId: transfer.id, amountMinorUnits: 5000, paidAt: transfer.occurredAt }])
     const invalid = structuredClone(backup)
-    const invalidPurchase = invalid.data.transactions.find((row: { id: string }) => row.id === installmentPurchase.id) as typeof installmentPurchase
-    invalidPurchase.installmentPlan.installments[1].payments = [{ transactionId: transfer.id, amountMinorUnits: 25001, paidAt: transfer.occurredAt }]
+    const invalidPurchase = invalid.data.transactions.find(row => (row as FinancialTransaction).id === installmentPurchase.id) as FinancialTransaction
+    invalidPurchase.installmentPlan!.installments[1].payments = [{ transactionId: transfer.id, amountMinorUnits: 25001, paidAt: transfer.occurredAt }]
     expect(() => validateCompoundBackup(invalid)).toThrow('taksit eşleştirmeleri transfer tutarını aşıyor')
   })
 
