@@ -13,7 +13,7 @@ import { getDueRecurringOccurrences, type RecurringTransaction, type RecurringFr
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
-import type { AllocationRule } from '../domain/allocation'
+import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
@@ -1009,7 +1009,7 @@ function App() {
           {loading ? <div className="panel-card loading-panel">Yerel finans verileri yükleniyor…</div> : null}
 
           {tab === 'overview' && !loading && <OverviewPanel
-            metrics={{consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions, monthPrefix, monthIncome, monthExpense, monthSavingsRate, netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable}}
+            metrics={{consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions, monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate, netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable}}
             accounts={accounts}
             transactions={transactions}
             capitalGoals={capitalGoals}
