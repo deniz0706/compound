@@ -38,7 +38,8 @@
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
 - [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
 - [x] Manual credit-card installment schedules with per-part due dates and paid status; purchase amount is booked once.
-- [ ] Recurring bills and subscriptions.
+- [x] Recurring income/expense templates with weekly, monthly, and yearly schedules, user-confirmed occurrence generation, skip/pause controls, and duplicate-safe atomic advancement.
+- [ ] Recurring obligations automatically reflected in the payment calendar and cash-flow forecast.
 - [ ] Automatic installment payment reconciliation against card repayment transfers.
 - [ ] Payment calendar and configurable reminders.
 

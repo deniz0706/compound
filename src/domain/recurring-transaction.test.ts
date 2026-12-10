@@ -1,0 +1,9 @@
+import { describe, expect, it } from 'vitest'
+import { advanceRecurringTemplate, validateRecurringTransaction, type RecurringTransaction } from './recurring-transaction'
+const base: RecurringTransaction = { id:'r1',created_at:'2026-12-01T00:00:00.000Z',updated_at:'2026-12-01T00:00:00.000Z',deleted_at:null,owner_id:null,title:'Kira',kind:'expense',amount:{minorUnits:100000,currency:'TRY'},accountId:'a1',categoryId:'Konut',frequency:'monthly',interval:1,nextDueOn:'2027-01-31',anchorDay:31,anchorMonth:1,endDate:null,status:'active',note:null }
+describe('recurring transactions',()=>{
+ it('preserves month-end anchors',()=>{const feb=advanceRecurringTemplate(base);const mar=advanceRecurringTemplate(feb);expect(feb.nextDueOn).toBe('2027-02-28');expect(mar.nextDueOn).toBe('2027-03-31')})
+ it('supports weekly and leap-year annual schedules',()=>{expect(advanceRecurringTemplate({...base,frequency:'weekly',nextDueOn:'2027-01-01'}).nextDueOn).toBe('2027-01-08');expect(advanceRecurringTemplate({...base,frequency:'yearly',nextDueOn:'2028-02-29',anchorDay:29,anchorMonth:2}).nextDueOn).toBe('2029-02-28')})
+ it('completes after end date',()=>{const a=advanceRecurringTemplate({...base,endDate:'2027-02-28'});expect(a.status).toBe('active');expect(advanceRecurringTemplate(a).status).toBe('completed')})
+ it('rejects invalid schedule data',()=>{expect(()=>validateRecurringTransaction({...base,interval:0})).toThrow();expect(()=>validateRecurringTransaction({...base,nextDueOn:'2027-02-30'})).toThrow();expect(()=>validateRecurringTransaction({...base,amount:{minorUnits:0,currency:'TRY'}})).toThrow()})
+})

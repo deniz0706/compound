@@ -1,0 +1,35 @@
+import type { Money } from './money'
+import type { RecordMetadata } from './record'
+export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly'
+export type RecurringStatus = 'active' | 'paused' | 'completed'
+export interface RecurringTransaction extends RecordMetadata {
+  title: string; kind: 'income' | 'expense'; amount: Money; accountId: string; categoryId: string | null
+  frequency: RecurringFrequency; interval: number; nextDueOn: string; anchorDay: number; anchorMonth: number
+  endDate: string | null; status: RecurringStatus; note: string | null
+}
+function parseDate(value: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError('Date must be YYYY-MM-DD.')
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) throw new TypeError('Date must be a real calendar date.')
+  return date
+}
+export function validateRecurringTransaction(item: RecurringTransaction): void {
+  if (!item.title.trim() || !item.accountId) throw new TypeError('Recurring title and account are required.')
+  if (!Number.isSafeInteger(item.amount.minorUnits) || item.amount.minorUnits <= 0) throw new RangeError('Recurring amount must be positive.')
+  if (!['weekly','monthly','yearly'].includes(item.frequency)) throw new TypeError('Invalid recurring frequency.')
+  if (!Number.isInteger(item.interval) || item.interval < 1 || item.interval > 12) throw new RangeError('Recurring interval must be between 1 and 12.')
+  parseDate(item.nextDueOn)
+  if (!Number.isInteger(item.anchorDay) || item.anchorDay < 1 || item.anchorDay > 31) throw new RangeError('Invalid recurring anchor day.')
+  if (!Number.isInteger(item.anchorMonth) || item.anchorMonth < 1 || item.anchorMonth > 12) throw new RangeError('Invalid recurring anchor month.')
+  if (item.endDate && parseDate(item.endDate).getTime() < parseDate(item.nextDueOn).getTime()) throw new RangeError('End date cannot be before the next due date.')
+  if (!['active','paused','completed'].includes(item.status)) throw new TypeError('Invalid recurring status.')
+}
+export function advanceRecurringTemplate(item: RecurringTransaction, now = new Date()): RecurringTransaction {
+  const current = parseDate(item.nextDueOn); let next: Date
+  if (item.frequency === 'weekly') { next = new Date(current); next.setUTCDate(next.getUTCDate() + item.interval * 7) }
+  else if (item.frequency === 'monthly') { const index = current.getUTCFullYear() * 12 + current.getUTCMonth() + item.interval; const year = Math.floor(index / 12), month = index % 12; next = new Date(Date.UTC(year, month, Math.min(item.anchorDay, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()))) }
+  else { const year = current.getUTCFullYear() + item.interval, month = item.anchorMonth - 1; next = new Date(Date.UTC(year, month, Math.min(item.anchorDay, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()))) }
+  const nextDueOn = next.toISOString().slice(0,10)
+  return { ...item, nextDueOn, status: item.endDate && nextDueOn > item.endDate ? 'completed' : item.status, updated_at: now.toISOString() }
+}

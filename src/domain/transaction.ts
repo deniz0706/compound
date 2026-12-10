@@ -14,6 +14,8 @@ export interface FinancialTransaction extends RecordMetadata {
   occurredAt: string
   note: string | null
   installmentPlan?: InstallmentPlan
+  recurringTemplateId?: string
+  recurringOccurrenceDate?: string
 }
 
 export function validateTransaction(transaction: FinancialTransaction): void {
@@ -31,4 +33,6 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (!Number.isSafeInteger(transaction.amount.minorUnits) || transaction.amount.minorUnits <= 0) throw new RangeError('Transaction amount must be positive.')
   if (transaction.kind !== 'expense' && transaction.installmentPlan) throw new TypeError('Only expense transactions can have installment plans.')
   if (transaction.installmentPlan) validateInstallmentPlan(transaction.installmentPlan, transaction.amount.minorUnits)
+  if (Boolean(transaction.recurringTemplateId) !== Boolean(transaction.recurringOccurrenceDate)) throw new TypeError('Recurring references must be provided together.')
+  if (transaction.recurringTemplateId && (transaction.kind === 'transfer' || !/^\d{4}-\d{2}-\d{2}$/.test(transaction.recurringOccurrenceDate!))) throw new TypeError('Invalid recurring transaction occurrence.')
 }

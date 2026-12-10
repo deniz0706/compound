@@ -6,6 +6,7 @@ import type { FinancialCategory } from '../../domain/category'
 import type { FinancialObligation } from '../../domain/obligation'
 import type { AllocationRule } from '../../domain/allocation'
 import type { CapitalGoal } from '../../domain/capital-goal'
+import type { RecurringTransaction } from '../../domain/recurring-transaction'
 
 interface CompoundDB extends DBSchema {
   transactions: {
@@ -38,6 +39,7 @@ interface CompoundDB extends DBSchema {
     value: AllocationRule
     indexes: { 'by-updated-at': string }
   }
+  recurringTransactions: { key: string; value: RecurringTransaction; indexes: { 'by-updated-at': string; 'by-next-due-on': string } }
   obligations: {
     key: string
     value: FinancialObligation
@@ -46,7 +48,7 @@ interface CompoundDB extends DBSchema {
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 7
+const DATABASE_VERSION = 8
 
 let databasePromise: Promise<IDBPDatabase<CompoundDB>> | undefined
 
@@ -69,6 +71,11 @@ export function getDatabase(): Promise<IDBPDatabase<CompoundDB>> {
         if (oldVersion < 4) {
           const categories = database.createObjectStore('categories', { keyPath: 'id' })
           categories.createIndex('by-updated-at', 'updated_at')
+        }
+        if (oldVersion < 8) {
+          const recurring = database.createObjectStore('recurringTransactions', { keyPath: 'id' })
+          recurring.createIndex('by-updated-at', 'updated_at')
+          recurring.createIndex('by-next-due-on', 'nextDueOn')
         }
         if (oldVersion < 7) {
           const capitalGoals = database.createObjectStore('capitalGoals', { keyPath: 'id' })
