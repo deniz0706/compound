@@ -56,6 +56,28 @@ describe('IndexedDbTransactionRepository', () => {
     expect(await db.getAll('transactions')).toHaveLength(1)
   })
 
+  it('saves bulk categorization in one transaction with outbox entries', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
+    const category = systemCategories.find(item => item.kind === 'expense' && item.name === 'Market')!
+    const repository = new IndexedDbTransactionRepository()
+    await repository.saveMany([{ ...sample, id: 'bulk-1' }, { ...sample, id: 'bulk-2', title: 'Market 2', categoryId: category.id }])
+    expect((await repository.findActive()).filter(item => item.id.startsWith('bulk-'))).toHaveLength(2)
+    expect((await db.getAll('syncOutbox')).filter(item => item.recordType === 'transactions')).toHaveLength(2)
+  })
+
+  it('rolls back all bulk categorization when any category is invalid', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
+    const repository = new IndexedDbTransactionRepository()
+    await expect(repository.saveMany([
+      { ...sample, id: 'bulk-good' },
+      { ...sample, id: 'bulk-bad', categoryId: 'not-a-category' }
+    ])).rejects.toThrow('kategori')
+    expect((await db.getAll('transactions')).filter(item => item.id.startsWith('bulk-'))).toHaveLength(0)
+    expect((await db.getAll('syncOutbox')).filter(item => item.recordType === 'transactions')).toHaveLength(0)
+  })
+
   it('chains queued edits to the exact prior local version', async () => {
     const db = await getDatabase()
     await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
