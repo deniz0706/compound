@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function StatementImportPanel({ accounts, transactions, categories, rules, onImport, onUndo }: Props) {
-  const [accountId,setAccountId]=useState(accounts[0]?.id ?? '')
+  const [accountId,setAccountId]=useState(accounts.find(item=>item.archivedAt==null&&item.type!=='credit')?.id ?? '')
   const [csv,setCsv]=useState('')
   const [delimiter,setDelimiter]=useState<';'|','|'\t'>(';')
   const [dateFormat,setDateFormat]=useState<'dd.MM.yyyy'|'yyyy-MM-dd'>('dd.MM.yyyy')
