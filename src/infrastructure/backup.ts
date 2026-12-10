@@ -182,17 +182,6 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   })
   const accountMap = new Map(accounts.map(account => [account.id, account]))
 
-  validateRows<FinancialTransaction>(data.transactions, 'İşlem', row => {
-    validateMoney(row.amount, 'İşlem')
-    validateTransaction(row)
-    const source = accountMap.get(row.accountId)
-    if (!source || source.openingBalance.currency !== row.amount.currency) throw new TypeError('İşlem hesabı bulunamadı veya para birimi uyuşmuyor.')
-    if (row.kind === 'transfer') {
-      const destination = accountMap.get(row.destinationAccountId!)
-      if (!destination || destination.openingBalance.currency !== row.amount.currency) throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi uyuşmuyor.')
-    }
-  })
-  validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row) })
   const categoryRows = validateRows<FinancialCategory>(data.categories, 'Kategori', row => validateCategory(row, data.categories as FinancialCategory[]))
   const categoryIds = new Set(categoryRows.map(category => category.id))
   for (const category of categoryRows) if (category.parentId && !categoryIds.has(category.parentId)) throw new TypeError('Kategori üst kaydı yedekte bulunamadı.')
@@ -203,6 +192,20 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     if (categoryNames.has(key)) throw new TypeError('Aynı türde yinelenen kategori adı bulundu.')
     categoryNames.add(key)
   }
+  const categoryMap = new Map(categoryRows.map(category => [category.id, category]))
+
+  validateRows<FinancialTransaction>(data.transactions, 'İşlem', row => {
+    validateMoney(row.amount, 'İşlem')
+    validateTransaction(row)
+    if (row.categoryId) { const category = categoryMap.get(row.categoryId); if (!category || category.kind !== (row.kind === 'income' ? 'income' : 'expense')) throw new TypeError('İşlem kategorisi yedekte bulunamadı veya türü uyuşmuyor.') }
+    const source = accountMap.get(row.accountId)
+    if (!source || source.openingBalance.currency !== row.amount.currency) throw new TypeError('İşlem hesabı bulunamadı veya para birimi uyuşmuyor.')
+    if (row.kind === 'transfer') {
+      const destination = accountMap.get(row.destinationAccountId!)
+      if (!destination || destination.openingBalance.currency !== row.amount.currency) throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi uyuşmuyor.')
+    }
+  })
+  validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row); const category = categoryMap.get(row.categoryId); if (!category || category.kind !== 'expense') throw new TypeError('Bütçe kategorisi yedekte bulunamadı.') })
   validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
     validateMoney(row.amount, 'Ödeme')
     validateObligation(row)
@@ -219,6 +222,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   validateRows<RecurringTransaction>(data.recurringTransactions, 'Tekrarlayan işlem', row => {
     validateMoney(row.amount, 'Tekrarlayan işlem')
     validateRecurringTransaction(row)
+    if (row.categoryId) { const category = categoryMap.get(row.categoryId); if (!category || category.kind !== row.kind) throw new TypeError('Tekrarlayan işlem kategorisi yedekte bulunamadı veya türü uyuşmuyor.') }
     const account = accountMap.get(row.accountId)
     if (!account || account.deleted_at !== null || account.type === 'credit' || account.openingBalance.currency !== row.amount.currency) {
       throw new TypeError('Tekrarlayan işlem hesabı geçersiz.')
