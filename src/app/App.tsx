@@ -4,12 +4,10 @@ import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, t
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
 import { simulateCompoundGrowth } from '../domain/compound-growth'
-import { calculateNetWorthHistory, calculateSavingsRate } from '../domain/analytics'
-import { calculateConsolidatedNetWorth } from '../domain/consolidated-net-worth'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import { buildLatestCardStatement } from '../domain/card-statement'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
-import { forecastRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
+import type { RecurringTransaction, RecurringFrequency } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, calculateCapitalGoalHistory, calculateRequiredMonthlyContribution, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
@@ -17,12 +15,13 @@ import { calculateIncomeAllocation, type AllocationRule } from '../domain/alloca
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
-import { calculateSpendableByCurrency, type FinancialObligation } from '../domain/obligation'
+import type { FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 import { IndexedDbBudgetRepository } from '../infrastructure/database/budget-repository'
 import { useCategories } from '../features/categories/useCategories'
 import { CategoryPicker } from '../features/categories/CategoryPicker'
+import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
@@ -266,36 +265,11 @@ function App() {
 
   useEffect(() => { void reload() }, [reload])
 
-  const consolidatedNetWorth = calculateConsolidatedNetWorth(accounts, transactions, exchangeRates, 'TRY')
-  const netWorth = consolidatedNetWorth.netWorthMinorUnits
-  const totalCardDebt = accounts.filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY').reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
-  const spendablePositions = calculateSpendableByCurrency(accounts.filter(account => account.type !== 'credit').map(account => ({ currency: account.openingBalance.currency, minorUnits: calculateAccountBalance(account, transactions) })), obligations)
-  const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
-    const monthPrefix = localMonthKey()
-  const monthTransactions = transactions.filter(transaction => localMonthKey(new Date(transaction.occurredAt)) === monthPrefix && transaction.amount.currency === 'TRY')
-  const monthIncome = monthTransactions.filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit').reduce((sum, item) => sum + item.amount.minorUnits, 0)
-  const monthExpense = monthTransactions.filter(item => item.kind === 'expense').reduce((sum, item) => sum + item.amount.minorUnits, 0)
-  const monthSavingsRate = calculateSavingsRate(createMoney(monthIncome, 'TRY'), monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount))
-  const netWorthHistory = calculateNetWorthHistory(accounts, transactions, 'TRY', new Date(), 6, exchangeRates)
-  const recent = useMemo(() => transactions.slice(0, 5), [transactions])
-  const filteredTransactions = useMemo(() => {
-    const query = transactionSearch.trim().toLocaleLowerCase('tr-TR')
-    return transactions.filter(item => {
-      const matchesSearch = !query || item.title.toLocaleLowerCase('tr-TR').includes(query) || (customCategories.find(category => category.id === item.categoryId)?.name ?? '').toLocaleLowerCase('tr-TR').includes(query) || (accounts.find(account => account.id === item.accountId)?.name ?? '').toLocaleLowerCase('tr-TR').includes(query)
-      const matchesKind = transactionKindFilter === 'all' || item.kind === transactionKindFilter
-      const matchesAccount = transactionAccountFilter === 'all' || item.accountId === transactionAccountFilter || item.destinationAccountId === transactionAccountFilter
-      return matchesSearch && matchesKind && matchesAccount
-    })
-  }, [transactions, accounts, customCategories, transactionSearch, transactionKindFilter, transactionAccountFilter])
-  const forecastStart = new Date()
-  const forecastEnd = new Date(forecastStart)
-  forecastEnd.setDate(forecastEnd.getDate() + 90)
-  const forecastRows = forecastRecurringOccurrences(recurringItems, localDateString(forecastStart), localDateString(forecastEnd))
-  const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
-    currency,
-    income: forecastRows.filter(row => row.kind === 'income' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0),
-    expense: forecastRows.filter(row => row.kind === 'expense' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0)
-  })).filter(row => row.income > 0 || row.expense > 0)
+  const {
+    consolidatedNetWorth, netWorth, totalCardDebt, spendablePositions, tryPosition,
+    monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate,
+    netWorthHistory, forecastRows, forecastTotals
+  } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
 
   async function deleteExchangeRate(id: string) {
