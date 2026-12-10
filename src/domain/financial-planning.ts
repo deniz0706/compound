@@ -15,7 +15,7 @@ export interface CashflowEvent {
   currency: Money['currency']
   amountMinorUnits: number
   direction: 'in' | 'out'
-  source: 'recurring' | 'obligation' | 'card-statement'
+  source: 'recurring' | 'one-time' | 'obligation' | 'card-statement'
   kind: TransactionKind
   accountId: string | null
 }
@@ -77,6 +77,7 @@ export function buildCashflowForecast(input:{
  const occurrences:RecurringForecastOccurrence[]=forecastRecurringOccurrences(input.recurring,start,end)
  const events:CashflowEvent[]=[]
  for(const occurrence of occurrences){
+  const plannedSource = occurrence.frequency === 'once' ? 'one-time' : 'recurring'
   const representedByObligation = occurrence.kind === 'expense' && input.obligations.some(item =>
    item.deleted_at === null && item.status === 'pending' &&
    item.dueOn === occurrence.dueOn &&
@@ -91,12 +92,12 @@ export function buildCashflowForecast(input:{
   if(occurrence.kind==='transfer'){
    const destination=input.accounts.find(item=>item.id===occurrence.destinationAccountId&&item.archivedAt==null&&item.deleted_at===null)
    if(!destination||destination.type==='credit'||destination.openingBalance.currency!==occurrence.amount.currency)continue
-   events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:'recurring',kind:'transfer',accountId:account.id})
+   events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:plannedSource,kind:'transfer',accountId:account.id})
    events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'in',source:'recurring',kind:'transfer',accountId:destination.id})
   }else if(occurrence.kind==='income'&&account.type!=='credit'){
-   events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'in',source:'recurring',kind:'income',accountId:account.id})
+   events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'in',source:plannedSource,kind:'income',accountId:account.id})
   }else if(occurrence.kind==='expense'&&account.type!=='credit'){
-   events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:'recurring',kind:'expense',accountId:account.id})
+   events.push({date:occurrence.dueOn,title:occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:plannedSource,kind:'expense',accountId:account.id})
   }else if(occurrence.kind==='expense'&&account.type==='credit'&&account.statementClosingDay&&account.paymentDueDay){
    const paymentDate=projectedCardPaymentDate(occurrence.dueOn,account.statementClosingDay,account.paymentDueDay)
    if(paymentDate>=start&&paymentDate<=end)events.push({date:paymentDate,title:account.name+' · '+occurrence.title,currency:occurrence.amount.currency,amountMinorUnits:occurrence.amount.minorUnits,direction:'out',source:'card-statement',kind:'expense',accountId:account.id})
