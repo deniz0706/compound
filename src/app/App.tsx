@@ -8,7 +8,7 @@ import { simulateCompoundGrowth } from '../domain/compound-growth'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import { buildLatestCardStatement } from '../domain/card-statement'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
-import type { RecurringTransaction, RecurringFrequency } from '../domain/recurring-transaction'
+import { getDueRecurringOccurrences, type RecurringTransaction, type RecurringFrequency } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, calculateCapitalGoalHistory, calculateRequiredMonthlyContribution, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
@@ -132,6 +132,7 @@ function App() {
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [showTransactionForm, setShowTransactionForm] = useState(false)
   const [quickAddMode, setQuickAddMode] = useState(false)
+  const autoPostStarted = useRef(false)
   const [bulkExpenseCategory, setBulkExpenseCategory] = useState('')
   const [bulkIncomeCategory, setBulkIncomeCategory] = useState('')
   const [entryKind, setEntryKind] = useState<EntryKind>('expense')
@@ -257,6 +258,12 @@ function App() {
   useEffect(() => { void reload() }, [reload])
 
   useEffect(() => {
+    if (loading || autoPostStarted.current) return
+    autoPostStarted.current = true
+    void processAutoPostRecurring()
+  }, [loading])
+
+  useEffect(() => {
     if (!allocationRule) return
     setSpendingPercent((allocationRule.spendingBasisPoints / 100).toString())
     setEmergencyPercent((allocationRule.emergencyBasisPoints / 100).toString())
@@ -274,6 +281,7 @@ function App() {
   const unassignedExpenses = transactions.filter(item => item.kind === 'expense' && item.categoryId === null)
   const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
   const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
+  const dueRecurringItems = recurringItems.filter(item => item.status === 'active' && item.nextDueOn <= localDateString())
 
   async function deleteExchangeRate(id: string) {
     await exchangeRateRepo.softDelete(id)
@@ -630,6 +638,36 @@ function App() {
   function editRecurring(item: RecurringTransaction) {
     setEditingRecurringId(item.id); setRecurringTitle(item.title); setRecurringAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ',')); setRecurringAccount(item.accountId); setRecurringKind(item.kind); setRecurringDestination(item.destinationAccountId ?? ''); setRecurringAutoPost(Boolean(item.autoPost)); setRecurringCategory(item.categoryId ?? ''); setRecurringFrequency(item.frequency); setRecurringInterval(String(item.interval)); setRecurringStartDate(item.nextDueOn); setRecurringEndDate(item.endDate ?? ''); setShowRecurringForm(true); setError('')
   }
+  async function processAutoPostRecurring() {
+    const todayDate = localDateString()
+    let templates = await recurringRepo.findActive()
+    const due = getDueRecurringOccurrences(templates, todayDate, 3)
+    const dueTemplateIds = new Set(due.map(item => item.templateId))
+    for (const templateId of dueTemplateIds) {
+      let current = templates.find(item => item.id === templateId)
+      let count = 0
+      while (current && current.autoPost && current.status === 'active' && current.nextDueOn <= todayDate && count < 3) {
+        const transaction: FinancialTransaction = {
+          ...newRecordMetadata(), kind: current.kind, amount: current.amount, title: current.title,
+          categoryId: current.kind === 'transfer' ? null : current.categoryId,
+          accountId: current.accountId, destinationAccountId: current.destinationAccountId ?? null,
+          occurredAt: localDateNoonIso(current.nextDueOn), note: current.note,
+          recurringTemplateId: current.id, recurringOccurrenceDate: current.nextDueOn
+        }
+        try {
+          await recurringRepo.recordNextDue(current.id, transaction)
+          templates = await recurringRepo.findActive()
+          current = templates.find(item => item.id === templateId)
+          count += 1
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : 'Otomatik tekrarlayan işlem oluşturulamadı.')
+          break
+        }
+      }
+    }
+    await reload()
+  }
+
   async function recordRecurring(item: RecurringTransaction) {
     try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: item.destinationAccountId ?? null, occurredAt: localDateNoonIso(item.nextDueOn), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan işlem oluşturulamadı.') }
@@ -925,6 +963,10 @@ function App() {
               <button className="primary-button" onClick={() => { setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? ''); setRecurringDestination(''); setRecurringAutoPost(false); setRecurringKind('expense'); setRecurringCategory(''); setRecurringFrequency('monthly'); setRecurringInterval('1'); setRecurringStartDate(localDateString()); setRecurringEndDate(''); setShowRecurringForm(value => !value) }}><Plus size={16}/> Şablon ekle</button>
             </div>
             <div className="budget-note">Vade geldiğinde “İşleme dönüştür” ile onaylarsın. Otomatik para hareketi oluşturulmaz; eski dönemler tek tek işlenir veya atlanır.</div>
+            {dueRecurringItems.length > 0 && <section className="due-recurring-banner">
+              <div><b>Vadesi gelenler</b><span>{dueRecurringItems.length} tekrarlayan kayıt onay bekliyor.</span></div>
+              <button className="primary-button" onClick={async () => { for (const item of dueRecurringItems) await recordRecurring(item) }}>Tümünü sırayla onayla</button>
+            </section>}
             <section className="budget-summary recurring-forecast">
               <div><span>Önümüzdeki 90 gün</span><b>{forecastRows.length} planlı vade</b></div>
               {forecastTotals.map(total => <div key={total.currency}><span>{total.currency} · Beklenen gelir / gider</span><b className="amount-positive">{formatMoney(createMoney(total.income, total.currency as CurrencyCode))}</b><b className="amount-negative">{formatMoney(createMoney(total.expense, total.currency as CurrencyCode))}</b></div>)}
