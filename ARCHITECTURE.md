@@ -202,3 +202,11 @@ The first release is local-only: no sign-in, user-facing account system, Supabas
 - Conflicts preserve local and remote snapshots until an explicit user action removes the conflict.
 - Portable backup format v2 includes both pending outbox operations and unresolved conflicts, so a device export does not discard unsynchronized work.
 - Important current boundary: this is storage infrastructure only. Existing feature repositories have not all been migrated to write through the outbox, and there is no network worker, authentication, Supabase endpoint, or automatic sync yet. Do not present records as synchronized until those pieces exist.
+
+
+### Outbox coverage and acknowledgement identity
+
+- Financial repository mutations now enqueue their record snapshots in the same IndexedDB transaction as the corresponding write, including soft deletions, recurring occurrence + template advancement, goal-allocation transfer batches, and provider FX imports.
+- The remote snapshot contract includes `lastOperationId`. Matching `updated_at` alone is not sufficient to acknowledge a retry: only the exact operation ID plus matching record version is considered already applied. This prevents coincidental timestamp equality from silently dropping a distinct mutation.
+- The server must persist the last accepted operation ID with each record (or provide an equivalent durable idempotency ledger) before the future transport can use this resolver.
+- The outbox is still not a connected sync service. No user authentication, server mutation API, pull cursor, or background transport exists yet.
