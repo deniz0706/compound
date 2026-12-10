@@ -7,6 +7,15 @@ export class IndexedDbObligationRepository {
   async save(obligation: FinancialObligation): Promise<void> {
     validateObligation(obligation)
     const database = await getDatabase()
+    if (obligation.accountId && obligation.deleted_at === null) {
+      const tx = database.transaction(['accounts', 'obligations'], 'readwrite')
+      const account = await tx.objectStore('accounts').get(obligation.accountId)
+      if (!account || account.deleted_at !== null) throw new TypeError('Ödeme hesabı bulunamadı veya etkin değil.')
+      if (account.openingBalance.currency !== obligation.amount.currency) throw new TypeError('Ödeme ve hesap para birimleri eşleşmiyor.')
+      await tx.objectStore('obligations').put(obligation)
+      await tx.done
+      return
+    }
     await database.put('obligations', obligation)
   }
 
