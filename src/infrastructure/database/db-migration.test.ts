@@ -73,9 +73,10 @@ describe('IndexedDB v12 migration', () => {
     legacy.close()
 
     const upgraded = await getDatabase(MIGRATION_DATABASE)
-    expect(upgraded.version).toBe(12)
+    expect(upgraded.version).toBe(13)
     expect(upgraded.objectStoreNames.contains('syncOutbox')).toBe(true)
     expect(upgraded.objectStoreNames.contains('syncConflicts')).toBe(true)
+    expect(upgraded.objectStoreNames.contains('cardStatements')).toBe(true)
     expect(upgraded.objectStoreNames.contains('categoryRules')).toBe(true)
     expect(await upgraded.get('accounts', 'preserved-account')).toMatchObject({ name: 'Legacy' })
     expect(await upgraded.getAll('syncOutbox')).toEqual([])
