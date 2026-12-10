@@ -11,9 +11,9 @@ export function parseBankSms(input: string, currency: CurrencyCode = 'TRY'): Sms
   let amountMinorUnits: number
   try { amountMinorUnits = Math.abs(parseBankAmount(amountMatch[1] ?? amountMatch[2])) } catch { return null }
   if (!amountMinorUnits) return null
-  const cardLast4 = text.match(/(?:\\*{2,}|x{2,}|son\\s*4|ending)\\s*(\\d{4})/i)?.[1] ?? null
+  const cardLast4 = text.match(/(?:\\*{2,}|x{2,}|son\\s*4|ending)\\s*(\\d{4})|(\\d{4})\\s+ile\\s+biten/i)?.slice(1).find(Boolean) ?? null
   const direction = /iade|hesabınıza|alacak|ödeme alındı|gelen havale/i.test(text) ? 'income' : 'expense'
-  const beforeAmount = text.slice(0, amountMatch.index).replace(/(?:kartınızdan|kartinizdan|hesabınızdan|hesabinizdan|tutarında|tutarinda)/gi, '').trim()
+  const beforeAmount = text.slice(0, amountMatch.index).replace(/(?:\\d{4}\\s+ile\\s+biten|kartınızla|kartinizla|kartınızdan|kartinizdan|hesabınızdan|hesabinizdan|tutarında|tutarinda|işleminde|isleminde)/gi, '').trim()
   const afterAmount = text.slice((amountMatch.index ?? 0) + amountMatch[0].length)
   const merchant = (beforeAmount.split(/[.!\\n]/).pop() ?? '').trim() || (afterAmount.split(/[.!\\n]/)[0] ?? '').trim()
   const title = merchant.replace(/(?:işlem|harcama|alışveriş|alisveris)[:：-]?/gi, '').trim().slice(0,80) || 'SMS işlemi'
