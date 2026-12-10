@@ -187,7 +187,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   for (const category of categoryRows) if (category.parentId && !categoryIds.has(category.parentId)) throw new TypeError('Kategori üst kaydı yedekte bulunamadı.')
   const categoryNames = new Set<string>()
   for (const category of categoryRows) {
-    if (category.deleted_at !== null) continue
+    if (category.deleted_at !== null || category.archivedAt !== null) continue
     const key = category.kind + ':' + category.name.trim().toLocaleLowerCase('tr-TR')
     if (categoryNames.has(key)) throw new TypeError('Aynı türde yinelenen kategori adı bulundu.')
     categoryNames.add(key)
