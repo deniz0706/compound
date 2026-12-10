@@ -22,9 +22,10 @@ export function useDashboardMetrics(
 ) {
   const todayKey = localDateString()
   return useMemo(() => {
-    const consolidatedNetWorth = calculateConsolidatedNetWorth(accounts, transactions, exchangeRates, 'TRY')
+    const activeAccounts = accounts.filter(account => account.deleted_at === null && account.archivedAt == null)
+    const consolidatedNetWorth = calculateConsolidatedNetWorth(activeAccounts, transactions, exchangeRates, 'TRY')
     const netWorth = consolidatedNetWorth.netWorthMinorUnits
-    const totalCardDebt = accounts
+    const totalCardDebt = activeAccounts
       .filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY')
       .reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
     const reserveThrough = new Date()
@@ -33,7 +34,7 @@ export function useDashboardMetrics(
     const reserveOccurrences = forecastRecurringOccurrences(recurringItems, todayKey, reserveThroughKey)
     const recurringReservations = calculateRecurringSoftReservations(reserveOccurrences, obligations, accounts, todayKey, reserveThroughKey)
     const spendablePositions = calculateSpendableByCurrency(
-      accounts.filter(account => account.type !== 'credit').map(account => ({
+      activeAccounts.filter(account => account.type !== 'credit').map(account => ({
         currency: account.openingBalance.currency,
         minorUnits: calculateAccountBalance(account, transactions)
       })),
@@ -55,12 +56,12 @@ export function useDashboardMetrics(
       createMoney(monthIncome, 'TRY'),
       monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount)
     )
-    const netWorthHistory = calculateNetWorthHistory(accounts, transactions, 'TRY', new Date(), 6, exchangeRates)
+    const netWorthHistory = calculateNetWorthHistory(activeAccounts, transactions, 'TRY', new Date(), 6, exchangeRates)
     const forecastStart = new Date()
     const forecastEnd = new Date(forecastStart)
     forecastEnd.setDate(forecastEnd.getDate() + 90)
     const forecastRows = forecastRecurringOccurrences(recurringItems, localDateString(forecastStart), localDateString(forecastEnd))
-    const cashflowForecast = buildCashflowForecast({ accounts, transactions, recurring: recurringItems, obligations, referenceDate: forecastStart, days: 90 })
+    const cashflowForecast = buildCashflowForecast({ accounts: activeAccounts, transactions, recurring: recurringItems, obligations, referenceDate: forecastStart, days: 90 })
     const nextIncomeDate = cashflowForecast.flatMap(item => item.events.filter(event => event.kind === 'income' && event.currency === 'TRY').map(event => event.date)).sort()[0] ?? null
     const dailySpendable = tryPosition ? calculateDailySpendable(tryPosition.spendableMinorUnits, forecastStart, nextIncomeDate) : null
     const forecastTotals = ['TRY', 'USD', 'EUR'].map(currency => ({
