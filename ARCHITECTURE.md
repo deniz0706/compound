@@ -192,3 +192,13 @@ The first release is local-only: no sign-in, user-facing account system, Supabas
 - If both sides changed, or an expected remote record disappeared, the result is a conflict that preserves both snapshots (the remote snapshot may be absent).
 - The domain resolver never writes to IndexedDB or the network and never picks a winner. A future UI must let the user inspect and resolve conflicts explicitly.
 - This is a tested policy prototype, not a connected sync engine. There is no outbox, Supabase schema, authentication, or network sync yet.
+
+
+### Durable local sync storage prototype
+
+- IndexedDB schema v10 adds `syncOutbox` and `syncConflicts`; existing financial stores are preserved by a numbered migration.
+- `persistLocalMutation` atomically writes a record snapshot and its outbox envelope in one IndexedDB transaction, recording the exact prior `updated_at` as the base version.
+- The outbox tracks attempts and the last failure, and removes an operation only after an explicit acknowledgement.
+- Conflicts preserve local and remote snapshots until an explicit user action removes the conflict.
+- Portable backup format v2 includes both pending outbox operations and unresolved conflicts, so a device export does not discard unsynchronized work.
+- Important current boundary: this is storage infrastructure only. Existing feature repositories have not all been migrated to write through the outbox, and there is no network worker, authentication, Supabase endpoint, or automatic sync yet. Do not present records as synchronized until those pieces exist.
