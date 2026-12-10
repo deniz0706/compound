@@ -38,6 +38,19 @@ describe('IndexedDbTransactionRepository', () => {
     expect(queued[0]).toMatchObject({ recordType: 'transactions', recordId: sample.id, baseUpdatedAt: null })
   })
 
+  it('chains queued edits to the exact prior local version', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
+    const repository = new IndexedDbTransactionRepository()
+    await repository.save(sample)
+    const edited = { ...sample, amount: { minorUnits: 2500, currency: 'TRY' as const }, updated_at: '2026-12-09T12:00:00.000Z' }
+    await repository.save(edited)
+    const queue = (await db.getAll('syncOutbox')).filter(item => item.recordId === sample.id)
+    expect(queue).toHaveLength(2)
+    expect(queue[0].baseUpdatedAt).toBeNull()
+    expect(queue[1].baseUpdatedAt).toBe(sample.updated_at)
+  })
+
   it('rejects a missing or currency-mismatched account', async () => {
     const repository = new IndexedDbTransactionRepository()
     await expect(repository.save(sample)).rejects.toThrow(/hesabı bulunamadı/)
