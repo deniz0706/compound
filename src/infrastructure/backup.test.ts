@@ -47,6 +47,30 @@ describe('compound backup', () => {
     expect(validated.data.syncConflicts).toEqual([])
   })
 
+  it('converts v2 name-based category references and seeds stable system IDs', async () => {
+    const current = await createCompoundBackup()
+    const legacyData = {
+      ...current.data,
+      categories: [{
+        id: 'legacy-custom-category', name: 'Evcil hayvan', kind: 'expense',
+        created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+        deleted_at: null, owner_id: null
+      }],
+      transactions: [{
+        ...newRecordMetadata(), kind: 'expense' as const, amount: createMoney(1000, 'TRY'),
+        title: 'Mama', categoryId: 'Evcil hayvan', accountId: account.id,
+        destinationAccountId: null, occurredAt: '2026-12-10T10:00:00.000Z', note: null
+      }]
+    }
+    const legacy = { ...current, formatVersion: 2, databaseVersion: 10, data: legacyData }
+    const validated = validateCompoundBackup(legacy)
+    const custom = validated.data.categories.find(row => (row as { name: string }).name === 'Evcil hayvan') as { id: string; color: string; isSystem: boolean }
+    expect(custom).toMatchObject({ id: 'legacy-custom-category', color: '#9299A3', isSystem: false })
+    expect((validated.data.transactions[0] as { categoryId: string }).categoryId).toBe(custom.id)
+    expect(validated.data.categories.some(row => (row as { name: string; isSystem: boolean }).name === 'Market' && (row as { isSystem: boolean }).isSystem)).toBe(true)
+    expect(validated.formatVersion).toBe(3)
+  })
+
   it('rejects malformed and unsupported backups before writing', async () => {
     const db = await getDatabase()
     await db.put('accounts', account)
