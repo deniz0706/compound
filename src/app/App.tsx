@@ -32,6 +32,7 @@ import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
+import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
 import { getInstallmentPaidMinorUnits } from '../domain/installment-plan'
@@ -80,6 +81,7 @@ const budgetRepo = new IndexedDbBudgetRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
+const recurringRepo = new IndexedDbRecurringTransactionRepository()
 const exchangeRateRepo = new IndexedDbExchangeRateRepository()
 const installmentReconciliationRepo = new IndexedDbInstallmentReconciliationRepository()
 
