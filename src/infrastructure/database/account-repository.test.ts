@@ -1,33 +1,50 @@
 import 'fake-indexeddb/auto'
-import { afterAll, describe, expect, it } from 'vitest'
-import { closeDatabaseForTests } from './db'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { closeDatabaseForTests, getDatabase } from './db'
 import { IndexedDbAccountRepository } from './account-repository'
 import type { FinancialAccount } from '../../domain/account'
 
 const account: FinancialAccount = {
   id: 'b3b3f48d-4a2f-4f12-8d71-123456789abc',
-  created_at: '2026-12-09T10:00:00.000Z',
-  updated_at: '2026-12-09T10:00:00.000Z',
-  deleted_at: null,
-  owner_id: null,
-  name: 'Nakit',
-  type: 'cash',
-  openingBalance: { minorUnits: 250000, currency: 'TRY' },
-  institution: null
+  created_at: '2026-12-09T10:00:00.000Z', updated_at: '2026-12-09T10:00:00.000Z',
+  deleted_at: null, owner_id: null, name: 'Nakit', type: 'cash',
+  openingBalance: { minorUnits: 250000, currency: 'TRY' }, institution: null
 }
 
 afterAll(async () => closeDatabaseForTests())
 
 describe('IndexedDbAccountRepository', () => {
+  beforeEach(async () => {
+    await closeDatabaseForTests()
+    const db = await getDatabase()
+    const tx = db.transaction(['accounts','transactions','obligations','capitalGoals','recurringTransactions'], 'readwrite')
+    for (const name of ['accounts','transactions','obligations','capitalGoals','recurringTransactions'] as const) await tx.objectStore(name).clear()
+    await tx.done
+  })
+
   it('saves and lists active accounts', async () => {
     const repository = new IndexedDbAccountRepository()
     await repository.save(account)
     expect(await repository.findActive()).toContainEqual(account)
   })
 
-  it('soft deletes accounts', async () => {
+  it('soft deletes an unreferenced account', async () => {
     const repository = new IndexedDbAccountRepository()
+    await repository.save(account)
     await repository.softDelete(account.id, new Date('2026-12-09T11:00:00.000Z'))
     expect(await repository.findActive()).toHaveLength(0)
+  })
+
+  it('blocks deletion while an active obligation references the account', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', account)
+    await db.put('obligations', {
+      id: 'obligation-linked', created_at: account.created_at, updated_at: account.updated_at,
+      deleted_at: null, owner_id: null, title: 'Kira', amount: { minorUnits: 1000, currency: 'TRY' },
+      dueOn: '2026-12-15', accountId: account.id, status: 'pending', note: null
+    })
+    const repository = new IndexedDbAccountRepository()
+    await expect(repository.softDelete(account.id)).rejects.toThrow(/aktif finansal kayıtlara bağlı/)
+    expect((await db.get('accounts', account.id))?.deleted_at).toBeNull()
   })
 })
