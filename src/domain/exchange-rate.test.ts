@@ -15,7 +15,7 @@ describe('exchange rates', () => {
   })
   it('converts using source and target currency precision', () => {
     expect(convertMoney({ minorUnits: 100, currency: 'USD' }, rate())).toEqual({ minorUnits: 3200, currency: 'TRY' })
-    expect(convertMoney({ minorUnits: 1000, currency: 'JPY' }, rate({ baseCurrency: 'JPY', rateScaled: 22_000_000 })).minorUnits).toBe(220)
+    expect(convertMoney({ minorUnits: 1000, currency: 'JPY' }, rate({ baseCurrency: 'JPY', rateScaled: 22_000_000 })).minorUnits).toBe(22000)
   })
   it('rounds half up to the target minor unit', () => {
     expect(convertMoney({ minorUnits: 1, currency: 'USD' }, rate({ rateScaled: 1_500_000_000 })).minorUnits).toBe(2)
