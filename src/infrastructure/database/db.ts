@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { FinancialAccount } from '../../domain/account'
 import type { CategoryBudget } from '../../domain/budget'
@@ -32,79 +32,98 @@ const databasePromises = new Map<string, Promise<IDBPDatabase<CompoundDB>>>()
 
 type LegacyCategory = Record<string, unknown> & { id: string; name: string; kind: 'income' | 'expense'; created_at: string; updated_at: string; deleted_at: string | null; owner_id: string | null }
 
-function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
+async function migrateLegacyCategoryReferences(
+  transaction: IDBPTransaction<CompoundDB, Array<keyof CompoundDB>, 'versionchange'>
+): Promise<void> {
   const categoryStore = transaction.objectStore('categories')
-  const categoryRequest = categoryStore.getAll()
-  categoryRequest.onsuccess = () => {
-    const now = new Date().toISOString()
-    const categories = categoryRequest.result as LegacyCategory[]
-    const migrated = categories.map(category => ({
-      ...category,
-      parentId: typeof category.parentId === 'string' ? category.parentId : null,
-      color: typeof category.color === 'string' ? category.color : '#9299A3',
-      icon: typeof category.icon === 'string' ? category.icon : 'shapes',
-      sortOrder: Number.isSafeInteger(category.sortOrder) ? Number(category.sortOrder) : 100,
-      archivedAt: typeof category.archivedAt === 'string' ? category.archivedAt : category.deleted_at,
-      deleted_at: null,
-      isSystem: category.isSystem === true
-    })) as FinancialCategory[]
-    const byName = new Map<string, string>()
-    for (const system of SYSTEM_CATEGORIES) byName.set(system.kind + ':' + system.name.trim().toLocaleLowerCase('tr-TR'), system.id)
-    for (const category of migrated) {
-      const key = category.kind + ':' + category.name.trim().toLocaleLowerCase('tr-TR')
-      if (!byName.has(key)) byName.set(key, category.id)
-    }
-    const missingSystems = createSystemCategories(new Date(now)).filter(system => !categories.some(existing => existing.id === system.id))
-    for (const category of migrated) categoryStore.put(category)
-    for (const category of missingSystems) categoryStore.put(category)
+  const categories = await categoryStore.getAll() as LegacyCategory[]
+  const now = new Date().toISOString()
+  const migrated = categories.map(category => ({
+    ...category,
+    parentId: typeof category.parentId === 'string' ? category.parentId : null,
+    color: typeof category.color === 'string' ? category.color : '#9299A3',
+    icon: typeof category.icon === 'string' ? category.icon : 'shapes',
+    sortOrder: Number.isSafeInteger(category.sortOrder) ? Number(category.sortOrder) : 100,
+    archivedAt: typeof category.archivedAt === 'string' ? category.archivedAt : category.deleted_at,
+    deleted_at: null,
+    isSystem: category.isSystem === true
+  })) as FinancialCategory[]
 
-    const resolve = (name: unknown, kind: 'income' | 'expense'): string | null => {
-      if (typeof name !== 'string' || !name.trim()) return null
-      if (SYSTEM_CATEGORIES.some(item => item.id === name)) return name
-      const key = kind + ':' + name.trim().toLocaleLowerCase('tr-TR')
-      const known = byName.get(key)
-      if (known) return known
-      const id = crypto.randomUUID()
-      const created = {
-        id, name: name.trim(), kind, parentId: null, color: '#9299A3', icon: 'shapes',
-        sortOrder: 1000, archivedAt: null, isSystem: false,
-        created_at: now, updated_at: now, deleted_at: null, owner_id: null
-      } satisfies FinancialCategory
-      categoryStore.put(created)
-      migrated.push(created)
-      byName.set(key, id)
-      return id
+  const byName = new Map<string, string>()
+  for (const system of SYSTEM_CATEGORIES) byName.set(system.kind + ':' + system.name.trim().toLocaleLowerCase('tr-TR'), system.id)
+  for (const category of migrated) {
+    const key = category.kind + ':' + category.name.trim().toLocaleLowerCase('tr-TR')
+    if (!byName.has(key)) byName.set(key, category.id)
+  }
+
+  const missingSystems = createSystemCategories(new Date(now)).filter(system => !categories.some(existing => existing.id === system.id))
+  for (const category of migrated) await categoryStore.put(category)
+  for (const category of missingSystems) await categoryStore.put(category)
+
+  const resolve = async (value: unknown, kind: 'income' | 'expense'): Promise<string | null> => {
+    if (typeof value !== 'string' || !value.trim()) return null
+    if (SYSTEM_CATEGORIES.some(item => item.id === value)) return value
+    const key = kind + ':' + value.trim().toLocaleLowerCase('tr-TR')
+    const known = byName.get(key)
+    if (known) return known
+    const id = crypto.randomUUID()
+    const created: FinancialCategory = {
+      id, name: value.trim(), kind, parentId: null, color: '#9299A3', icon: 'shapes',
+      sortOrder: 1000, archivedAt: null, isSystem: false,
+      created_at: now, updated_at: now, deleted_at: null, owner_id: null
     }
-    const convertStore = (storeName: 'transactions' | 'budgets' | 'recurringTransactions') => {
-      const store = transaction.objectStore(storeName)
-      const cursorRequest = store.openCursor()
-      cursorRequest.onsuccess = () => {
-        const cursor = cursorRequest.result
-        if (!cursor) return
-        const row = cursor.value as Record<string, unknown>
-        const kind = storeName === 'budgets' ? 'expense' : row.kind === 'income' ? 'income' : 'expense'
-        const mapped = resolve(row.categoryId, kind)
-        if (row.categoryId !== null && row.categoryId !== undefined) {
-          row.categoryId = mapped
-          cursor.update(row)
-        }
-        cursor.continue()
+    await categoryStore.put(created)
+    migrated.push(created)
+    byName.set(key, id)
+    return id
+  }
+
+  for (const storeName of ['transactions', 'budgets', 'recurringTransactions'] as const) {
+    const store = transaction.objectStore(storeName)
+    const rows = await store.getAll()
+    for (const row of rows) {
+      const kind = storeName === 'budgets' ? 'expense' : row.kind === 'income' ? 'income' : 'expense'
+      if (row.categoryId !== null && row.categoryId !== undefined) {
+        row.categoryId = await resolve(row.categoryId, kind)
+        await store.put(row)
       }
     }
-    convertStore('transactions')
-    convertStore('budgets')
-    convertStore('recurringTransactions')
+  }
 
-    if (transaction.objectStoreNames.contains('syncOutbox')) {
-      const outbox = transaction.objectStore('syncOutbox')
-      const cursorRequest = outbox.openCursor()
-      cursorRequest.onsuccess = () => {
-        const cursor = cursorRequest.result
-        if (!cursor) return
-        const entry = cursor.value as SyncOutboxEntry
-        const record = entry.record as unknown as Record<string, unknown>
-        if (entry.recordType === 'categories') {
-          entry.record = {
+  if (transaction.objectStoreNames.contains('syncOutbox')) {
+    const outbox = transaction.objectStore('syncOutbox')
+    const entries = await outbox.getAll()
+    for (const entry of entries) {
+      const record = entry.record as unknown as Record<string, unknown>
+      if (entry.recordType === 'categories') {
+        entry.record = {
+          ...record,
+          parentId: typeof record.parentId === 'string' ? record.parentId : null,
+          color: typeof record.color === 'string' ? record.color : '#9299A3',
+          icon: typeof record.icon === 'string' ? record.icon : 'shapes',
+          sortOrder: Number.isSafeInteger(record.sortOrder) ? Number(record.sortOrder) : 100,
+          archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : typeof record.deleted_at === 'string' ? record.deleted_at : null,
+          deleted_at: null,
+          isSystem: record.isSystem === true
+        } as unknown as SyncOutboxEntry['record']
+      } else if (entry.recordType === 'transactions' || entry.recordType === 'budgets' || entry.recordType === 'recurringTransactions') {
+        const kind = entry.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
+        if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = await resolve(record.categoryId, kind)
+      }
+      await outbox.put(entry)
+    }
+  }
+
+  if (transaction.objectStoreNames.contains('syncConflicts')) {
+    const conflicts = transaction.objectStore('syncConflicts')
+    const entries = await conflicts.getAll()
+    for (const conflict of entries) {
+      for (const side of ['local', 'remote'] as const) {
+        const snapshot = conflict[side]
+        if (!snapshot || typeof snapshot !== 'object') continue
+        const record = snapshot as unknown as Record<string, unknown>
+        if (conflict.recordType === 'categories') {
+          conflict[side] = {
             ...record,
             parentId: typeof record.parentId === 'string' ? record.parentId : null,
             color: typeof record.color === 'string' ? record.color : '#9299A3',
@@ -113,48 +132,14 @@ function migrateLegacyCategoryReferences(transaction: IDBTransaction): void {
             archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : typeof record.deleted_at === 'string' ? record.deleted_at : null,
             deleted_at: null,
             isSystem: record.isSystem === true
-          } as unknown as SyncOutboxEntry['record']
-          cursor.update(entry)
-        } else if (entry.recordType === 'transactions' || entry.recordType === 'budgets' || entry.recordType === 'recurringTransactions') {
-          const kind = entry.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
-          if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = resolve(record.categoryId, kind)
-          cursor.update(entry)
+          } as typeof conflict[typeof side]
+        } else if (conflict.recordType === 'transactions' || conflict.recordType === 'budgets' || conflict.recordType === 'recurringTransactions') {
+          const kind = conflict.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
+          if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = await resolve(record.categoryId, kind)
+          conflict[side] = record as typeof conflict[typeof side]
         }
-        cursor.continue()
       }
-    }
-
-    if (transaction.objectStoreNames.contains('syncConflicts')) {
-      const conflicts = transaction.objectStore('syncConflicts')
-      const cursorRequest = conflicts.openCursor()
-      cursorRequest.onsuccess = () => {
-        const cursor = cursorRequest.result
-        if (!cursor) return
-        const conflict = cursor.value as Record<string, unknown>
-        for (const side of ['local', 'remote']) {
-          const snapshot = conflict[side]
-          if (!snapshot || typeof snapshot !== 'object') continue
-          const record = snapshot as Record<string, unknown>
-          if (conflict.recordType === 'categories') {
-            conflict[side] = {
-              ...record,
-              parentId: typeof record.parentId === 'string' ? record.parentId : null,
-              color: typeof record.color === 'string' ? record.color : '#9299A3',
-              icon: typeof record.icon === 'string' ? record.icon : 'shapes',
-              sortOrder: Number.isSafeInteger(record.sortOrder) ? Number(record.sortOrder) : 100,
-              archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : typeof record.deleted_at === 'string' ? record.deleted_at : null,
-              deleted_at: null,
-              isSystem: record.isSystem === true
-            }
-          } else if (conflict.recordType === 'transactions' || conflict.recordType === 'budgets' || conflict.recordType === 'recurringTransactions') {
-            const kind = conflict.recordType === 'budgets' ? 'expense' : record.kind === 'income' ? 'income' : 'expense'
-            if (record.categoryId !== null && record.categoryId !== undefined) record.categoryId = resolve(record.categoryId, kind)
-            conflict[side] = record
-          }
-        }
-        cursor.update(conflict)
-        cursor.continue()
-      }
+      await conflicts.put(conflict)
     }
   }
 }
@@ -211,7 +196,7 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           obligations.createIndex('by-updated-at', 'updated_at')
           obligations.createIndex('by-due-on', 'dueOn')
         }
-        if (oldVersion < 11) migrateLegacyCategoryReferences(transaction)
+        if (oldVersion < 11) void migrateLegacyCategoryReferences(transaction).catch(() => transaction.abort())
       }
     })
     databasePromises.set(databaseName, databasePromise)
