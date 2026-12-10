@@ -38,6 +38,14 @@ export function calculateBudgetSpent(
   let total = 0
   for (const transaction of transactions) {
     if (transaction.deleted_at !== null || transaction.kind !== 'expense' || transaction.amount.currency !== budget.amount.currency) continue
+    if (transaction.splits) {
+      for (const split of transaction.splits) {
+        if (!categoryIds.has(split.categoryId ?? '')) continue
+        if (!Number.isSafeInteger(total + split.amountMinorUnits)) throw new RangeError('Budget spend exceeds the safe integer range.')
+        total += split.amountMinorUnits
+      }
+      continue
+    }
     if (!categoryIds.has(transaction.categoryId ?? '')) continue
     if (!Number.isSafeInteger(total + transaction.amount.minorUnits)) throw new RangeError('Budget spend exceeds the safe integer range.')
     total += transaction.amount.minorUnits
