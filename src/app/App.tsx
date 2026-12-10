@@ -19,7 +19,7 @@ import { calculateIncomeAllocation, type AllocationRule } from '../domain/alloca
 import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
-import { recommendBudgetsFromHistory } from '../domain/financial-planning'
+import { recommendBudgetsFromHistory, calculateBudgetTrend } from '../domain/financial-planning'
 import { paginate } from '../domain/transaction-filters'
 import type { FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
@@ -1233,7 +1233,9 @@ function App() {
                   const spent = calculateBudgetSpent(budget, customCategories, monthExpenses)
                   const remaining = budget.amount.minorUnits - spent
                   const percent = Math.round(spent / budget.amount.minorUnits * 100)
-                  return <article className="budget-item" key={budget.id}><div className="budget-item-top"><div><b>{customCategories.find(category => category.id === budget.categoryId)?.name ?? budget.categoryId}</b><span>{formatMoney(createMoney(spent, 'TRY'))} / {formatMoney(budget.amount)}</span></div><strong className={remaining < 0 ? 'amount-negative' : 'amount-positive'}>{remaining < 0 ? 'Limit aşıldı' : formatMoney(createMoney(remaining, 'TRY')) + ' kaldı'}</strong></div><div className="budget-track"><span className={percent > 100 ? 'over' : ''} style={{ width: Math.min(percent, 100) + '%' }} /></div><div className="budget-item-bottom"><span>{percent}% kullanıldı</span><div><button className="delete-button" onClick={() => editBudget(budget)} aria-label={budget.categoryId + ' bütçesini düzenle'}><Pencil size={14} /></button><button className="delete-button" onClick={() => void deleteBudget(budget.id)} aria-label={budget.categoryId + ' bütçesini sil'}><Trash2 size={14} /></button></div></div></article>
+                  const history = recommendBudgetsFromHistory(transactions).find(item=>item.categoryId===budget.categoryId&&item.currency===budget.amount.currency)
+                  const trend = history ? calculateBudgetTrend(history.monthlyTotals,budget.amount.minorUnits) : null
+                  return <article className="budget-item" key={budget.id}><div className="budget-item-top"><div><b>{customCategories.find(category => category.id === budget.categoryId)?.name ?? budget.categoryId}</b><span>{formatMoney(createMoney(spent, 'TRY'))} / {formatMoney(budget.amount)}</span></div><strong className={remaining < 0 ? 'amount-negative' : 'amount-positive'}>{remaining < 0 ? 'Limit aşıldı' : formatMoney(createMoney(remaining, 'TRY')) + ' kaldı'}</strong></div><div className="budget-track"><span className={percent > 100 ? 'over' : ''} style={{ width: Math.min(percent, 100) + '%' }} /></div>{trend&&(trend.trend==='rising'||trend.overLimitMonths>0)&&<p className="budget-trend-warning">{trend.trend==='rising'?'Son aylarda harcama yükseliyor. ':''}{trend.overLimitMonths>0?'Son 3 ayın '+trend.overLimitMonths+' ayında limit aşıldı.':''}</p>}<div className="budget-item-bottom"><span>{percent}% kullanıldı</span><div><button className="delete-button" onClick={() => editBudget(budget)} aria-label={budget.categoryId + ' bütçesini düzenle'}><Pencil size={14} /></button><button className="delete-button" onClick={() => void deleteBudget(budget.id)} aria-label={budget.categoryId + ' bütçesini sil'}><Trash2 size={14} /></button></div></div></article>
                 })}</div> : <EmptyState icon={<CreditCard size={21} />} title="Bu ay için bütçe yok" detail="İlk kategori limitini belirle; harcamaların otomatik takip edilsin." />}
               </>
             })()}
