@@ -33,6 +33,7 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
   const [endDate, setEndDate] = useState('')
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [recordAmount, setRecordAmount] = useState('')
+  const [recordDate, setRecordDate] = useState('')
   const autoPostStarted = useRef(false)
 
   const closeForm = () => {
@@ -120,18 +121,21 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
   function record(item: RecurringTransaction) {
     setRecordingId(item.id)
     setRecordAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ','))
+    setRecordDate(item.nextDueOn)
     setError('')
   }
 
   function cancelRecord() {
     setRecordingId(null)
     setRecordAmount('')
+    setRecordDate('')
   }
 
-  async function postOccurrence(item: RecurringTransaction, amountInput: string) {
+  async function postOccurrence(item: RecurringTransaction, amountInput: string, actualDate = item.nextDueOn) {
     try {
       const actualAmount = parseMoneyInput(amountInput, item.amount.currency)
       if (actualAmount.minorUnits <= 0) throw new Error('Gerçekleşen tutar sıfırdan büyük olmalı.')
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(actualDate) || Number.isNaN(new Date(actualDate + 'T12:00:00').getTime()) || new Date(actualDate + 'T12:00:00').toISOString().slice(0, 10) !== actualDate) throw new Error('Gerçekleşme tarihi geçersiz.')
       const transaction: FinancialTransaction = {
         ...newRecordMetadata(),
         kind: item.kind,
@@ -140,7 +144,7 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
         categoryId: item.categoryId,
         accountId: item.accountId,
         destinationAccountId: item.destinationAccountId ?? null,
-        occurredAt: localDateNoonIso(item.nextDueOn),
+        occurredAt: localDateNoonIso(actualDate),
         note: item.note,
         recurringTemplateId: item.id,
         recurringOccurrenceDate: item.nextDueOn
@@ -154,7 +158,7 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
   }
 
   async function confirmRecord(item: RecurringTransaction) {
-    await postOccurrence(item, recordAmount)
+    await postOccurrence(item, recordAmount, recordDate)
   }
 
   async function recordAllDue(dueItems: RecurringTransaction[]) {
@@ -224,7 +228,7 @@ export function useRecurringTransactions({ accounts, recurringItems, loading, re
 
   return {
     showForm, editingId, title, amount, accountId, kind, destinationAccountId, autoPost,
-    recordingId, recordAmount, setRecordAmount, confirmRecord, cancelRecord,
+    recordingId, recordAmount, setRecordAmount, recordDate, setRecordDate, confirmRecord, cancelRecord,
     categoryId, frequency, interval, startDate, endDate,
     setTitle, setAmount, setAccountId, setKind: (value: TransactionKind) => { setKind(value); setCategoryId('') },
     setDestinationAccountId, setAutoPost, setCategoryId, setFrequency, setInterval, setStartDate, setEndDate,
