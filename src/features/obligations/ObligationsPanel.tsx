@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CreditCard, Trash2, X } from 'lucide-react'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialObligation } from '../../domain/obligation'
@@ -8,6 +8,10 @@ import { createMoney, formatMoney } from '../../domain/money'
 import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
 import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
 import { AccountMaintenancePanel } from '../accounts/AccountMaintenancePanel'
+import type { CardStatementRecord } from '../../domain/card-statement-record'
+import { getCardStatementPaidMinorUnits } from '../../domain/card-statement-record'
+import { IndexedDbCardStatementRepository } from '../../infrastructure/database/card-statement-repository'
+import { localDateString } from '../../domain/date'
 
 type ForecastRows = ReturnType<typeof forecastRecurringOccurrences>
 
@@ -38,12 +42,24 @@ interface ObligationsPanelProps {
   onUnarchiveAccount: (id: string) => Promise<void>
 }
 
+const cardStatementRepository = new IndexedDbCardStatementRepository()
+
 export function ObligationsPanel(props: ObligationsPanelProps) {
   const {
     accounts, transactions, obligations, forecastRows, showForm, title, amount, currency, dueOn, accountId,
     onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
     onUpdateInstallment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
+  const [cardStatements, setCardStatements] = useState<CardStatementRecord[]>([])
+  useEffect(() => {
+    let active = true
+    void cardStatementRepository.findAll().then(rows => { if (active) setCardStatements(rows) })
+    return () => { active = false }
+  }, [])
+  const cardStatementDues = useMemo(() => cardStatements.flatMap(statement => {
+    const remaining = Math.max(0, statement.actualMinimumPaymentMinorUnits - getCardStatementPaidMinorUnits(statement))
+    return remaining > 0 ? [{ statement, remaining }] : []
+  }).sort((a, b) => a.statement.paymentDueDate.localeCompare(b.statement.paymentDueDate)), [cardStatements])
 
   return <>
     <div className="section-heading section-heading-top"><div><h2>Yaklaşan ödemeler</h2><p>Ödemelerini kaydet; bu tutarlar serbest bakiyenden ayrılsın.</p></div><button className="primary-button" onClick={onToggleForm}><CreditCard size={16} /> Ödeme ekle</button></div>
@@ -56,6 +72,20 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
       <div className="form-row"><label>Son ödeme tarihi<input type="date" value={dueOn} onChange={event => onDueOnChange(event.target.value)} required /></label><label>İlgili hesap<select value={accountId} onChange={event => onAccountChange(event.target.value)}><option value="">Belirtilmedi</option>{accounts.filter(account => account.archivedAt == null && account.openingBalance.currency === currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label></div>
       <div className="form-actions"><button type="button" className="secondary-button" onClick={onCloseForm}>Vazgeç</button><button className="primary-button" type="submit">Ödemeyi kaydet</button></div>
     </form>}
+
+    {cardStatementDues.length > 0 && <>
+      <div className="section-heading"><div><h2>Kredi kartı ekstre ödemeleri</h2><p>Bankanın bildirdiği gerçek asgari tutarlar ve kalan ödemeler.</p></div></div>
+      <div className="budget-note">Bunlar kaydettiğin banka ekstrelerinden hesaplanır. Eşleştirdiğin kart geri ödemeleri asgari tutardan düşülür. Bu satırlar bilgilendirme amaçlıdır; ayrıca yükümlülük veya bakiye rezervi oluşturmaz.</div>
+      <div className="panel-card obligation-list">{cardStatementDues.map(({ statement, remaining }) => {
+        const dueLabel = localDateString() > statement.paymentDueDate ? 'Gecikmiş' : 'Son ödeme'
+        return <article className="obligation-row" key={statement.id}>
+          <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(statement.paymentDueDate + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(statement.paymentDueDate + 'T12:00:00'))}</small></div>
+          <div className="obligation-info"><b>{accounts.find(account => account.id === statement.accountId)?.name ?? 'Kredi kartı'} · Asgari ödeme</b><span>{dueLabel} {statement.paymentDueDate} · {statement.closingDate} ekstresi</span></div>
+          <strong>{formatMoney(createMoney(remaining, statement.currency))}</strong>
+          <span className="recurring-status">Ekstre</span>
+        </article>
+      })}</div>
+    </>}
     {forecastRows.some(row => row.kind === 'expense') && <>
       <div className="section-heading"><div><h2>Tekrarlayan ödeme tahminleri</h2><p>Önümüzdeki 90 günde beklenen düzenli giderler.</p></div></div>
       <div className="budget-note">Bunlar tekrarlayan şablonlardan üretilen tahminlerdir; henüz gerçek ödeme veya rezerv değildir. Vadesi geldiğinde Tekrarlayanlar ekranından onaylayarak işleme dönüştürebilirsin.</div>
