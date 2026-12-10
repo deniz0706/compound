@@ -310,3 +310,127 @@
 .transaction-extra-fields{display:grid;gap:10px;padding:12px 13px;margin:9px 0;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.015)}
 .transaction-extra-fields>.form-row{margin-top:5px}
 .transaction-extra-fields .check-label{margin:0}
+
+
+/* Responsive overflow hardening: prevent long content and controls from escaping cards. */
+.content,.main-panel,.panel-card,.tool-panel,.planning-card,.entry-form,
+.account-list,.transaction-list,.phase2-tools,.transaction-tools-grid,
+.budget-list,.capital-goal-list,.allocation-results,.allocation-fields,
+.category-manager,.statement-import-panel,.tool-disclosure-body{
+  min-width:0;
+  max-width:100%;
+}
+.panel-card,.tool-panel,.planning-card,.entry-form,.budget-item,
+.capital-goal-card,.allocation-result,.audit-issue,.account-item{
+  overflow-wrap:anywhere;
+}
+.panel-title,.section-heading,.budget-item-top,.budget-item-bottom,
+.capital-goal-top,.capital-goal-bottom,.goal-history-heading,
+.forecast-currency-head,.quick-add-heading,.due-recurring-banner{
+  min-width:0;
+  flex-wrap:wrap;
+}
+.panel-title>div,.section-heading>div,.capital-goal-top>div,
+.budget-item-top>div,.audit-issue>div:first-child{
+  min-width:0;
+  flex:1 1 180px;
+}
+.panel-title h2,.section-heading h2,.panel-title p,.section-heading p{
+  overflow-wrap:anywhere;
+}
+.audit-issue{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.audit-issue>div:last-child,.audit-issue>.form-actions{
+  min-width:0;
+  max-width:100%;
+  flex-wrap:wrap;
+}
+.form-actions,.goal-actions,.top-actions{
+  min-width:0;
+  flex-wrap:wrap;
+}
+.form-actions>*{
+  max-width:100%;
+  min-width:0;
+}
+.transaction-row,.obligation-row,.account-item,.reconciliation-row{
+  min-width:0;
+}
+.transaction-info,.obligation-info,.account-info{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.transaction-info b,.transaction-info span,.obligation-info b,
+.obligation-info span,.account-info b,.account-info span{
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.transaction-row>strong,.obligation-row>strong,.account-item>strong{
+  flex:0 1 auto;
+  min-width:0;
+  max-width:42%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:right;
+}
+.transaction-row .delete-button,.account-item .delete-button{
+  flex:0 0 30px;
+}
+button,input,select,textarea{
+  max-width:100%;
+}
+input,select,textarea{
+  min-width:0;
+}
+table,.import-preview,.import-table-wrap{
+  max-width:100%;
+}
+@media(max-width:760px){
+  .content{min-width:0;width:100%}
+  .page-heading,.section-heading{min-width:0}
+  .page-heading>*{min-width:0;max-width:100%}
+  .page-heading .primary-button{max-width:100%;white-space:normal}
+  .balance-value{font-size:clamp(25px,7vw,34px);overflow-wrap:anywhere}
+  .stat-grid,.budget-summary,.capital-goal-list,.allocation-results{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .stat-card,.budget-summary>div,.capital-goal-card,.allocation-result{
+    min-width:0;
+  }
+  .account-item{flex-wrap:wrap}
+  .account-info{flex:1 1 120px}
+  .account-item>strong{max-width:100%;margin-left:auto}
+  .transaction-row{flex-wrap:wrap;gap:8px}
+  .transaction-info{flex:1 1 calc(100% - 54px)}
+  .transaction-row>strong{margin-left:42px;max-width:calc(100% - 130px)}
+  .forecast-event-list>div{min-width:0}
+  .forecast-event-list b{min-width:0;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:480px){
+  .stat-grid,.budget-summary,.capital-goal-list,.allocation-results,
+  .allocation-fields,.tool-disclosure-body .form-grid{
+    grid-template-columns:minmax(0,1fr);
+  }
+  .panel-card,.planning-card,.tool-panel{padding:13px}
+  .form-actions{justify-content:stretch}
+  .form-actions>*{flex:1 1 120px}
+  .budget-item-top,.budget-item-bottom,.capital-goal-bottom{
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+  .budget-item-top>strong,.budget-item-bottom>*,
+  .capital-goal-bottom>*{max-width:100%;overflow-wrap:anywhere}
+  .transaction-pagination{min-width:0}
+  .transaction-pagination>div{flex-wrap:wrap}
+  .reconciliation-row{grid-template-columns:minmax(0,1fr)}
+  .reconciliation-row>div{grid-column:auto}
+  .forecast-event-list>div{grid-template-columns:62px minmax(0,1fr)}
+  .forecast-event-list strong{grid-column:2;white-space:normal;text-align:left}
+  .sms-draft-card>div{min-width:0;overflow-wrap:anywhere}
+}
