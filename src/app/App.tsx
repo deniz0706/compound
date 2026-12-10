@@ -46,6 +46,7 @@ import { StatementImportPanel } from '../features/imports/StatementImportPanel'
 import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenancePanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
+import { RecurringTransactionsPanel } from '../features/recurring/RecurringTransactionsPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
@@ -1209,68 +1210,61 @@ function App() {
 
           {tab === 'statistics' && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
 
-          {tab === 'recurring' && !loading && <>
-            <div className="section-heading section-heading-top">
-              <div><h2>Tekrarlayan gelir ve giderler</h2><p>Maaş, kira, faturalar ve abonelikleri takvime bağla.</p></div>
-              <button className="primary-button" onClick={() => { setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? ''); setRecurringDestination(''); setRecurringAutoPost(false); setRecurringKind('expense'); setRecurringCategory(''); setRecurringFrequency('monthly'); setRecurringInterval('1'); setRecurringStartDate(localDateString()); setRecurringEndDate(''); setShowRecurringForm(value => !value) }}><Plus size={16}/> Şablon ekle</button>
-            </div>
-            <div className="budget-note">Vadesi gelen kayıtları tek tek veya topluca onaylayabilirsin. İstersen seçtiğin şablonlar uygulama açıldığında en fazla 3 kaçırılmış dönem için otomatik işlenir.</div>
-            {dueRecurringItems.length > 0 && <section className="due-recurring-banner">
-              <div><b>Vadesi gelenler</b><span>{dueRecurringItems.length} tekrarlayan kayıt onay bekliyor.</span></div>
-              <button className="primary-button" onClick={async () => { for (const item of dueRecurringItems) await recordRecurring(item) }}>Tümünü sırayla onayla</button>
-            </section>}
-            <section className="budget-summary recurring-forecast">
-              <div><span>Önümüzdeki 90 gün</span><b>{forecastRows.length} planlı vade</b></div>
-              {forecastTotals.map(total => <div key={total.currency}><span>{total.currency} · Beklenen gelir / gider</span><b className="amount-positive">{formatMoney(createMoney(total.income, total.currency as CurrencyCode))}</b><b className="amount-negative">{formatMoney(createMoney(total.expense, total.currency as CurrencyCode))}</b></div>)}
-              {!forecastTotals.length && <div><span>Henüz tahmin oluşturacak aktif kayıt yok.</span></div>}
-            </section>
-            <div className="budget-note">90 günlük tahmin yalnızca planı gösterir. Önümüzdeki 30 gündeki banka/nakit hesabı giderleri, aynı ödeme zaten Ödemeler bölümündeyse çift sayılmadan serbest bakiyeden yumuşak rezerv edilir. Kredi kartı harcamaları rezervasyona eklenmez.</div>
-            {showRecurringForm && <form className="entry-form" onSubmit={saveRecurring}>
-              <div className="form-heading"><div><h3>{editingRecurringId ? 'Tekrarlayan kaydı düzenle' : 'Yeni tekrarlayan kayıt'}</h3><p>Gelir veya gider tekrarını tanımla.</p></div><button type="button" className="icon-button" onClick={() => {setShowRecurringForm(false);setEditingRecurringId(null)}}><X size={17}/></button></div>
-              <div className="kind-switch">
-                <button type="button" className={recurringKind === 'expense' ? 'selected expense-choice' : ''} onClick={() => {setRecurringKind('expense');setRecurringCategory('')}}><ArrowUpRight size={16}/> Gider</button>
-                <button type="button" className={recurringKind === 'income' ? 'selected income-choice' : ''} onClick={() => {setRecurringKind('income');setRecurringCategory('')}}><ArrowDownLeft size={16}/> Gelir</button>
-                <button type="button" className={recurringKind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => {setRecurringKind('transfer');setRecurringCategory('')}}><ArrowLeftRight size={16}/> Transfer</button>
-              </div>
-              <label>Kayıt adı<input value={recurringTitle} onChange={event => setRecurringTitle(event.target.value)} placeholder={recurringKind === 'income' ? 'Örn. Maaş' : 'Örn. Ev kirası'} maxLength={70} required/></label>
-              <div className="form-row">
-                <label>Tutar<input inputMode="decimal" value={recurringAmount} onChange={event => setRecurringAmount(event.target.value)} placeholder="0,00" required/></label>
-                <label>{recurringKind === 'transfer' ? 'Kaynak hesap' : 'Hesap'}<select value={recurringAccount} onChange={event => setRecurringAccount(event.target.value)} required><option value="">Hesap seç</option>{accounts.filter(item => item.archivedAt == null && (item.type !== 'credit' || recurringKind === 'expense')).map(item => <option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
-              </div>
-              {recurringKind !== 'transfer' && <label>Kategori<CategoryPicker categories={customCategories} kind={recurringKind} value={recurringCategory} onChange={setRecurringCategory} allowNone /></label>}
-              {recurringKind === 'transfer' && <label>Hedef hesap<select value={recurringDestination} onChange={event => setRecurringDestination(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(item => item.archivedAt == null && item.id !== recurringAccount && item.type !== 'credit' && item.openingBalance.currency === accounts.find(account => account.id === recurringAccount)?.openingBalance.currency).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-              <div className="form-row">
-                <label>Sıklık<select value={recurringFrequency} onChange={event => setRecurringFrequency(event.target.value as RecurringFrequency)}><option value="weekly">Haftalık</option><option value="monthly">Aylık</option><option value="yearly">Yıllık</option></select></label>
-                <label>Her kaç {recurringFrequency === 'weekly' ? 'haftada' : recurringFrequency === 'monthly' ? 'ayda' : 'yılda'}?<input type="number" min="1" max="12" value={recurringInterval} onChange={event => setRecurringInterval(event.target.value)} required/></label>
-              </div>
-              <div className="form-row">
-                <label>İlk vade<input type="date" value={recurringStartDate} onChange={event => setRecurringStartDate(event.target.value)} required/></label>
-                <label>Bitiş tarihi (isteğe bağlı)<input type="date" value={recurringEndDate} onChange={event => setRecurringEndDate(event.target.value)}/></label>
-              </div>
-              <label className="check-label"><input type="checkbox" checked={recurringAutoPost} onChange={event => setRecurringAutoPost(event.target.checked)}/> Vade geldiğinde uygulama açılınca otomatik işle</label>
-              <p className="field-hint">Kaçırılan dönemlerde en fazla 3 vade geriye dönük işlenir. Her vade yinelenmeye karşı korunur.</p>
-              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => {setShowRecurringForm(false);setEditingRecurringId(null)}}>Vazgeç</button><button className="primary-button" type="submit">Kaydet</button></div>
-            </form>}
-            {recurringItems.length ? <div className="recurring-list">{[...recurringItems].sort((a, b) => a.nextDueOn.localeCompare(b.nextDueOn)).map(item => {
-              const account = accounts.find(candidate => candidate.id === item.accountId)
-              const frequencyLabel = item.frequency === 'weekly' ? 'hafta' : item.frequency === 'monthly' ? 'ay' : 'yıl'
-              const intervalLabel = item.interval === 1 ? 'Her' : 'Her ' + item.interval
-              return <article className="recurring-item" key={item.id}>
-                <div className={'recurring-mark ' + item.kind}>{item.kind === 'income' ? <ArrowDownLeft size={18}/> : <ArrowUpRight size={18}/>}</div>
-                <div className="recurring-main">
-                  <div className="recurring-title"><b>{item.title}</b><span className={'recurring-status ' + item.status}>{item.status === 'active' ? 'Aktif' : item.status === 'paused' ? 'Duraklatıldı' : 'Tamamlandı'}</span></div>
-                  <span>{account?.name ?? 'Hesap bulunamadı'} · {intervalLabel} {frequencyLabel} · Sonraki vade {item.nextDueOn}</span>
-                  <strong>{formatMoney(item.amount)}</strong>
-                </div>
-                <div className="recurring-actions">
-                  <button className="delete-button" onClick={() => editRecurring(item)} aria-label="Düzenle"><Pencil size={14}/></button>
-                  {item.status !== 'completed' && <button className="delete-button" onClick={() => void toggleRecurring(item)} title={item.status === 'active' ? 'Duraklat' : 'Devam ettir'}>{item.status === 'active' ? 'Ⅱ' : '▶'}</button>}
-                  <button className="delete-button" onClick={() => void deleteRecurring(item.id)} aria-label="Sil"><Trash2 size={14}/></button>
-                </div>
-                {item.status === 'active' && <div className="recurring-due-actions"><button className="primary-button" onClick={() => void recordRecurring(item)}>İşleme dönüştür</button><button className="secondary-button" onClick={() => void skipRecurring(item)}>Bu dönemi atla</button></div>}
-              </article>
-            })}</div> : <EmptyState icon={<Repeat size={21}/>} title="Henüz tekrarlayan kayıt yok" detail="Maaşını, kirayı veya düzenli faturalarını bir kez tanımla; sonraki vadeleri burada yönet."/>}
-          </>}
+          {tab === 'recurring' && !loading && <RecurringTransactionsPanel
+            accounts={accounts}
+            categories={customCategories}
+            recurringItems={recurringItems}
+            dueRecurringItems={dueRecurringItems}
+            forecastCount={forecastRows.length}
+            forecastTotals={forecastTotals}
+            showForm={showRecurringForm}
+            editingId={editingRecurringId}
+            title={recurringTitle}
+            amount={recurringAmount}
+            accountId={recurringAccount}
+            kind={recurringKind}
+            destinationAccountId={recurringDestination}
+            autoPost={recurringAutoPost}
+            categoryId={recurringCategory}
+            frequency={recurringFrequency}
+            interval={recurringInterval}
+            startDate={recurringStartDate}
+            endDate={recurringEndDate}
+            onAdd={() => {
+              setEditingRecurringId(null)
+              setRecurringTitle('')
+              setRecurringAmount('')
+              setRecurringAccount(accounts.find(item => item.type !== 'credit')?.id ?? '')
+              setRecurringDestination('')
+              setRecurringAutoPost(false)
+              setRecurringKind('expense')
+              setRecurringCategory('')
+              setRecurringFrequency('monthly')
+              setRecurringInterval('1')
+              setRecurringStartDate(localDateString())
+              setRecurringEndDate('')
+              setShowRecurringForm(value => !value)
+            }}
+            onCloseForm={() => { setShowRecurringForm(false); setEditingRecurringId(null) }}
+            onSubmit={saveRecurring}
+            onTitleChange={setRecurringTitle}
+            onAmountChange={setRecurringAmount}
+            onAccountChange={setRecurringAccount}
+            onKindChange={value => { setRecurringKind(value); setRecurringCategory('') }}
+            onDestinationChange={setRecurringDestination}
+            onAutoPostChange={setRecurringAutoPost}
+            onCategoryChange={setRecurringCategory}
+            onFrequencyChange={setRecurringFrequency}
+            onIntervalChange={setRecurringInterval}
+            onStartDateChange={setRecurringStartDate}
+            onEndDateChange={setRecurringEndDate}
+            onRecordAllDue={async () => { for (const item of dueRecurringItems) await recordRecurring(item) }}
+            onRecord={item => void recordRecurring(item)}
+            onSkip={item => void skipRecurring(item)}
+            onEdit={editRecurring}
+            onToggle={item => void toggleRecurring(item)}
+            onDelete={id => void deleteRecurring(id)}
+          />}
 
           {tab === 'obligations' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Yaklaşan ödemeler</h2><p>Ödemelerini kaydet; bu tutarlar serbest bakiyenden ayrılsın.</p></div><button className="primary-button" onClick={() => setShowObligationForm(value => !value)}><Plus size={16} /> Ödeme ekle</button></div>
