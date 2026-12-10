@@ -81,6 +81,40 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     await tx.done
   }
 
+  /** Saves a group of categorized transactions and sync outbox entries in one IndexedDB transaction. */
+  async saveMany(items: FinancialTransaction[]): Promise<void> {
+    if (items.length === 0) return
+    for (const item of items) validateTransaction(item)
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'categories', 'transactions', 'syncOutbox'], 'readwrite')
+    const accounts = tx.objectStore('accounts')
+    const categories = tx.objectStore('categories')
+    const store = tx.objectStore('transactions')
+    const outbox = tx.objectStore('syncOutbox')
+    for (const item of items) {
+      const account = await accounts.get(item.accountId)
+      if (!account || account.deleted_at !== null || account.openingBalance.currency !== item.amount.currency) {
+        throw new TypeError('İşlem hesabı bulunamadı veya para birimi eşleşmiyor.')
+      }
+      if (item.categoryId) {
+        const category = await categories.get(item.categoryId)
+        if (!category || category.deleted_at !== null || category.kind !== (item.kind === 'income' ? 'income' : 'expense')) {
+          throw new TypeError('İşlem kategorisi bulunamadı veya türü eşleşmiyor.')
+        }
+      }
+      if (item.kind === 'transfer') {
+        const destination = await accounts.get(item.destinationAccountId!)
+        if (!destination || destination.deleted_at !== null || destination.openingBalance.currency !== item.amount.currency) {
+          throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi eşleşmiyor.')
+        }
+      }
+      const previous = await store.get(item.id)
+      await store.put(item)
+      await outbox.add(createSyncOutboxEntry('transactions', item, previous))
+    }
+    await tx.done
+  }
+
   async findActive(): Promise<FinancialTransaction[]> {
     const database = await getDatabase()
     const all = await database.getAll('transactions')
