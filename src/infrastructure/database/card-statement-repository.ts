@@ -1,0 +1,89 @@
+import type { CardStatementRecord } from '../../domain/card-statement-record'
+import { validateCardStatementRecord } from '../../domain/card-statement-record'
+import type { FinancialTransaction } from '../../domain/transaction'
+import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
+import { getDatabase } from './db'
+
+export class IndexedDbCardStatementRepository {
+  async findByAccount(accountId: string): Promise<CardStatementRecord[]> {
+    const database = await getDatabase()
+    return (await database.getAllFromIndex('cardStatements', 'by-account', accountId))
+      .filter(item => item.deleted_at === null)
+      .sort((a, b) => b.closingDate.localeCompare(a.closingDate))
+  }
+
+  async findAll(): Promise<CardStatementRecord[]> {
+    const database = await getDatabase()
+    return (await database.getAll('cardStatements')).filter(item => item.deleted_at === null)
+  }
+
+  async save(statement: CardStatementRecord): Promise<void> {
+    validateCardStatementRecord(statement)
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'cardStatements', 'syncOutbox'], 'readwrite')
+    const account = await tx.objectStore('accounts').get(statement.accountId)
+    if (!account || account.deleted_at !== null || account.type !== 'credit') {
+      throw new TypeError('Ekstre yalnızca etkin bir kredi kartı hesabına kaydedilebilir.')
+    }
+    if (account.openingBalance.currency !== statement.currency) throw new TypeError('Ekstre ve kart hesabının para birimi eşleşmiyor.')
+    const statements = tx.objectStore('cardStatements')
+    const all = await statements.index('by-account').getAll(statement.accountId)
+    const duplicate = all.find(item => item.deleted_at === null && item.closingDate === statement.closingDate && item.id !== statement.id)
+    if (duplicate) throw new TypeError('Bu kart ve ekstre kesim tarihi için kayıt zaten var.')
+    const previous = await statements.get(statement.id)
+    const entry = createSyncOutboxEntry('cardStatements', statement, previous)
+    await statements.put(statement)
+    await tx.objectStore('syncOutbox').add(entry)
+    await tx.done
+  }
+
+  async reconcilePayment(statementId: string, payment: FinancialTransaction): Promise<void> {
+    if (payment.kind !== 'transfer' || !payment.destinationAccountId) throw new TypeError('Mutabakat için karta yapılmış bir geri ödeme transferi seç.')
+    if (payment.deleted_at !== null) throw new TypeError('Silinmiş bir işlem ekstreyle mutabık kılınamaz.')
+    const paidAt = new Date(payment.occurredAt)
+    if (!Number.isFinite(paidAt.getTime())) throw new TypeError('Geri ödeme tarihi geçersiz.')
+
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'transactions', 'cardStatements', 'syncOutbox'], 'readwrite')
+    const statements = tx.objectStore('cardStatements')
+    const statement = await statements.get(statementId)
+    if (!statement || statement.deleted_at !== null) throw new TypeError('Ekstre kaydı bulunamadı.')
+    const card = await tx.objectStore('accounts').get(statement.accountId)
+    const source = await tx.objectStore('accounts').get(payment.accountId)
+    const destination = await tx.objectStore('accounts').get(payment.destinationAccountId)
+    const ledgerPayment = await tx.objectStore('transactions').get(payment.id)
+    if (!card || card.type !== 'credit' || card.deleted_at !== null || card.openingBalance.currency !== statement.currency) {
+      throw new TypeError('Ekstreye bağlı kart hesabı artık geçerli değil.')
+    }
+    if (!source || source.deleted_at !== null || source.archivedAt != null || !destination ||
+        destination.id !== card.id || destination.type !== 'credit' || destination.deleted_at !== null) {
+      throw new TypeError('Geri ödeme, bu karta yapılmış etkin bir hesap transferi olmalı.')
+    }
+    if (!ledgerPayment || ledgerPayment.deleted_at !== null || ledgerPayment.kind !== 'transfer' ||
+        ledgerPayment.destinationAccountId !== card.id || ledgerPayment.accountId !== source.id ||
+        ledgerPayment.amount.minorUnits !== payment.amount.minorUnits ||
+        ledgerPayment.amount.currency !== statement.currency) {
+      throw new TypeError('Seçilen geri ödeme işlemi defterde doğrulanamadı.')
+    }
+    if (payment.amount.currency !== statement.currency || payment.amount.minorUnits <= 0) {
+      throw new TypeError('Geri ödeme tutarı ekstre para birimiyle eşleşmeli ve sıfırdan büyük olmalı.')
+    }
+    const allStatements = await statements.getAll()
+    if (allStatements.some(item => item.deleted_at === null && item.payments.some(row => row.transactionId === payment.id))) {
+      throw new TypeError('Bu geri ödeme daha önce başka bir ekstreyle mutabık kılınmış.')
+    }
+    const paid = statement.payments.reduce((sum, row) => sum + row.amountMinorUnits, 0)
+    if (paid + payment.amount.minorUnits > statement.statementBalanceMinorUnits) {
+      throw new TypeError('Geri ödeme tutarı ekstrede kalan borcu aşıyor. Kısmi ödeme kaydı henüz desteklenmiyor.')
+    }
+    const updated: CardStatementRecord = {
+      ...statement,
+      payments: [...statement.payments, { transactionId: payment.id, amountMinorUnits: payment.amount.minorUnits, paidAt: payment.occurredAt }],
+      updated_at: new Date().toISOString()
+    }
+    validateCardStatementRecord(updated)
+    await statements.put(updated)
+    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('cardStatements', updated, statement))
+    await tx.done
+  }
+}
