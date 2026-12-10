@@ -51,4 +51,21 @@ describe('IndexedDbAccountRepository', () => {
     await expect(repository.softDelete(account.id)).rejects.toThrow(/aktif finansal kayıtlara bağlı/)
     expect((await db.get('accounts', account.id))?.deleted_at).toBeNull()
   })
+  it('permanently deletes an account and tombstones linked transactions', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', account)
+    const transaction = {
+      id: 'linked-transaction', created_at: account.created_at, updated_at: account.updated_at,
+      deleted_at: null, owner_id: null, kind: 'expense', amount: { minorUnits: 5000, currency: 'TRY' },
+      title: 'Market', categoryId: null, accountId: account.id, destinationAccountId: null,
+      occurredAt: account.created_at, note: null
+    }
+    await db.put('transactions', transaction as never)
+    const repository = new IndexedDbAccountRepository()
+    await repository.deletePermanently(account.id, new Date('2026-12-10T11:00:00.000Z'))
+    expect((await db.get('accounts', account.id))?.deleted_at).not.toBeNull()
+    expect((await db.get('transactions', transaction.id))?.deleted_at).not.toBeNull()
+    expect(await repository.findActive()).toHaveLength(0)
+    expect((await db.getAll('syncOutbox')).length).toBeGreaterThanOrEqual(2)
+  })
 })
