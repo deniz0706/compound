@@ -878,6 +878,11 @@ function App() {
               {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowTransactionForm(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingTransactionId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
             </form>}
+            {(unassignedExpenses.length > 0 || unassignedIncomes.length > 0) && <section className="panel-card unassigned-panel">
+              <div className="panel-title"><div><h3>Kategorisizler</h3><p>Kategori atanmamış işlemleri tek seferde düzenle.</p></div><span>{unassignedExpenses.length + unassignedIncomes.length}</span></div>
+              {unassignedExpenses.length > 0 && <div className="unassigned-row"><span>Gider · {unassignedExpenses.length} işlem</span><select value={bulkExpenseCategory} onChange={event => setBulkExpenseCategory(event.target.value)}><option value="">Gider kategorisi seç</option>{customCategories.filter(item => item.kind === 'expense' && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="secondary-button" disabled={!bulkExpenseCategory} onClick={() => void applyBulkCategory(unassignedExpenses, bulkExpenseCategory)}>Uygula</button></div>}
+              {unassignedIncomes.length > 0 && <div className="unassigned-row"><span>Gelir · {unassignedIncomes.length} işlem</span><select value={bulkIncomeCategory} onChange={event => setBulkIncomeCategory(event.target.value)}><option value="">Gelir kategorisi seç</option>{customCategories.filter(item => item.kind === 'income' && item.archivedAt === null).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="secondary-button" disabled={!bulkIncomeCategory} onClick={() => void applyBulkCategory(unassignedIncomes, bulkIncomeCategory)}>Uygula</button></div>}
+            </section>}
             <CategoryManager
               categories={customCategories}
               showForm={showCategoryForm}
