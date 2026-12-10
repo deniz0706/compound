@@ -1,4 +1,4 @@
-import type { SyncOutboxEntry, SyncConflictEntry } from './sync/sync-storage'
+import { SYNCABLE_STORES, type SyncOutboxEntry, type SyncConflictEntry, type SyncableStore } from './sync/sync-storage'
 import { validateCardStatementRecord, type CardStatementRecord } from '../domain/card-statement-record'
 import { getDatabase } from './database/db'
 import { validateAccount, type FinancialAccount } from '../domain/account'
@@ -267,7 +267,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   const outboxIds = new Set<string>()
   for (const row of data.syncOutbox as SyncOutboxEntry[]) {
     if (!isObject(row) || typeof row.operationId !== 'string' || !row.operationId.trim() ||
-      typeof row.recordType !== 'string' || !BACKUP_STORES.slice(0, 10).includes(row.recordType as never) ||
+      typeof row.recordType !== 'string' || !SYNCABLE_STORES.includes(row.recordType as SyncableStore) ||
       typeof row.recordId !== 'string' || !row.recordId.trim() ||
       !Number.isSafeInteger(row.attempts) || row.attempts < 0 ||
       typeof row.createdAt !== 'string' || !Number.isFinite(Date.parse(row.createdAt)) ||
