@@ -16,8 +16,11 @@ afterAll(async () => closeDatabaseForTests())
 beforeEach(async () => {
   await closeDatabaseForTests()
   const db = await getDatabase()
-  const tx = db.transaction(['categories', 'syncOutbox'], 'readwrite')
+  const tx = db.transaction(['categories', 'transactions', 'budgets', 'recurringTransactions', 'syncOutbox'], 'readwrite')
   await tx.objectStore('categories').clear()
+  await tx.objectStore('transactions').clear()
+  await tx.objectStore('budgets').clear()
+  await tx.objectStore('recurringTransactions').clear()
   await tx.objectStore('syncOutbox').clear()
   await tx.done
   for (const item of system) await db.put('categories', item)
@@ -75,4 +78,19 @@ describe('IndexedDbCategoryRepository', () => {
     expect((await db.getAll('recurringTransactions'))[0].categoryId).toBe(target.id)
     expect((await repository.findAll()).find(item => item.id === category.id)?.archivedAt).not.toBeNull()
   })
+  it('does not create duplicate monthly budgets when merging categories', async () => {
+    const repository = new IndexedDbCategoryRepository()
+    const db = await getDatabase()
+    const target = system[0]
+    await repository.save(category)
+    const sourceBudget = { ...newRecordMetadata(), categoryId: category.id, amount: { minorUnits: 1000, currency: 'TRY' as const }, period: 'monthly' as const, startsOn: '2026-12-01' }
+    const targetBudget = { ...newRecordMetadata(), categoryId: target.id, amount: { minorUnits: 2000, currency: 'TRY' as const }, period: 'monthly' as const, startsOn: '2026-12-01' }
+    await db.put('budgets', sourceBudget)
+    await db.put('budgets', targetBudget)
+    await expect(repository.merge(category.id, target.id)).rejects.toThrow('aynı aya ait iki bütçe')
+    expect((await db.get('budgets', sourceBudget.id))?.categoryId).toBe(category.id)
+    expect((await db.get('transactions')).length).toBe(0)
+    expect((await repository.findAll()).find(item => item.id === category.id)?.archivedAt).toBeNull()
+  })
+
 })
