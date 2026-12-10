@@ -14,6 +14,19 @@ afterAll(async()=>closeDatabaseForTests())
 beforeEach(async()=>{await closeDatabaseForTests();const db=await getDatabase();const tx=db.transaction(['accounts','categories','recurringTransactions','transactions','syncOutbox'],'readwrite');for(const name of ['accounts','categories','recurringTransactions','transactions','syncOutbox'] as const)await tx.objectStore(name).clear();await tx.done;await db.put('accounts',account);for(const item of createSystemCategories())await db.put('categories',item)})
 describe('recurring repository',()=>{
  it('creates a transaction and advances template atomically',async()=>{const db=await getDatabase();const repo=new IndexedDbRecurringTransactionRepository();await repo.save(template);await repo.recordNextDue(template.id,occurrence);expect((await db.get('transactions',occurrence.id))?.recurringOccurrenceDate).toBe('2026-12-15');expect((await db.get('recurringTransactions',template.id))?.nextDueOn).toBe('2027-01-15');expect(await db.getAll('syncOutbox')).toHaveLength(3)})
+ it('stores the actual posting date while preserving the scheduled occurrence identity', async () => {
+  const db = await getDatabase()
+  const repo = new IndexedDbRecurringTransactionRepository()
+  const monthly = { ...template, nextDueOn: '2026-12-15' }
+  const posted = { ...occurrence, id: 'late-rent-payment', occurredAt: '2026-12-18T09:00:00.000Z', recurringTemplateId: monthly.id, recurringOccurrenceDate: monthly.nextDueOn }
+  await repo.save(monthly)
+  await repo.recordNextDue(monthly.id, posted)
+  expect((await db.get('transactions', posted.id))?.occurredAt).toBe('2026-12-18T09:00:00.000Z')
+  expect((await db.get('transactions', posted.id))?.recurringOccurrenceDate).toBe('2026-12-15')
+  expect((await db.get('recurringTransactions', monthly.id))?.nextDueOn).toBe('2027-01-15')
+  await expect(repo.recordNextDue(monthly.id, { ...posted, id: 'late-rent-payment-duplicate' })).rejects.toThrow()
+  expect((await db.getAll('transactions')).filter(item => item.recurringTemplateId === monthly.id)).toHaveLength(1)
+ })
  it('allows recurring card expenses but keeps card accounts out of recurring income and transfers', async () => {
   const db = await getDatabase()
   const repo = new IndexedDbRecurringTransactionRepository()
