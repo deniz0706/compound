@@ -34,7 +34,7 @@ interface AllocationPanelProps {
   onExecuteAllocation: FormEventHandler<HTMLFormElement>
 }
 
-const DEFAULT_RULE: AllocationRule = {
+const DEFAULT_RULE: Pick<AllocationRule, 'spendingBasisPoints' | 'emergencyBasisPoints' | 'investmentBasisPoints'> = {
   spendingBasisPoints: 5000,
   emergencyBasisPoints: 2000,
   investmentBasisPoints: 3000
