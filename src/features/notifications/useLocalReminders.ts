@@ -27,7 +27,7 @@ export function useLocalReminders(reminders:LocalReminder[],budgetWarnings:strin
  const [reminderTime,setReminderTime]=useState(()=>{const value=typeof localStorage!=='undefined'?localStorage.getItem('compound.reminder-time')??'09:00':'09:00';return /^([01]\d|2[0-3]):[0-5]\d$/.test(value)?value:'09:00'})
  const updateDaysBefore=useCallback((value:ReminderLeadDays)=>{setDaysBefore(value);localStorage.setItem('compound.reminder-days-before',String(value))},[])
  const updateReminderTime=useCallback((value:string)=>{if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return;setReminderTime(value);localStorage.setItem('compound.reminder-time',value)},[])
- const inAppReminders=useMemo(()=>reminders.map(item=>({...item,date:item.kind==='due'?localDateString(getReminderScheduleDate(item.date,daysBefore,reminderTime)):item.date})).filter(item=>item.date<=localDateString(new Date(Date.now()+7*86400000))).sort((a,b)=>a.date.localeCompare(b.date)),[reminders,daysBefore,reminderTime])
+ const inAppReminders=useMemo(()=>{const today=localDateString();const through=localDateString(new Date(Date.now()+7*86400000));return reminders.map(item=>({...item,date:item.kind==='due'?localDateString(getReminderScheduleDate(item.date,daysBefore,reminderTime)):item.date})).filter(item=>item.date>=today&&item.date<=through).sort((a,b)=>a.date.localeCompare(b.date))},[reminders,daysBefore,reminderTime])
  const enable=useCallback(async()=>{
   if(!Capacitor.isNativePlatform()){setStatus('PWA: uygulama içi hatırlatmalar');return}
   const permission=await LocalNotifications.checkPermissions()
@@ -55,7 +55,7 @@ export function useLocalReminders(reminders:LocalReminder[],budgetWarnings:strin
     const pending=await LocalNotifications.getPending()
     const owned=pending.notifications.filter(item=>item.id>=81000000&&item.id<81900000)
     if(owned.length)await LocalNotifications.cancel({notifications:owned.map(item=>({id:item.id}))})
-    const queue=reminders.filter(item=>item.date>=today).map(item=>({id:notificationId(item.id),title:item.title,body:item.body,schedule:{at:getReminderScheduleDate(item.date,daysBefore,reminderTime)}})).filter(item=>item.schedule.at.getTime()>now.getTime())
+    const queue=reminders.filter(item=>item.date>=today).map(item=>({id:notificationId(item.id),title:item.title,body:item.body,schedule:{at:getReminderScheduleDate(item.date,item.kind==='due'?daysBefore:0,reminderTime)}})).filter(item=>item.schedule.at.getTime()>now.getTime())
     for(const warning of budgetWarnings.slice(0,5))queue.push({id:notificationId('budget:'+warning),title:'COMPOUND · Bütçe uyarısı',body:warning,schedule:{at:new Date(Date.now()+60_000)}})
     if(!cancelled&&queue.length)await LocalNotifications.schedule({notifications:queue.slice(0,60)})
     if(!cancelled)setStatus('Android bildirimleri açık')
