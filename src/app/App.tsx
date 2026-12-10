@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat, TrendingUp, Menu } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import { simulateCompoundGrowth } from '../domain/compound-growth'
@@ -57,6 +57,7 @@ const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık
 
 function App() {
   const [tab, setTab] = useState<Tab>('overview')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [growthInitial, setGrowthInitial] = useState('100.000')
   const [growthMonthly, setGrowthMonthly] = useState('5.000')
   const [growthRate, setGrowthRate] = useState('10')
@@ -513,7 +514,8 @@ function App() {
 
   return (
     <main className="app-shell">
-      <aside className="sidebar">
+      {mobileMenuOpen && <button className="sidebar-backdrop" aria-label="Menüyü kapat" onClick={() => setMobileMenuOpen(false)} />}
+      <aside className={mobileMenuOpen ? "sidebar mobile-open" : "sidebar"}>
         <a className="brand" href="#" onClick={event => { event.preventDefault(); setTab('overview') }} aria-label="COMPOUND ana sayfa">
           <span className="brand-mark">C</span><span>COMPOUND</span>
         </a>
@@ -521,7 +523,7 @@ function App() {
         <nav className="side-nav">
           {nav.map(item => {
             const Icon = item.icon
-            return <button key={item.id} title={item.label} aria-label={item.label} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError('') }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
+            return <button key={item.id} title={item.label} aria-label={item.label} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError(''); setMobileMenuOpen(false) }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
           })}
         </nav>
         <div className="sidebar-bottom">
@@ -532,7 +534,7 @@ function App() {
 
       <section className="main-panel">
         <header className="topbar">
-          <div className="mobile-brand"><span className="brand-mark">C</span> COMPOUND</div>
+          <button className="mobile-menu-toggle" aria-label="Menüyü aç" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}><Menu size={21} /></button><div className="mobile-brand"><span className="brand-mark">C</span> COMPOUND</div>
           <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{nav.find(item => item.id === tab)?.label}</b></div>
           <div className="top-actions"><button className="icon-button" aria-label="Yardım"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Bildirimler"><Bell size={18} /></button><span className="avatar">L</span></div>
         </header>
