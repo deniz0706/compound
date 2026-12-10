@@ -46,6 +46,7 @@ import { StatementImportPanel } from '../features/imports/StatementImportPanel'
 import { AccountMaintenancePanel } from '../features/accounts/AccountMaintenancePanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
 import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
+import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
@@ -1072,26 +1073,24 @@ function App() {
             </section>
           </>}
  
-          {tab === 'exchange' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>Döviz kurları</h2><p>Kur değerlerini tarihleriyle kaydet; geçmiş hesaplamalarda doğru snapshot kullanılabilsin.</p></div></div>
-            <form className="entry-form" onSubmit={saveExchangeRate}>
-              <div className="form-heading"><div><h3>Manuel kur ekle</h3><p>1 birim temel para biriminin kaç birim karşılık para ettiğini gir.</p></div></div>
-              <div className="form-row">
-                <label>Temel para birimi<select value={rateBaseCurrency} onChange={event => setRateBaseCurrency(event.target.value)}>{['TRY','USD','EUR','GBP','JPY','CHF','CAD','AUD'].map(code => <option key={code} value={code}>{code}</option>)}</select></label>
-                <label>Karşılık para birimi<select value={rateQuoteCurrency} onChange={event => setRateQuoteCurrency(event.target.value)}>{['TRY','USD','EUR','GBP','JPY','CHF','CAD','AUD'].map(code => <option key={code} value={code}>{code}</option>)}</select></label>
-              </div>
-              <div className="form-row">
-                <label>Kur (1 {rateBaseCurrency} = ? {rateQuoteCurrency})<input inputMode="decimal" value={rateValue} onChange={event => setRateValue(event.target.value)} placeholder="Örn. 32,125" required /></label>
-                <label>Geçerlilik tarihi<input type="datetime-local" value={rateEffectiveAt} onChange={event => setRateEffectiveAt(event.target.value)} required /></label>
-              </div>
-              <label>Kaynak / not<input value={rateSourceLabel} onChange={event => setRateSourceLabel(event.target.value)} placeholder="Örn. Banka alış kuru" maxLength={80} /></label>
-              <div className="form-actions"><button className="primary-button" type="submit">Kuru kaydet</button></div>
-            </form>
-            <div className="section-heading"><div><h2>Kur geçmişi</h2><p>{exchangeRates.length} kayıt · En yeni geçerlilik tarihinden başlayarak</p></div><button className="secondary-button" type="button" onClick={() => void syncReferenceRates()} disabled={rateSyncing}>{rateSyncing ? 'Kurlar alınıyor…' : 'Güncel kurları al'}</button></div>
-            {rateSyncMessage && <div className="budget-note" role="status">{rateSyncMessage}</div>}
-            {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><b>1 {rate.baseCurrency} = {(rate.rateScaled / 100000000).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')} {rate.quoteCurrency}</b><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><button className="delete-button" onClick={() => deleteExchangeRate(rate.id)} aria-label="Kur kaydını sil"><Trash2 size={15} /></button></article>)}</div> : <EmptyState icon={<Coins size={21} />} title="Henüz kur kaydı yok" detail="İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla." />}
-            <div className="budget-note">Otomatik kurlar Frankfurter üzerinden ECB günlük referans serisinden alınır; bunlar banka alış/satış fiyatı değildir. Her kayıt gözlem tarihini korur ve net varlık geçmişinde yalnızca ilgili tarihte geçerli kur kullanılır. Manuel kurlar da ayrıca saklanır. <a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Kaynak ve yöntem</a>.</div>
-          </>}
+          {tab === 'exchange' && !loading && <ExchangeRatesPanel
+            exchangeRates={exchangeRates}
+            baseCurrency={rateBaseCurrency}
+            setBaseCurrency={setRateBaseCurrency}
+            quoteCurrency={rateQuoteCurrency}
+            setQuoteCurrency={setRateQuoteCurrency}
+            rateValue={rateValue}
+            setRateValue={setRateValue}
+            effectiveAt={rateEffectiveAt}
+            setEffectiveAt={setRateEffectiveAt}
+            sourceLabel={rateSourceLabel}
+            setSourceLabel={setRateSourceLabel}
+            onSubmit={saveExchangeRate}
+            syncing={rateSyncing}
+            syncMessage={rateSyncMessage}
+            onSync={() => void syncReferenceRates()}
+            onDelete={id => void deleteExchangeRate(id)}
+          />}
 
           {tab === 'accounts' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Hesapların</h2><p>Nakit, banka ve birikim hesaplarını tek yerde takip et.</p></div><button className="primary-button" onClick={() => { setShowAccountForm(value => !value); setShowTransactionForm(false) }}><Plus size={16} /> Hesap ekle</button></div>
