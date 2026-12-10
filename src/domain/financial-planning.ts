@@ -37,7 +37,7 @@ function safeAdd(left:number,right:number,label:string):number {
   if(!Number.isSafeInteger(value)) throw new RangeError(label+' exceeds the safe integer range.')
   return value
 }
-function shiftDay(date:Date,days:number):Date { const next=new Date(date);next.setDate(next.getDate()+days);return next }
+function shiftDay(date:Date,days:number):Date { const [year,month,day]=localDateString(date).split('-').map(Number);return new Date(Date.UTC(year,month-1,day+days,12)) }
 function accountBalances(accounts:FinancialAccount[],transactions:FinancialTransaction[]) {
  const result=new Map<string,number>()
  for(const account of accounts){
@@ -114,10 +114,11 @@ export function calculateDailySpendable(freeBalanceMinorUnits:number,referenceDa
  if(!Number.isSafeInteger(freeBalanceMinorUnits))throw new RangeError('Free balance must use safe integer minor units.')
  if(!Number.isFinite(referenceDate.getTime()))throw new TypeError('Reference date is invalid.')
  const today=localDateString(referenceDate)
- const monthEnd=new Date(referenceDate.getFullYear(),referenceDate.getMonth()+1,0,12)
- let end=localDateString(monthEnd)
+ const [y,m,d]=today.split('-').map(Number)
+ const monthEndDay=new Date(Date.UTC(y,m,0)).getUTCDate()
+ let end=y+'-'+String(m).padStart(2,'0')+'-'+String(monthEndDay).padStart(2,'0')
  if(nextIncomeDate&&/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)&&nextIncomeDate>=today&&nextIncomeDate<end)end=nextIncomeDate
- const [y,m,d]=today.split('-').map(Number),[ey,em,ed]=end.split('-').map(Number)
+ const [ey,em,ed]=end.split('-').map(Number)
  const daysRemaining=Math.max(1,Math.round((Date.UTC(ey,em-1,ed)-Date.UTC(y,m-1,d))/86400000)+1)
  return {minorUnits:Math.floor(Math.max(0,freeBalanceMinorUnits)/daysRemaining),daysRemaining,periodEnd:end}
 }
