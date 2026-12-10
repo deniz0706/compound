@@ -40,7 +40,7 @@ export function parseBankAmount(input: string): number {
   value = value.replace(/[^0-9,.-]/g, '')
   if (value.includes(',') && value.includes('.')) value = value.lastIndexOf(',') > value.lastIndexOf('.') ? value.replace(/\./g, '').replace(',', '.') : value.replace(/,/g, '')
   else if (value.includes(',')) value = value.replace(',', '.')
-  else if (value.includes('.') && value.length - value.lastIndexOf('.') - 1 === 3) value = value.replace(/\\./g, '')
+  else if (value.includes('.') && value.length - value.lastIndexOf('.') - 1 === 3) value = value.replace(/\./g, '')
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value)
   if (!match) throw new TypeError('Banka tutarı okunamadı: ' + input)
   const minor = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0') || '0')
