@@ -85,7 +85,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
   }))
   const knownIds = new Set(categories.map(category => category.id))
   for (const system of createSystemCategories(new Date(exportedAt))) {
-    if (!knownIds.has(system.id)) categories.push(system)
+    if (!knownIds.has(system.id)) categories.push({ ...system } as unknown as Record<string, unknown>)
   }
   const byName = new Map<string, string>()
   for (const system of SYSTEM_CATEGORIES) byName.set(system.kind + ':' + system.name.toLocaleLowerCase('tr-TR'), system.id)
@@ -163,21 +163,22 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
 }
 
 export function validateCompoundBackup(value: unknown): CompoundBackup {
-  if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
-  if (value.formatVersion !== 1 && value.formatVersion !== 2 && value.formatVersion !== BACKUP_FORMAT_VERSION) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
-  if (value.formatVersion < BACKUP_FORMAT_VERSION) value = normalizeLegacyCategoryBackup(value)
-  if (typeof value.databaseVersion !== 'number' || value.databaseVersion > BACKUP_DATABASE_VERSION || value.databaseVersion < 1) {
+  if (!isObject(value) || backupValue.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
+  let backupValue: Record<string, unknown> = value
+  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (backupValue.formatVersion < BACKUP_FORMAT_VERSION) backupValue = normalizeLegacyCategoryBackup(backupValue)
+  if (typeof backupValue.databaseVersion !== 'number' || backupValue.databaseVersion > BACKUP_DATABASE_VERSION || backupValue.databaseVersion < 1) {
     throw new TypeError('Bu yedek dosyası uygulamanın bu sürümüyle uyumlu değil.')
   }
-  if (typeof value.exportedAt !== 'string' || !Number.isFinite(Date.parse(value.exportedAt))) throw new TypeError('Yedek tarihi geçersiz.')
-  if (!isObject(value.data)) throw new TypeError('Yedek verileri bulunamadı.')
+  if (typeof backupValue.exportedAt !== 'string' || !Number.isFinite(Date.parse(backupValue.exportedAt))) throw new TypeError('Yedek tarihi geçersiz.')
+  if (!isObject(backupValue.data)) throw new TypeError('Yedek verileri bulunamadı.')
   for (const store of BACKUP_STORES) {
-    const legacySyncStore = value.formatVersion === 1 && (store === 'syncOutbox' || store === 'syncConflicts')
-    if (legacySyncStore && value.data[store] === undefined) value.data[store] = []
-    if (!Array.isArray(value.data[store])) throw new TypeError('Yedekte ' + store + ' verileri eksik veya bozuk.')
+    const legacySyncStore = backupValue.formatVersion === 1 && (store === 'syncOutbox' || store === 'syncConflicts')
+    if (legacySyncStore && backupValue.data[store] === undefined) backupValue.data[store] = []
+    if (!Array.isArray(backupValue.data[store])) throw new TypeError('Yedekte ' + store + ' verileri eksik veya bozuk.')
   }
 
-  const data = value.data as Record<BackupStoreName, unknown[]>
+  const data = backupValue.data as Record<BackupStoreName, unknown[]>
   const accounts = validateRows<FinancialAccount>(data.accounts, 'Hesap', row => {
     validateMoney(row.openingBalance, 'Hesap açılış')
     validateAccount(row)
@@ -269,7 +270,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
       goalAccounts.add(goal.accountId)
     }
   }
-  return value as unknown as CompoundBackup
+  return backupValue as unknown as CompoundBackup
 }
 
 export async function createCompoundBackup(now = new Date()): Promise<CompoundBackup> {
