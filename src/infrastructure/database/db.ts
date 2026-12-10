@@ -8,6 +8,7 @@ import type { AllocationRule } from '../../domain/allocation'
 import type { CapitalGoal } from '../../domain/capital-goal'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
 import type { ExchangeRate } from '../../domain/exchange-rate'
+import type { SyncOutboxEntry, SyncConflictEntry } from '../sync/sync-storage'
 
 interface CompoundDB extends DBSchema {
   transactions: {
@@ -54,7 +55,7 @@ interface CompoundDB extends DBSchema {
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 9
+const DATABASE_VERSION = 10
 
 let databasePromise: Promise<IDBPDatabase<CompoundDB>> | undefined
 
