@@ -22,7 +22,7 @@ function monthDay(year: number, monthIndex: number, day: number): string {
 function parseIsoDate(value: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError('Date must use YYYY-MM-DD.')
   const date = new Date(value + 'T12:00:00.000Z')
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new TypeError('Date must be a valid calendar date.')
+  if (!Number.isFinite(date.getTime()) || localDateString(date, 'UTC') !== value) throw new TypeError('Date must be a valid calendar date.')
   return date
 }
 
