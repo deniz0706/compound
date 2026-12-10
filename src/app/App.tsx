@@ -49,6 +49,7 @@ import { GrowthSimulatorPanel } from '../features/growth/GrowthSimulatorPanel'
 import { RecurringTransactionsPanel } from '../features/recurring/RecurringTransactionsPanel'
 import { CapitalGoalsPanel } from '../features/goals/CapitalGoalsPanel'
 import { SettingsPanel } from '../features/settings/SettingsPanel'
+import { BudgetPanel } from '../features/budgets/BudgetPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
@@ -1294,39 +1295,36 @@ function App() {
             {obligations.length ? <div className="panel-card obligation-list">{obligations.map(item => <article className="obligation-row" key={item.id}><div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(item.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(item.dueOn + 'T12:00:00'))}</small></div><div className="obligation-info"><b>{item.title}</b><span>{item.status === 'pending' ? 'Bekliyor' : item.status === 'paid' ? 'Ödendi' : 'İptal edildi'} · {item.dueOn}</span></div><strong>{formatMoney(item.amount)}</strong>{item.status === 'pending' && <button className="delete-button" onClick={() => void updateObligationStatus(item, 'paid')} aria-label={item.title + ' ödendi işaretle'} title="Ödendi">✓</button>}{item.status === 'paid' && <button className="delete-button" onClick={() => void updateObligationStatus(item, 'pending')} aria-label={item.title + ' bekliyor işaretle'} title="Bekliyor">↶</button>}<button className="delete-button" onClick={() => void deleteObligation(item.id)} aria-label={item.title + ' kaydını sil'}><Trash2 size={15} /></button></article>)}</div> : <EmptyState icon={<CreditCard size={21} />} title="Yaklaşan ödeme yok" detail="Kira, fatura veya taksitlerini ekleyerek ne kadar paranı ayırman gerektiğini gör." />}
           </>}
 
-          {tab === 'budgets' && !loading && <>
-            <div className="section-heading section-heading-top"><div><h2>Aylık bütçelerin</h2><p>Kategorilere limit koy; harcadığın ve kalan tutarı takip et.</p></div><button className="primary-button" onClick={() => { setEditingBudgetId(null); setBudgetAmount(''); setBudgetIncludeDescendants(false); setShowBudgetForm(value => !value) }}><Plus size={16} /> Bütçe ekle</button></div>
-            <div className="budget-note">Bütçeler şu an TRY ve takvim ayı bazında çalışır. Harcamalar, işlemlerde seçtiğin kategoriye göre hesaplanır.</div>
-            {(() => {
-              const suggestions = recommendBudgetsFromHistory(transactions).filter(item=>item.currency==='TRY'&&customCategories.some(category=>category.id===item.categoryId&&category.archivedAt===null)&&!budgets.some(budget=>budget.categoryId===item.categoryId&&budget.startsOn.slice(0,7)===monthPrefix))
-              return suggestions.length ? <section className="panel-card budget-suggestions"><div className="panel-title"><div><h2>Geçmiş harcamalardan bütçe önerileri</h2><p>Son üç tamamlanmış ayın ortalaması + %10 tampon. Mevcut ay dahil değil.</p></div></div>
-                {suggestions.slice(0,6).map(item=>{const category=customCategories.find(value=>value.id===item.categoryId);return <article className="budget-suggestion-row" key={item.categoryId}><div><b>{category?.name??'Arşivli kategori'}</b><small>Ortalama {formatMoney(createMoney(item.averageMonthlyMinorUnits,item.currency))} · {item.monthsObserved}/3 ay</small></div><strong>{formatMoney(createMoney(item.recommendedMinorUnits,item.currency))}</strong><button className="subtle-button" type="button" onClick={async()=>{try{const now=new Date();await budgetRepo.save({...newRecordMetadata(now),categoryId:item.categoryId,amount:createMoney(item.recommendedMinorUnits,item.currency),period:'monthly',startsOn:localMonthKey(now)+'-01',includeDescendants:false});await reload()}catch(cause){setError(cause instanceof Error?cause.message:'Bütçe önerisi uygulanamadı.')}}}>Tek dokunuşla uygula</button></article>})}
-              </section> : null
-            })()}
-            {showBudgetForm && <form className="entry-form" onSubmit={saveBudget}>
-              <div className="form-heading"><div><h3>{editingBudgetId ? 'Bütçeyi düzenle' : 'Yeni aylık bütçe'}</h3><p>Bu ay için kategori harcama limiti belirle.</p></div><button type="button" className="icon-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null); setBudgetIncludeDescendants(false) }}><X size={17} /></button></div>
-              <label>Kategori<CategoryPicker categories={customCategories} kind="expense" value={budgetCategory} onChange={setBudgetCategory} required /></label>
-              <label>Aylık limit (TRY)<input inputMode="decimal" value={budgetAmount} onChange={event => setBudgetAmount(event.target.value)} placeholder="Örn. 5.000,00" required /></label><label className="check-label"><input type="checkbox" checked={budgetIncludeDescendants} onChange={event => setBudgetIncludeDescendants(event.target.checked)} /> Alt kategorilerin harcamalarını da dahil et</label>
-              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowBudgetForm(false); setEditingBudgetId(null) }}>Vazgeç</button><button className="primary-button" type="submit">{editingBudgetId ? 'Değişiklikleri kaydet' : 'Bütçeyi kaydet'}</button></div>
-            </form>}
-            {(() => {
-              const monthBudgets = budgets.filter(item => item.startsOn.slice(0, 7) === monthPrefix && item.amount.currency === 'TRY')
-              const monthExpenses = transactions.filter(item => item.kind === 'expense' && localMonthKey(new Date(item.occurredAt)) === monthPrefix && item.amount.currency === 'TRY')
-              const totalLimit = monthBudgets.reduce((sum, item) => sum + item.amount.minorUnits, 0)
-              const totalSpent = monthBudgets.reduce((sum, item) => sum + calculateBudgetSpent(item, customCategories, monthExpenses), 0)
-              return <>
-                {monthBudgets.length > 0 && <div className="budget-summary"><div><span>Toplam limit</span><b>{formatMoney(createMoney(totalLimit, 'TRY'))}</b></div><div><span>Bu kategorilerde harcanan</span><b>{formatMoney(createMoney(totalSpent, 'TRY'))}</b></div><div><span>Kalan</span><b className={totalLimit - totalSpent < 0 ? 'amount-negative' : 'amount-positive'}>{formatMoney(createMoney(totalLimit - totalSpent, 'TRY'))}</b></div></div>}
-                {monthBudgets.length ? <div className="budget-list">{monthBudgets.map(budget => {
-                  const spent = calculateBudgetSpent(budget, customCategories, monthExpenses)
-                  const remaining = budget.amount.minorUnits - spent
-                  const percent = Math.round(spent / budget.amount.minorUnits * 100)
-                  const history = recommendBudgetsFromHistory(transactions).find(item=>item.categoryId===budget.categoryId&&item.currency===budget.amount.currency)
-                  const trend = history ? calculateBudgetTrend(history.monthlyTotals,budget.amount.minorUnits) : null
-                  return <article className="budget-item" key={budget.id}><div className="budget-item-top"><div><b>{customCategories.find(category => category.id === budget.categoryId)?.name ?? budget.categoryId}</b><span>{formatMoney(createMoney(spent, 'TRY'))} / {formatMoney(budget.amount)}</span></div><strong className={remaining < 0 ? 'amount-negative' : 'amount-positive'}>{remaining < 0 ? 'Limit aşıldı' : formatMoney(createMoney(remaining, 'TRY')) + ' kaldı'}</strong></div><div className="budget-track"><span className={percent > 100 ? 'over' : ''} style={{ width: Math.min(percent, 100) + '%' }} /></div>{trend&&(trend.trend==='rising'||trend.overLimitMonths>0)&&<p className="budget-trend-warning">{trend.trend==='rising'?'Son aylarda harcama yükseliyor. ':''}{trend.overLimitMonths>0?'Son 3 ayın '+trend.overLimitMonths+' ayında limit aşıldı.':''}</p>}<div className="budget-item-bottom"><span>{percent}% kullanıldı</span><div><button className="delete-button" onClick={() => editBudget(budget)} aria-label={budget.categoryId + ' bütçesini düzenle'}><Pencil size={14} /></button><button className="delete-button" onClick={() => void deleteBudget(budget.id)} aria-label={budget.categoryId + ' bütçesini sil'}><Trash2 size={14} /></button></div></div></article>
-                })}</div> : <EmptyState icon={<CreditCard size={21} />} title="Bu ay için bütçe yok" detail="İlk kategori limitini belirle; harcamaların otomatik takip edilsin." />}
-              </>
-            })()}
-          </>}
+          {tab === 'budgets' && !loading && <BudgetPanel
+            budgets={budgets}
+            transactions={transactions}
+            categories={customCategories}
+            monthPrefix={monthPrefix}
+            showForm={showBudgetForm}
+            editingBudgetId={editingBudgetId}
+            categoryId={budgetCategory}
+            amount={budgetAmount}
+            includeDescendants={budgetIncludeDescendants}
+            onStartCreate={() => { setEditingBudgetId(null); setBudgetAmount(''); setBudgetIncludeDescendants(false); setShowBudgetForm(value => !value) }}
+            onCloseForm={() => { setShowBudgetForm(false); setEditingBudgetId(null); setBudgetIncludeDescendants(false) }}
+            onSubmit={saveBudget}
+            onCategoryChange={setBudgetCategory}
+            onAmountChange={setBudgetAmount}
+            onIncludeDescendantsChange={setBudgetIncludeDescendants}
+            onEdit={editBudget}
+            onDelete={id => void deleteBudget(id)}
+            onApplySuggestion={(categoryId, amountMinorUnits, currency) => {
+              void (async () => {
+                try {
+                  const now = new Date()
+                  await budgetRepo.save({ ...newRecordMetadata(now), categoryId, amount: createMoney(amountMinorUnits, currency), period: 'monthly', startsOn: localMonthKey(now) + '-01', includeDescendants: false })
+                  await reload()
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : 'Bütçe önerisi uygulanamadı.')
+                }
+              })()
+            }}
+          />}
 
           {tab === 'allocation' && !loading && (() => {
             const dueThisMonth = obligations.filter(item => item.status === 'pending' && item.amount.currency === 'TRY' && item.dueOn.slice(0, 7) === monthPrefix)
