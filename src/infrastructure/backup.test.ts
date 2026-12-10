@@ -4,6 +4,7 @@ import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup } f
 import { closeDatabaseForTests, getDatabase } from './database/db'
 import { newRecordMetadata } from '../domain/record'
 import { createMoney } from '../domain/money'
+import { persistLocalMutation } from './sync/indexeddb-sync-outbox'
 
 const account = {
   ...newRecordMetadata(),
@@ -62,11 +63,20 @@ describe('compound backup', () => {
     expect(await db.getAll('accounts')).toEqual([])
   })
 
+  it('detects sync outbox collisions by operationId rather than financial record ID', async () => {
+    const db = await getDatabase()
+    const entry = await persistLocalMutation('accounts', account)
+    await db.delete('accounts', account.id)
+    const backup = await createCompoundBackup()
+    await expect(restoreCompoundBackup(backup, 'merge')).rejects.toThrow('syncOutbox içinde aynı kayıt anahtarı')
+    expect(await db.get('syncOutbox', entry.operationId)).toEqual(entry)
+  })
+
   it('merges without overwriting and rejects ID collisions', async () => {
     const db = await getDatabase()
     const backup = await createCompoundBackup()
     await db.put('accounts', account)
-    await expect(restoreCompoundBackup({ ...backup, data: { ...backup.data, accounts: [account] } }, 'merge')).rejects.toThrow('aynı ID')
+    await expect(restoreCompoundBackup({ ...backup, data: { ...backup.data, accounts: [account] } }, 'merge')).rejects.toThrow('aynı kayıt anahtarı')
     expect(await db.getAll('accounts')).toEqual([account])
   })
 })
