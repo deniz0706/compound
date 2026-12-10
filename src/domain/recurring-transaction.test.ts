@@ -5,6 +5,12 @@ describe('recurring transactions',()=>{
  it('preserves month-end anchors',()=>{const feb=advanceRecurringTemplate(base);const mar=advanceRecurringTemplate(feb);expect(feb.nextDueOn).toBe('2027-02-28');expect(mar.nextDueOn).toBe('2027-03-31')})
  it('supports weekly and leap-year annual schedules',()=>{expect(advanceRecurringTemplate({...base,frequency:'weekly',nextDueOn:'2027-01-01'}).nextDueOn).toBe('2027-01-08');expect(advanceRecurringTemplate({...base,frequency:'yearly',nextDueOn:'2028-02-29',anchorDay:29,anchorMonth:2}).nextDueOn).toBe('2029-02-28')})
  it('completes after end date',()=>{const a=advanceRecurringTemplate({...base,endDate:'2027-02-28'});expect(a.status).toBe('active');expect(advanceRecurringTemplate(a).status).toBe('completed')})
+ it('supports transfer templates only with a distinct destination account', () => {
+  const transfer = { ...base, kind: 'transfer' as const, destinationAccountId: 'a2', categoryId: null }
+  expect(() => validateRecurringTransaction(transfer)).not.toThrow()
+  expect(() => validateRecurringTransaction({ ...transfer, destinationAccountId: 'a1' })).toThrow()
+  expect(() => validateRecurringTransaction({ ...transfer, destinationAccountId: null })).toThrow()
+ })
  it('rejects invalid schedule data',()=>{expect(()=>validateRecurringTransaction({...base,interval:0})).toThrow();expect(()=>validateRecurringTransaction({...base,nextDueOn:'2027-02-30'})).toThrow();expect(()=>validateRecurringTransaction({...base,amount:{minorUnits:0,currency:'TRY'}})).toThrow()})
 })
 describe('recurring auto-post due schedule', () => {
