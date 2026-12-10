@@ -56,7 +56,7 @@ export function TransactionListPanel(props: Props) {
       <div className="transaction-filters transaction-filters-advanced">
         <label><span>Başlangıç tarihi</span><input type="date" value={fromDate} onChange={event => onFromDateChange(event.target.value)} /></label>
         <label><span>Bitiş tarihi</span><input type="date" value={toDate} onChange={event => onToDateChange(event.target.value)} /></label>
-        <label><span>Tutar para birimi</span><select value={amountCurrency} onChange={event => onAmountCurrencyChange(event.target.value)}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+        <label><span>Tutar para birimi</span><select value={amountCurrency} onChange={event => onAmountCurrencyChange(event.target.value as CurrencyCode)}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
         <label><span>En az tutar</span><input inputMode="decimal" value={minimumAmount} onChange={event => onMinimumAmountChange(event.target.value)} placeholder="0,00" /></label>
         <label><span>En fazla tutar</span><input inputMode="decimal" value={maximumAmount} onChange={event => onMaximumAmountChange(event.target.value)} placeholder="0,00" /></label>
       </div>
