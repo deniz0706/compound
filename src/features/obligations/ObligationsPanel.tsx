@@ -11,6 +11,7 @@ import { AccountMaintenancePanel } from '../accounts/AccountMaintenancePanel'
 import { getCardStatementMinimumDueRemainingMinorUnits, type CardStatementRecord } from '../../domain/card-statement-record'
 import { IndexedDbCardStatementRepository } from '../../infrastructure/database/card-statement-repository'
 import { localDateString } from '../../domain/date'
+import { getInstallmentPaidMinorUnits } from '../../domain/installment-plan'
 
 type ForecastRows = ReturnType<typeof forecastRecurringOccurrences>
 
@@ -34,6 +35,7 @@ interface ObligationsPanelProps {
   onDueOnChange: (value: string) => void
   onAccountChange: (value: string) => void
   onUpdateInstallment: (transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') => void
+  onReconcileInstallmentPayment: (transaction: FinancialTransaction) => Promise<{ allocatedMinorUnits: number; installmentCount: number }>
   onUpdateObligation: (item: FinancialObligation, status: FinancialObligation['status']) => void
   onDeleteObligation: (id: string) => void
   onSaveTransaction: (item: FinancialTransaction) => Promise<void>
@@ -47,9 +49,10 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
   const {
     accounts, transactions, obligations, forecastRows, showForm, title, amount, currency, dueOn, accountId,
     onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
-    onUpdateInstallment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
+    onUpdateInstallment, onReconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
   const [cardStatements, setCardStatements] = useState<CardStatementRecord[]>([])
+  const [installmentMatchMessage, setInstallmentMatchMessage] = useState('')
   useEffect(() => {
     let active = true
     void cardStatementRepository.findAll().then(rows => { if (active) setCardStatements(rows) })
@@ -95,11 +98,19 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
       </article>)}</div>
     </>}
     {transactions.some(item => item.installmentPlan) && <>
+      <div className="section-heading"><div><h2>Kart geri ödemelerini taksitlerle eşleştir</h2><p>Gerçek banka → kart transferlerini vadesi gelen taksitlere dağıt.</p></div></div>
+      <div className="budget-note">Eşleştirme mevcut transferi kanıt olarak kullanır; yeni işlem oluşturmaz ve kart bakiyesini değiştirmez. Ekstre mutabakatı ayrı görünüm olarak kalır; iki yerde görünmesi ödeme tutarını iki kez saymaz.</div>
+      <div className="panel-card obligation-list">{transactions.filter(item => item.deleted_at === null && item.kind === 'transfer' && item.destinationAccountId && accounts.some(account => account.id === item.destinationAccountId && account.type === 'credit') && transactions.some(purchase => purchase.deleted_at === null && purchase.kind === 'expense' && purchase.accountId === item.destinationAccountId && purchase.installmentPlan?.installments.some(part => part.dueOn <= localDateString(new Date(item.occurredAt)) && part.status === 'pending'))).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).map(payment => <article className="obligation-row" key={'installment-payment-' + payment.id}>
+        <div className="obligation-info"><b>{payment.title}</b><span>{localDateString(new Date(payment.occurredAt))} · {accounts.find(account => account.id === payment.destinationAccountId)?.name ?? 'Kredi kartı'}</span></div>
+        <strong>{formatMoney(payment.amount)}</strong>
+        <button className="secondary-button" onClick={() => { void (async () => { try { const result = await onReconcileInstallmentPayment(payment); setInstallmentMatchMessage(result.allocatedMinorUnits > 0 ? formatMoney(createMoney(result.allocatedMinorUnits, payment.amount.currency)) + ' tutar ' + result.installmentCount + ' taksit parçasına eşleştirildi.' : 'Bu transfer için eşleştirilecek vadesi gelmiş taksit bulunamadı veya tutarın tamamı daha önce eşleştirildi.') } catch (cause) { setInstallmentMatchMessage(cause instanceof Error ? cause.message : 'Taksit mutabakatı yapılamadı.') } })() }}>Taksitleri eşleştir</button>
+      </article>)}</div>
+      {installmentMatchMessage && <p className="field-hint" role="status">{installmentMatchMessage}</p>}
       <div className="section-heading"><div><h2>Taksit takvimi</h2><p>Kart alışverişlerinin gelecek ödeme parçaları.</p></div></div>
       <div className="budget-note">Satın alma tutarı kart borcuna zaten tam olarak yansıtılmıştır. Ödemeyi yaptığında banka hesabından karta transfer kaydet.</div>
       <div className="panel-card obligation-list">{transactions.filter(item => item.installmentPlan).flatMap(transaction => transaction.installmentPlan!.installments.map((part, index) => ({ transaction, part, index }))).sort((a, b) => a.part.dueOn.localeCompare(b.part.dueOn)).map(({ transaction, part, index }) => <article className="obligation-row" key={transaction.id + '-' + index}>
         <div className="obligation-date"><b>{index + 1}</b><small>/{transaction.installmentPlan!.count}</small></div>
-        <div className="obligation-info"><b>{transaction.title}</b><span>{part.dueOn} · {part.status === 'paid' ? 'Ödendi' : 'Bekliyor'}</span></div>
+        <div className="obligation-info"><b>{transaction.title}</b><span>{part.dueOn} · {part.status === 'paid' ? 'Ödendi' : (part.payments?.length ? 'Kısmi ödendi' : 'Bekliyor')}{part.payments?.length ? ' · Eşleşen ' + formatMoney(createMoney(getInstallmentPaidMinorUnits(part), transaction.amount.currency)) : ''}</span></div>
         <strong>{formatMoney(createMoney(part.amountMinorUnits, transaction.amount.currency))}</strong>
         <button className="delete-button" onClick={() => onUpdateInstallment(transaction, index, part.status === 'paid' ? 'pending' : 'paid')} aria-label={part.status === 'paid' ? 'Bekliyor işaretle' : 'Ödendi işaretle'} title={part.status === 'paid' ? 'Bekliyor' : 'Ödendi'}>{part.status === 'paid' ? '↶' : '✓'}</button>
       </article>)}</div>
