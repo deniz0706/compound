@@ -56,3 +56,8 @@ Add these GitHub Actions repository secrets once:
 The workflow uses the fixed alias `compoundrelease` and the same password for the private key. The package ID is `com.deniz0706.compound`; keep it unchanged after the first distributed release.
 
 Pushes to `main` run tests only. To produce the single signed APK, run the **Verify and build signed Android APK** workflow manually or push a version tag such as `v0.1.1`. Download the sole `COMPOUND.apk` artifact and install it over the existing app. The workflow assigns an increasing Android versionCode. Keep an offline backup of the JKS file and its passwords: losing them prevents future in-place updates.
+
+
+## Veri yükseltmeleri ve yedek
+
+COMPOUND verileri cihazda kalır. Büyük IndexedDB şema yükseltmelerinden önce Ayarlar bölümünden JSON yedeği dışa aktarman önerilir. Kategori kimliklerine geçiş IndexedDB v11 migration'ında tek bir version-change transaction içinde yapılır; hata olursa transaction bütünüyle geri alınır. Eski v1/v2 yedekleri içe aktarılırken kategori adları sabit kategori ID'lerine dönüştürülür; yeni yedek biçimi v3'tür. Yine de cihaz güncellemesinden önce yedek almak en güvenli yöntemdir.
