@@ -72,7 +72,7 @@ function App() {
   const [rateBaseCurrency, setRateBaseCurrency] = useState('USD')
   const [rateQuoteCurrency, setRateQuoteCurrency] = useState('TRY')
   const [rateValue, setRateValue] = useState('')
-  const [rateEffectiveAt, setRateEffectiveAt] = useState(new Date().toISOString().slice(0, 16))
+  const [rateEffectiveAt, setRateEffectiveAt] = useState(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16))
   const [rateSourceLabel, setRateSourceLabel] = useState('Manuel giriş')
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
@@ -211,6 +211,11 @@ function App() {
     expense: forecastRows.filter(row => row.kind === 'expense' && row.amount.currency === currency).reduce((sum, row) => sum + row.amount.minorUnits, 0)
   })).filter(row => row.income > 0 || row.expense > 0)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
+
+  async function deleteExchangeRate(id: string) {
+    await exchangeRateRepo.softDelete(id)
+    await reload()
+  }
 
   async function saveExchangeRate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -689,7 +694,7 @@ function App() {
               <div className="form-actions"><button className="primary-button" type="submit">Kuru kaydet</button></div>
             </form>
             <div className="section-heading"><div><h2>Kur geçmişi</h2><p>{exchangeRates.length} kayıt · En yeni geçerlilik tarihinden başlayarak</p></div></div>
-            {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><b>1 {rate.baseCurrency} = {(rate.rateScaled / 100000000).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')} {rate.quoteCurrency}</b><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><strong>Manuel</strong></article>)}</div> : <EmptyState icon={<Coins size={21} />} title="Henüz kur kaydı yok" detail="İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla." />}
+            {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><b>1 {rate.baseCurrency} = {(rate.rateScaled / 100000000).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')} {rate.quoteCurrency}</b><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><button className="delete-button" onClick={() => deleteExchangeRate(rate.id)} aria-label="Kur kaydını sil"><Trash2 size={15} /></button></article>)}</div> : <EmptyState icon={<Coins size={21} />} title="Henüz kur kaydı yok" detail="İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla." />}
             <div className="budget-note">Bu aşamada kurlar güvenli biçimde saklanır; hesap bakiyeleri ve net varlık henüz otomatik çevrilmez. Kur dönüşümü yalnızca açıkça seçilen tarihsel kurla yapılacak.</div>
           </>}
 
