@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useRef, useMemo, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
@@ -21,6 +21,7 @@ import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey }
 import { calculateBudgetSpent } from '../domain/budget'
 import { recommendBudgetsFromHistory, calculateBudgetTrend } from '../domain/financial-planning'
 import { paginate } from '../domain/transaction-filters'
+import { useLocalReminders } from '../features/notifications/useLocalReminders'
 import type { FinancialObligation } from '../domain/obligation'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
@@ -314,6 +315,15 @@ function App() {
     monthPrefix, monthIncome, monthExpense, monthSavingsRate,
     netWorthHistory, forecastRows, forecastTotals, cashflowForecast, dailySpendable
   } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
+  const notificationReminders = useMemo(() => {
+    const through = localDateString(new Date(Date.now()+30*86400000))
+    return cashflowForecast.flatMap(forecast=>forecast.events.filter(event=>event.direction==='out'&&event.date>=localDateString()&&event.date<=through).map(event=>({id:event.source+':'+event.date+':'+event.title+':'+(event.accountId??''),title:'Yaklaşan ödeme',body:event.title+' · '+formatMoney(createMoney(event.amountMinorUnits,event.currency)),date:event.date,kind:'due' as const})))
+  },[cashflowForecast])
+  const budgetNotificationWarnings = useMemo(() => budgets.filter(budget=>budget.startsOn.slice(0,7)===localMonthKey()&&budget.amount.currency==='TRY').flatMap(budget=>{
+    const spent=calculateBudgetSpent(budget,customCategories,transactions.filter(item=>item.kind==='expense'&&localMonthKey(new Date(item.occurredAt))===localMonthKey()&&item.amount.currency==='TRY'))
+    return spent>=Math.ceil(budget.amount.minorUnits*.8)?[(customCategories.find(category=>category.id===budget.categoryId)?.name??'Kategori')+' bütçesi %'+Math.round(spent/budget.amount.minorUnits*100)+' kullanıldı.']:[] 
+  }),[budgets,customCategories,transactions])
+  const {enabled:localRemindersEnabled,status:localReminderStatus,enable:enableLocalReminders,disable:disableLocalReminders,inAppReminders}=useLocalReminders(notificationReminders,budgetNotificationWarnings)
   const today = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }).format(new Date()).toLocaleUpperCase('tr-TR')
   const learnedCategoryMap = buildCategoryLearningMap(transactions)
   let entryAmountMinorUnits: number | undefined
@@ -959,6 +969,7 @@ function App() {
               <article className="stat-card"><div className="stat-icon transfer"><ArrowLeftRight size={18} /></div><span>Net nakit akışı</span><strong>{formatMoney(createMoney(monthIncome - monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
               <article className="stat-card"><div className="stat-icon transfer"><Percent size={18} /></div><span>Tasarruf oranı</span><strong>{monthSavingsRate === null ? '—' : '%' + monthSavingsRate.toFixed(1).replace('.', ',')}</strong><small>{monthIncome > 0 ? 'Net akış / gelir' : 'Gelir kaydı gerekli'}</small></article>
             </div>
+            {!Capacitor.isNativePlatform()&&inAppReminders.length>0&&<section className="in-app-reminder"><b>Yaklaşan hatırlatmalar</b>{inAppReminders.slice(0,3).map(item=><div key={item.id}><span>{item.date}</span><strong>{item.body}</strong></div>)}</section>}
             <div className="spendable-strip"><div><span>TOPLAM SERBEST BAKİYE · TRY</span><strong>{formatMoney(createMoney(tryPosition?.spendableMinorUnits ?? 0, 'TRY'))}</strong><small>{formatMoney(createMoney(tryPosition?.reservedMinorUnits ?? 0, 'TRY'))} bekleyen ödemeler için ayrıldı · Kart borcu {formatMoney(createMoney(totalCardDebt, 'TRY'))}</small></div><span className="spendable-icon"><CreditCard size={20} /></span></div>
             <section className="panel-card planning-card">
               <div className="panel-title"><div><h2>Bugün harcayabileceğin</h2><p>Bekleyen rezervler çıktıktan sonra, ay sonuna veya bilinen bir sonraki gelire kadar.</p></div><strong>{dailySpendable ? formatMoney(createMoney(dailySpendable.minorUnits,'TRY'))+'/gün' : '—'}</strong></div>
@@ -1334,6 +1345,11 @@ function App() {
 
           {tab === 'settings' && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>Veri ve güvenlik</h2><p>Finansal kayıtların bu cihazda saklanır. Yedeklerini düzenli olarak dışarı aktar.</p></div></div>
+            <section className="panel-card notification-settings">
+              <div className="panel-title"><div><h2>Hatırlatmalar</h2><p>Vade, bütçe ve aylık yedek hatırlatmaları. Banka bağlantısı veya sunucu gerekmez.</p></div></div>
+              <p className="budget-note">{localReminderStatus}. Android'de bildirim izni yalnızca sen etkinleştirdiğinde istenir. PWA'da bildirim yerine uygulama içi hatırlatma bandı gösterilir.</p>
+              {Capacitor.isNativePlatform()?<button type="button" className="primary-button" onClick={()=>void (localRemindersEnabled?disableLocalReminders():enableLocalReminders())}>{localRemindersEnabled?'Bildirimleri kapat':'Android bildirimlerini etkinleştir'}</button>:<span className="tool-count">PWA · Uygulama içi bant</span>}
+            </section>
             <section className="panel-card">
               <div className="panel-title"><div><h2>Yerel veri yedeği</h2><p>Hesaplar, işlemler, bütçeler, hedefler, kur kayıtları ve arşivlenmiş kayıtlar dahil.</p></div></div>
               <p className="budget-note">Yedek dosyası tüm finansal verilerini içerir. Android tablette paylaşım ekranından Dosyalar veya Drive seçerek kaydedebilirsin. Dosyayı herkese açık alanlarda paylaşma; COMPOUND yedeği kendiliğinden buluta göndermez.</p>
