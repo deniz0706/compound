@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildLatestCardStatement, calculateCardStatementBalance, getLatestClosedCardStatementPeriod } from './card-statement'
+import { buildCardStatementHistory, buildLatestCardStatement, calculateCardStatementBalance, getLatestClosedCardStatementPeriod } from './card-statement'
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 
@@ -82,6 +82,29 @@ describe('credit card statement periods', () => {
       statementBalanceMinorUnits: 150000,
       minimumPaymentMinorUnits: 30000
     })
+  })
+
+  it('builds prior statement cycles from each closing-date ledger snapshot', () => {
+    const movements = [
+      transaction('november-purchase', 'expense', 20000, '2026-11-20T10:00:00Z'),
+      transaction('repayment', 'transfer', 10000, '2026-12-05T10:00:00Z', 'bank-1', 'card-1'),
+      transaction('december-purchase', 'expense', 30000, '2026-12-10T10:00:00Z')
+    ]
+    const history = buildCardStatementHistory(card, movements, 3, new Date('2026-12-20T12:00:00Z'))
+    expect(history.map(item => item.closingDate)).toEqual(['2026-12-15', '2026-11-15', '2026-10-15'])
+    expect(history.map(item => item.statementBalanceMinorUnits)).toEqual([140000, 100000, 100000])
+    expect(history.map(item => item.paymentDueDate)).toEqual(['2027-01-25', '2026-12-25', '2026-11-25'])
+  })
+
+  it('does not include statement cycles before the account existed', () => {
+    const recentCard = { ...card, created_at: '2026-11-20T10:00:00Z' }
+    const history = buildCardStatementHistory(recentCard, [], 6, new Date('2026-12-20T12:00:00Z'))
+    expect(history.map(item => item.closingDate)).toEqual(['2026-12-15'])
+  })
+
+  it('rejects invalid statement history counts and returns no history without cycle settings', () => {
+    expect(() => buildCardStatementHistory(card, [], 0)).toThrow()
+    expect(buildCardStatementHistory({ ...card, paymentDueDay: null }, [])).toEqual([])
   })
 
   it('does not build a statement when cycle settings are missing', () => {
