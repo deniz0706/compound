@@ -1,4 +1,8 @@
 import type { Money } from './money'
+import type { ExchangeRate } from './exchange-rate'
+import { convertMoney } from './exchange-rate'
+import { findApplicableRate } from './consolidated-net-worth'
+import { createMoney } from './money'
 
 /** Net income retained after recorded expenses, expressed as a percentage of income. Returns null when income is zero. */
 export function calculateSavingsRate(income: Money, expenses: Money[]): number | null {
@@ -26,6 +30,8 @@ export interface NetWorthHistoryPoint {
   assetsMinorUnits: number
   liabilitiesMinorUnits: number
   netWorthMinorUnits: number
+  missingCurrencies: string[]
+  complete: boolean
 }
 
 /** Historical net worth in one currency, using account opening balances and movements known by each month end. */
@@ -34,7 +40,8 @@ export function calculateNetWorthHistory(
   transactions: FinancialTransaction[],
   currency: Money['currency'],
   referenceDate = new Date(),
-  monthCount = 6
+  monthCount = 6,
+  exchangeRates: ExchangeRate[] = []
 ): NetWorthHistoryPoint[] {
   if (!Number.isInteger(monthCount) || monthCount < 1 || monthCount > 60) {
     throw new RangeError('Net-worth history must cover between 1 and 60 months.')
@@ -49,9 +56,20 @@ export function calculateNetWorthHistory(
     const visibleTransactions = transactions.filter(item => item.deleted_at === null && item.occurredAt.slice(0, 10) <= cutoff)
     let assetsMinorUnits = 0
     let liabilitiesMinorUnits = 0
+    const missing = new Set<string>()
+    const cutoffInstant = new Date(cutoffDate.getFullYear(), cutoffDate.getMonth(), cutoffDate.getDate(), 23, 59, 59, 999)
     for (const account of accounts) {
-      if (account.deleted_at !== null || account.openingBalance.currency !== currency || account.created_at.slice(0, 10) > cutoff) continue
-      const balance = calculateAccountBalance(account, visibleTransactions)
+      if (account.deleted_at !== null || account.created_at.slice(0, 10) > cutoff) continue
+      const nativeBalance = calculateAccountBalance(account, visibleTransactions)
+      let balance = nativeBalance
+      if (account.openingBalance.currency !== currency) {
+        const rate = findApplicableRate(exchangeRates, account.openingBalance.currency, currency, cutoffInstant)
+        if (!rate) {
+          missing.add(account.openingBalance.currency)
+          continue
+        }
+        balance = convertMoney(createMoney(nativeBalance, account.openingBalance.currency), rate).minorUnits
+      }
       if (account.type === 'credit') liabilitiesMinorUnits += balance
       else assetsMinorUnits += balance
       if (!Number.isSafeInteger(assetsMinorUnits) || !Number.isSafeInteger(liabilitiesMinorUnits)) {
@@ -60,7 +78,7 @@ export function calculateNetWorthHistory(
     }
     const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
     if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Net worth exceeds the safe integer range.')
-    history.push({ month, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits })
+    history.push({ month, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), complete: missing.size === 0 })
   }
   return history
 }
