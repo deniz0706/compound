@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMoney } from './money'
+import { newRecordMetadata } from './record'
 import { validateTransaction, type FinancialTransaction } from './transaction'
 
 const base: FinancialTransaction = {
