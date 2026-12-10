@@ -5,6 +5,7 @@ import type { FinancialTransaction } from './transaction'
 import type { CurrencyPosition } from './obligation'
 import type { CashflowForecast } from './financial-planning'
 import { localMonthKey } from './date'
+import { formatMoney } from './money'
 
 export type FinancialInsightSeverity = 'critical' | 'warning' | 'positive' | 'info'
 
@@ -97,7 +98,7 @@ export function buildFinancialInsights(input: FinancialInsightInput): FinancialI
       summary: usage >= 1
         ? 'Bu ay ' + category.name + ' harcamaların belirlediğin limiti geçti.'
         : 'Ay bitmeden bu kategoride kalan bütçe azalıyor.',
-      reason: 'Bu ay kategoriye kaydedilmiş ' + budget.amount.currency + ' harcamaları, ' + budget.amount.currency + ' ' + budget.amount.minorUnits + ' tutarındaki aylık limit ile karşılaştırıldı.',
+      reason: 'Bu ay bu kategoriye ' + formatMoney({ minorUnits: spent, currency: budget.amount.currency }) + ' kaydedilmiş. Aylık limitin ' + formatMoney(budget.amount) + '.',
       action: usage >= 1
         ? 'Son işlemleri ve kategori atamalarını gözden geçir. Limitin gerçekçi değilse gelecek ay için güncelle.'
         : 'Ayın kalanında bu kategorideki yeni harcamaları yavaşlat veya başka bir kategoriden bilinçli şekilde pay ayır.',
