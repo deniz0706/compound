@@ -35,6 +35,17 @@ describe('compound backup', () => {
     expect(validateCompoundBackup(backup)).toEqual(backup)
   })
 
+  it('imports legacy v1 backups without sync metadata as empty sync stores', async () => {
+    const current = await createCompoundBackup()
+    const legacyData = { ...current.data } as Record<string, unknown[]>
+    delete legacyData.syncOutbox
+    delete legacyData.syncConflicts
+    const legacy = { ...current, formatVersion: 1, databaseVersion: 9, data: legacyData }
+    const validated = validateCompoundBackup(legacy)
+    expect(validated.data.syncOutbox).toEqual([])
+    expect(validated.data.syncConflicts).toEqual([])
+  })
+
   it('rejects malformed and unsupported backups before writing', async () => {
     const db = await getDatabase()
     await db.put('accounts', account)
