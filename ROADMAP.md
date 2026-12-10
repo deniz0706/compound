@@ -39,7 +39,8 @@
 - [x] User-confirmed allocation execution: create actual transfers into linked emergency/investment goal accounts; goal balances and history reconcile from those ledger transfers.
 - [x] Credit-card accounts with liability-aware purchase, refund, and repayment balance calculations.
 - [x] Credit-card statement closing day, payment due day, and configurable estimated minimum-payment percentage.
-- [ ] Statement-specific actual minimum due, other debts, and statement reconciliation.
+- [x] Statement-specific bank-reported actual minimum due and reconciliation against existing card repayment transfers.
+- [ ] Include other card-related debts in the statement liability model.
 - [x] Manual credit-card installment schedules with per-part due dates and paid status; purchase amount is booked once.
 - [x] Recurring income/expense templates with weekly, monthly, and yearly schedules, user-confirmed occurrence generation, skip/pause controls, and duplicate-safe atomic advancement.
 - [x] Show recurring expense projections in the payment calendar and recurring income/expense forecast; projections do not reserve money or mutate balances.
