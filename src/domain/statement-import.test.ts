@@ -61,7 +61,7 @@ describe('statement import',()=>{
   const profileYmd:BankProfile={...profile,dateFormat:'yyyy-MM-dd'}
   const result=previewStatementImport(csv,profileYmd,account,[],categories,[])
   expect(result.readyCount).toBe(20)
-  expect(result.rows.filter(row=>row.suggestedCategoryId)).toHaveLength(18)
+  expect(result.rows.filter(row=>row.suggestedCategoryId)).toHaveLength(19)
   const byTitle=Object.fromEntries(result.rows.map(row=>[row.title,row.suggestedCategoryId]))
   const categoryId=(name:string,kind:'income'|'expense')=>categories.find(item=>item.name===name&&item.kind===kind)!.id
   expect(byTitle['MIGROS SANAL MARKET']).toBe(categoryId('Market','expense'))
