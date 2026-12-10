@@ -192,3 +192,12 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Validate both destination goals and available source balance; persist grouped transfers atomically so partial allocation cannot be recorded.
 - [ ] Verify allocation execution and atomic rollback on the latest CI run and test it with real account data on Android/iPhone.
 - [x] Show a recent history of user-confirmed allocation transfers with source and destination accounts, amounts, and dates.
+
+## Implementation checkpoint — historical multi-currency net worth
+
+- [x] Extend six-month net-worth history to include every active account regardless of native currency.
+- [x] Convert each historical balance using the latest saved rate effective at that month's cutoff; future rates are never applied retroactively.
+- [x] Support direct and inverse rate pairs through the shared fixed-precision conversion function.
+- [x] Flag missing historical currencies per month and suppress misleading totals in the chart.
+- [ ] Confirm the latest Android verification and PWA deployment workflows complete successfully.
+- [ ] Add automatic rate-provider integration with source timestamps and explicit stale-rate handling.
