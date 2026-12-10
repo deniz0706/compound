@@ -34,5 +34,5 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.kind !== 'expense' && transaction.installmentPlan) throw new TypeError('Only expense transactions can have installment plans.')
   if (transaction.installmentPlan) validateInstallmentPlan(transaction.installmentPlan, transaction.amount.minorUnits)
   if (Boolean(transaction.recurringTemplateId) !== Boolean(transaction.recurringOccurrenceDate)) throw new TypeError('Recurring references must be provided together.')
-  if (transaction.recurringTemplateId && (transaction.kind === 'transfer' || !/^\d{4}-\d{2}-\d{2}$/.test(transaction.recurringOccurrenceDate!))) throw new TypeError('Invalid recurring transaction occurrence.')
+  if (transaction.recurringTemplateId && (!/^\d{4}-\d{2}-\d{2}$/.test(transaction.recurringOccurrenceDate!))) throw new TypeError('Invalid recurring transaction occurrence.')
 }
