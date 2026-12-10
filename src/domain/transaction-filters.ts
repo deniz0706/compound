@@ -6,6 +6,10 @@ export interface TransactionFilterOptions {
   search: string
   kind: 'all' | TransactionKind
   accountId: string
+  fromDate?: string
+  toDate?: string
+  minimumMinorUnits?: number | null
+  maximumMinorUnits?: number | null
 }
 
 export function filterTransactions(
@@ -16,6 +20,11 @@ export function filterTransactions(
 ): FinancialTransaction[] {
   const query = options.search.trim().toLocaleLowerCase('tr-TR')
   return transactions.filter(item => {
+    const date = item.occurredAt.slice(0, 10)
+    if (options.fromDate && date < options.fromDate) return false
+    if (options.toDate && date > options.toDate) return false
+    if (options.minimumMinorUnits != null && item.amount.minorUnits < options.minimumMinorUnits) return false
+    if (options.maximumMinorUnits != null && item.amount.minorUnits > options.maximumMinorUnits) return false
     if (options.kind !== 'all' && item.kind !== options.kind) return false
     if (options.accountId !== 'all' && item.accountId !== options.accountId && item.destinationAccountId !== options.accountId) return false
     if (!query) return true
@@ -30,4 +39,13 @@ export function filterTransactions(
 export function recentTransactions(transactions: FinancialTransaction[], limit = 5): FinancialTransaction[] {
   if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError('Recent transaction limit must be a non-negative safe integer.')
   return transactions.slice(0, limit)
+}
+
+export interface PageResult<T>{items:T[];page:number;pageSize:number;totalItems:number;totalPages:number}
+export function paginate<T>(items:T[],page:number,pageSize=50):PageResult<T>{
+ if(!Number.isSafeInteger(page)||page<1)throw new RangeError('Page must be a positive integer.')
+ if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>500)throw new RangeError('Page size must be between 1 and 500.')
+ const totalPages=Math.max(1,Math.ceil(items.length/pageSize))
+ const safePage=Math.min(page,totalPages)
+ return {items:items.slice((safePage-1)*pageSize,safePage*pageSize),page:safePage,pageSize,totalItems:items.length,totalPages}
 }
