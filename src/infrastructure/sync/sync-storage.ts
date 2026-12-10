@@ -10,7 +10,8 @@ export const SYNCABLE_STORES = [
   'allocationRules',
   'capitalGoals',
   'recurringTransactions',
-  'exchangeRates'
+  'exchangeRates',
+  'cardStatements'
 ] as const
 
 export type SyncableStore = typeof SYNCABLE_STORES[number]
