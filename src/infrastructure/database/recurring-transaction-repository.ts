@@ -12,7 +12,7 @@ export class IndexedDbRecurringTransactionRepository {
     const db = await getDatabase()
     const tx = db.transaction(['accounts', 'categories', 'recurringTransactions', 'syncOutbox'], 'readwrite')
     const account = await tx.objectStore('accounts').get(item.accountId)
-    if (!account || account.deleted_at !== null || (account.type === 'credit' && item.kind !== 'expense')) throw new TypeError('Kredi kartı hesabı yalnızca tekrarlayan gider için kullanılabilir.')
+    if (!account || account.deleted_at !== null || account.archivedAt != null || (account.type === 'credit' && item.kind !== 'expense')) throw new TypeError('Kredi kartı hesabı yalnızca tekrarlayan gider için kullanılabilir.')
     if (account.openingBalance.currency !== item.amount.currency) throw new TypeError('Recurring currency must match account currency.')
     if (item.kind === 'transfer') {
       const destination = await tx.objectStore('accounts').get(item.destinationAccountId!)
