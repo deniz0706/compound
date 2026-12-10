@@ -1,5 +1,8 @@
 import type { Money } from './money'
 import type { RecordMetadata } from './record'
+import type { FinancialCategory } from './category'
+import { getCategoryDescendantIds } from './category'
+import type { FinancialTransaction } from './transaction'
 
 export type BudgetPeriod = 'monthly'
 
@@ -8,6 +11,7 @@ export interface CategoryBudget extends RecordMetadata {
   amount: Money
   period: BudgetPeriod
   startsOn: string
+  includeDescendants?: boolean
 }
 
 export function validateBudget(budget: CategoryBudget): void {
@@ -21,4 +25,22 @@ export function validateBudget(budget: CategoryBudget): void {
   if (!Number.isSafeInteger(budget.amount.minorUnits) || budget.amount.minorUnits <= 0) {
     throw new RangeError('Budget amount must be a positive safe integer.')
   }
+}
+
+export function calculateBudgetSpent(
+  budget: CategoryBudget,
+  categories: FinancialCategory[],
+  transactions: FinancialTransaction[]
+): number {
+  const categoryIds = new Set(budget.includeDescendants
+    ? getCategoryDescendantIds(categories, budget.categoryId)
+    : [budget.categoryId])
+  let total = 0
+  for (const transaction of transactions) {
+    if (transaction.deleted_at !== null || transaction.kind !== 'expense' || transaction.amount.currency !== budget.amount.currency) continue
+    if (!categoryIds.has(transaction.categoryId ?? '')) continue
+    if (!Number.isSafeInteger(total + transaction.amount.minorUnits)) throw new RangeError('Budget spend exceeds the safe integer range.')
+    total += transaction.amount.minorUnits
+  }
+  return total
 }
