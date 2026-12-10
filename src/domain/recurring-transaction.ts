@@ -1,4 +1,5 @@
 import type { Money } from './money'
+import { localDateString } from './date'
 import type { RecordMetadata } from './record'
 export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly'
 export type RecurringStatus = 'active' | 'paused' | 'completed'
@@ -30,7 +31,7 @@ export function advanceRecurringTemplate(item: RecurringTransaction, now = new D
   if (item.frequency === 'weekly') { next = new Date(current); next.setUTCDate(next.getUTCDate() + item.interval * 7) }
   else if (item.frequency === 'monthly') { const index = current.getUTCFullYear() * 12 + current.getUTCMonth() + item.interval; const year = Math.floor(index / 12), month = index % 12; next = new Date(Date.UTC(year, month, Math.min(item.anchorDay, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()))) }
   else { const year = current.getUTCFullYear() + item.interval, month = item.anchorMonth - 1; next = new Date(Date.UTC(year, month, Math.min(item.anchorDay, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()))) }
-  const nextDueOn = next.toISOString().slice(0,10)
+  const nextDueOn = localDateString(next, 'UTC')
   return { ...item, nextDueOn, status: item.endDate && nextDueOn > item.endDate ? 'completed' : item.status, updated_at: now.toISOString() }
 }
 
