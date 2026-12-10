@@ -1,6 +1,7 @@
 import type { FinancialAccount } from './account'
 import type { Money } from './money'
 import type { RecordMetadata } from './record'
+import { localDateString, localMonthKey } from './date'
 
 export type CapitalGoalKind = 'emergency' | 'investment'
 export interface CapitalGoal extends RecordMetadata {
@@ -19,7 +20,7 @@ export function validateCapitalGoal(goal: CapitalGoal, accounts?: FinancialAccou
   if (goal.targetDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(goal.targetDate)) throw new TypeError('Target date must use YYYY-MM-DD.')
   if (goal.targetDate !== null) {
     const date = new Date(goal.targetDate + 'T12:00:00')
-    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
+    if (Number.isNaN(date.getTime()) || localDateString(date, 'UTC') !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
   }
   if (accounts) {
     const account = accounts.find(item => item.id === goal.accountId && item.deleted_at === null)
@@ -44,7 +45,7 @@ export function calculateRequiredMonthlyContribution(goal: CapitalGoal, currentM
   if (!Number.isSafeInteger(currentMinorUnits)) throw new RangeError('Current capital must be a safe integer.')
   if (!goal.targetDate) return null
   const target = new Date(goal.targetDate + 'T12:00:00')
-  if (Number.isNaN(target.getTime()) || target.toISOString().slice(0, 10) !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
+  if (Number.isNaN(target.getTime()) || localDateString(target, 'UTC') !== goal.targetDate) throw new TypeError('Target date must be a valid calendar date.')
   const monthsRemaining = (target.getFullYear() - referenceDate.getFullYear()) * 12 + target.getMonth() - referenceDate.getMonth() + 1
   if (monthsRemaining <= 0) return null
   const remaining = Math.max(0, goal.target.minorUnits - Math.max(0, currentMinorUnits))
@@ -78,7 +79,7 @@ export function calculateCapitalGoalHistory(
     let change = 0
     if (transaction.kind === 'transfer') change = isSource ? -transaction.amount.minorUnits : transaction.amount.minorUnits
     else if (isSource) change = transaction.kind === 'income' ? transaction.amount.minorUnits : -transaction.amount.minorUnits
-    const month = transaction.occurredAt.slice(0, 7)
+    const month = localMonthKey(new Date(transaction.occurredAt))
     if (!/^\d{4}-\d{2}$/.test(month)) continue
     const item = monthlyChanges.get(month) ?? { net: 0, contributions: 0, withdrawals: 0 }
     item.net += change
