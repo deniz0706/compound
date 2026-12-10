@@ -54,6 +54,7 @@ export function StatementImportPanel({ accounts, transactions, onImport, onUndo 
     <div className="panel-title"><div><h2>Banka ekstresi içe aktar</h2><p>CSV / metin · önce önizleme, sonra tek atomik kayıt</p></div></div>
     <p className="budget-note">Dosya cihazda işlenir. Banka bağlantısı kurulmaz. Türkçe tutar (1.234,56) ve gg.aa.yyyy tarih biçimi desteklenir.</p>
     <label>Hedef hesap<select value={accountId} onChange={event=>{setAccountId(event.target.value);setPreview(null)}}><option value="">Hesap seç</option>{accounts.filter(item=>item.type!=='credit').map(item=><option key={item.id} value={item.id}>{item.name} · {item.openingBalance.currency}</option>)}</select></label>
+    <label>CSV dosyası seç<input type="file" accept=".csv,text/csv,text/plain" onChange={async event=>{const file=event.target.files?.[0];if(file){setCsv(await file.text());setPreview(null);setMessage(file.name+' yüklendi. Sütunları kontrol edip önizleme oluştur.')}}}/></label>
     <label>Ekstre metni<textarea rows={6} value={csv} onChange={event=>{setCsv(event.target.value);setPreview(null)}} placeholder={'Tarih;Açıklama;Tutar\n01.12.2026;Market;1.234,56\n02.12.2026;Kira;-12.000,00'}/></label>
     <div className="form-grid">
       <label>Ayraç<select value={delimiter} onChange={event=>setDelimiter(event.target.value as typeof delimiter)}><option value=";">Noktalı virgül (;)</option><option value=",">Virgül (,)</option><option value="\\t">Sekme</option></select></label>
