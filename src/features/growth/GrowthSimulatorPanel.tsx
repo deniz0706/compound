@@ -1,0 +1,68 @@
+import type { Dispatch, SetStateAction } from 'react'
+import { createMoney, formatMoney, parseMoneyInput } from '../../domain/money'
+import { simulateCompoundGrowth } from '../../domain/compound-growth'
+
+interface GrowthSimulatorPanelProps {
+  initial: string
+  setInitial: Dispatch<SetStateAction<string>>
+  monthly: string
+  setMonthly: Dispatch<SetStateAction<string>>
+  annualRate: string
+  setAnnualRate: Dispatch<SetStateAction<string>>
+  years: string
+  setYears: Dispatch<SetStateAction<string>>
+}
+
+export function GrowthSimulatorPanel({
+  initial, setInitial, monthly, setMonthly,
+  annualRate, setAnnualRate, years, setYears
+}: GrowthSimulatorPanelProps) {
+  let simulation: ReturnType<typeof simulateCompoundGrowth> = []
+  let simulationError = ''
+
+  try {
+    const initialMinorUnits = parseMoneyInput(initial || '0', 'TRY').minorUnits
+    const monthlyMinorUnits = parseMoneyInput(monthly || '0', 'TRY').minorUnits
+    simulation = simulateCompoundGrowth({
+      initialCapitalMinorUnits: initialMinorUnits,
+      monthlyContributionMinorUnits: monthlyMinorUnits,
+      annualReturnPercent: Number(annualRate),
+      years: Number(years)
+    })
+  } catch (cause) {
+    simulationError = cause instanceof Error ? cause.message : 'Simülasyon hesaplanamadı.'
+  }
+
+  const finalPoint = simulation[simulation.length - 1]
+  const annualPoints = simulation.filter(point => point.month > 0 && point.month % 12 === 0)
+  const maxBalance = Math.max(1, ...annualPoints.map(point => point.balanceMinorUnits))
+
+  return <>
+    <div className="section-heading section-heading-top"><div><h2>Sermayenin büyüme senaryosu</h2><p>Başlangıç paranı ve düzenli katkını zamana yayarak simüle et.</p></div></div>
+    <div className="budget-note">TRY bazında varsayımsal hesap. Yıllık oran efektif getiri varsayımıdır; aylık eşdeğer oranla bileşik hesaplanır, katkılar her ay sonunda eklenir.</div>
+    <form className="entry-form growth-form" onSubmit={event => event.preventDefault()}>
+      <div className="form-row">
+        <label>Başlangıç sermayesi (TRY)<input inputMode="decimal" value={initial} onChange={event => setInitial(event.target.value)} /></label>
+        <label>Aylık katkı (TRY)<input inputMode="decimal" value={monthly} onChange={event => setMonthly(event.target.value)} /></label>
+      </div>
+      <div className="form-row">
+        <label>Varsayımsal yıllık getiri (%)<input type="number" min="0" max="100" step="0.1" value={annualRate} onChange={event => setAnnualRate(event.target.value)} /></label>
+        <label>Süre (yıl)<input type="number" min="1" max="60" step="1" value={years} onChange={event => setYears(event.target.value)} /></label>
+      </div>
+      {simulationError && <p className="form-hint">{simulationError}</p>}
+    </form>
+    {finalPoint && <>
+      <div className="allocation-results growth-results">
+        <article className="allocation-result"><span>Dönem sonu tahmini sermaye</span><b>{formatMoney(createMoney(finalPoint.balanceMinorUnits, 'TRY'))}</b><small>{years} yıl sonunda</small></article>
+        <article className="allocation-result"><span>Toplam yatırılan</span><b>{formatMoney(createMoney(finalPoint.contributedMinorUnits, 'TRY'))}</b><small>Başlangıç + aylık katkılar</small></article>
+        <article className="allocation-result"><span>Varsayımsal getiri</span><b className="amount-positive">{formatMoney(createMoney(finalPoint.gainMinorUnits, 'TRY'))}</b><small>Vergi, ücret ve enflasyon hariç</small></article>
+        <article className="allocation-result"><span>Toplam katkı sayısı</span><b>{Number(years) * 12}</b><small>Aylık, dönem sonunda</small></article>
+      </div>
+      <section className="panel-card growth-chart-card">
+        <div className="panel-title"><div><h2>Yıllık büyüme</h2><p>Her sütun ilgili yılın sonundaki tahmini bakiyeyi gösterir.</p></div></div>
+        <div className="growth-chart">{annualPoints.map(point => <div className="growth-column" key={point.month}><div className="growth-bar-wrap"><span className="growth-bar" style={{height: Math.max(2, point.balanceMinorUnits / maxBalance * 100) + '%'}} /></div><b>{formatMoney(createMoney(point.balanceMinorUnits, 'TRY'))}</b><small>{point.month / 12}. yıl</small></div>)}</div>
+      </section>
+    </>}
+    <div className="budget-note growth-disclaimer">Bu bir tahmindir, getiri garantisi değildir. Gerçek yatırım getirileri değişken olabilir. Vergiler, komisyonlar, enflasyon ve para yatırma zamanlamasındaki farklılıklar hesaba katılmaz. Bu simülasyon gerçek hesaplarına veya sermaye hedeflerine veri yazmaz.</div>
+  </>
+}
