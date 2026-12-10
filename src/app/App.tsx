@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Trash2, Pencil, Percent, Target, Repeat } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
 import { calculateAccountBalance, estimateMinimumCardPayment, getNextCardPaymentDate, type FinancialAccount, type AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
+import type { RecurringTransaction, RecurringFrequency } from '../domain/recurring-transaction'
 import { createInstallmentPlan } from '../domain/installment-plan'
 import type { CategoryBudget } from '../domain/budget'
 import { calculateCapitalGoalProgress, calculateCapitalGoalHistory, calculateRequiredMonthlyContribution, type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
@@ -17,8 +18,9 @@ import { IndexedDbCategoryRepository } from '../infrastructure/database/category
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
+import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 
-type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'allocation' | 'goals'
+type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -27,6 +29,7 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'accounts', label: 'Hesaplar', icon: Wallet },
   { id: 'budgets', label: 'Bütçe', icon: CreditCard },
   { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
+  { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
   { id: 'allocation', label: 'Para dağılımı', icon: Percent },
   { id: 'goals', label: 'Sermaye hedefleri', icon: Target }
 ]
@@ -46,6 +49,7 @@ const categoryRepo = new IndexedDbCategoryRepository()
 const obligationRepo = new IndexedDbObligationRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
+const recurringRepo = new IndexedDbRecurringTransactionRepository()
 
 const expenseCategories = ['Market', 'Ulaşım', 'Konut', 'Faturalar', 'Sağlık', 'Eğitim', 'Yeme içme', 'Eğlence', 'Diğer']
 
@@ -58,6 +62,18 @@ function App() {
   const [obligations, setObligations] = useState<FinancialObligation[]>([])
   const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
   const [capitalGoals, setCapitalGoals] = useState<CapitalGoal[]>([])
+  const [recurringItems, setRecurringItems] = useState<RecurringTransaction[]>([])
+  const [showRecurringForm, setShowRecurringForm] = useState(false)
+  const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null)
+  const [recurringTitle, setRecurringTitle] = useState('')
+  const [recurringAmount, setRecurringAmount] = useState('')
+  const [recurringAccount, setRecurringAccount] = useState('')
+  const [recurringKind, setRecurringKind] = useState<'income' | 'expense'>('expense')
+  const [recurringCategory, setRecurringCategory] = useState('')
+  const [recurringFrequency, setRecurringFrequency] = useState<RecurringFrequency>('monthly')
+  const [recurringInterval, setRecurringInterval] = useState('1')
+  const [recurringStartDate, setRecurringStartDate] = useState(new Date().toISOString().slice(0, 10))
+  const [recurringEndDate, setRecurringEndDate] = useState('')
   const [showGoalForm, setShowGoalForm] = useState(false)
   const [goalName, setGoalName] = useState('')
   const [goalKind, setGoalKind] = useState<CapitalGoalKind>('emergency')
@@ -109,14 +125,15 @@ function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules, nextCapitalGoals] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextCategories, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems] = await Promise.all([
         accountRepo.findActive(),
         transactionRepo.findActive(),
         budgetRepo.findActive(),
         categoryRepo.findActive(),
         obligationRepo.findActive(),
         allocationRepo.findActive(),
-        capitalGoalRepo.findActive()
+        capitalGoalRepo.findActive(),
+        recurringRepo.findActive()
       ])
       setAccounts(nextAccounts)
       setTransactions(nextTransactions)
@@ -124,6 +141,7 @@ function App() {
       setCustomCategories(nextCategories)
       setObligations(nextObligations)
       setCapitalGoals(nextCapitalGoals)
+      setRecurringItems(nextRecurringItems)
       const tryRule = nextAllocationRules.find(item => item.currency === 'TRY') ?? null
       setAllocationRule(tryRule)
       if (tryRule) { setSpendingPercent((tryRule.spendingBasisPoints / 100).toString()); setEmergencyPercent((tryRule.emergencyBasisPoints / 100).toString()); setInvestmentPercent((tryRule.investmentBasisPoints / 100).toString()) }
@@ -203,7 +221,7 @@ function App() {
   async function deleteCategory(id: string) {
     const category = customCategories.find(item => item.id === id)
     if (!category) return
-    const inUse = transactions.some(item => item.categoryId === category.name) || budgets.some(item => item.categoryId === category.name)
+    const inUse = transactions.some(item => item.categoryId === category.name) || budgets.some(item => item.categoryId === category.name) || recurringItems.some(item => item.categoryId === category.name)
     if (inUse) {
       setError('Bu kategori geçmiş işlemlerde veya bütçelerde kullanılıyor. Veri geçmişini korumak için silinemez.')
       return
@@ -349,6 +367,31 @@ function App() {
     await reload()
   }
 
+  async function saveRecurring(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError('')
+    try {
+      const selected = accounts.find(account => account.id === recurringAccount)
+      if (!selected || selected.type === 'credit') throw new Error('Tekrarlayan kayıt için kredi kartı dışındaki bir hesap seç.')
+      const parsed = parseMoneyInput(recurringAmount, selected.openingBalance.currency)
+      if (parsed.minorUnits <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
+      const existing = recurringItems.find(item => item.id === editingRecurringId)
+      const start = new Date(recurringStartDate + 'T12:00:00')
+      if (Number.isNaN(start.getTime())) throw new Error('Başlangıç tarihi geçersiz.')
+      const item: RecurringTransaction = { ...(existing ?? newRecordMetadata()), title: recurringTitle.trim(), kind: recurringKind, amount: parsed, accountId: selected.id, categoryId: recurringCategory || null, frequency: recurringFrequency, interval: Number(recurringInterval), nextDueOn: existing ? existing.nextDueOn : recurringStartDate, anchorDay: existing ? existing.anchorDay : start.getDate(), anchorMonth: existing ? existing.anchorMonth : start.getMonth() + 1, endDate: recurringEndDate || null, status: existing?.status ?? 'active', note: null, updated_at: new Date().toISOString(), deleted_at: null }
+      await recurringRepo.save(item); setShowRecurringForm(false); setEditingRecurringId(null); setRecurringTitle(''); setRecurringAmount(''); setRecurringEndDate(''); await reload()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan kayıt kaydedilemedi.') }
+  }
+  function editRecurring(item: RecurringTransaction) {
+    setEditingRecurringId(item.id); setRecurringTitle(item.title); setRecurringAmount(String(item.amount.minorUnits / (10 ** getCurrencyFractionDigits(item.amount.currency))).replace('.', ',')); setRecurringAccount(item.accountId); setRecurringKind(item.kind); setRecurringCategory(item.categoryId ?? ''); setRecurringFrequency(item.frequency); setRecurringInterval(String(item.interval)); setRecurringStartDate(item.nextDueOn); setRecurringEndDate(item.endDate ?? ''); setShowRecurringForm(true); setError('')
+  }
+  async function recordRecurring(item: RecurringTransaction) {
+    try { const transaction: FinancialTransaction = { ...newRecordMetadata(), kind: item.kind, amount: item.amount, title: item.title, categoryId: item.categoryId, accountId: item.accountId, destinationAccountId: null, occurredAt: new Date(item.nextDueOn + 'T12:00:00').toISOString(), note: item.note, recurringTemplateId: item.id, recurringOccurrenceDate: item.nextDueOn }; await recurringRepo.recordNextDue(item.id, transaction); await reload() }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Tekrarlayan işlem oluşturulamadı.') }
+  }
+  async function skipRecurring(item: RecurringTransaction) { try { await recurringRepo.skipNextDue(item.id); await reload() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dönem atlanamadı.') } }
+  async function toggleRecurring(item: RecurringTransaction) { await recurringRepo.save({ ...item, status: item.status === 'active' ? 'paused' : 'active', updated_at: new Date().toISOString() }); await reload() }
+  async function deleteRecurring(id: string) { await recurringRepo.softDelete(id); await reload() }
+
   async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -419,8 +462,8 @@ function App() {
   }
 
   async function deleteAccount(id: string) {
-    if (capitalGoals.some(goal => goal.accountId === id)) {
-      setError('Bu hesap bir sermaye hedefine bağlı. Önce ilgili hedefi sil veya başka hesaba taşı.')
+    if (capitalGoals.some(goal => goal.accountId === id) || recurringItems.some(item => item.accountId === id)) {
+      setError('Bu hesap bir sermaye hedefine veya tekrarlayan kayda bağlı. Önce ilgili kaydı sil veya başka hesaba taşı.')
       return
     }
     const hasTransactions = transactions.some(item => item.accountId === id || item.destinationAccountId === id)
