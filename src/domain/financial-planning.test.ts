@@ -57,6 +57,14 @@ describe('buildCashflowForecast',()=>{
   expect(result.events.filter(event=>event.kind==='income'&&event.date==='2026-12-18')).toHaveLength(0)
   expect(result.days.find(day=>day.date==='2026-12-18')?.closingBalanceMinorUnits).toBe(525000)
  })
+ it('uses the actual date of a posted one-time income, not its planned due date',()=>{
+  const oneOff={...recurring('commission','income',450000,'bank','2026-12-15'),frequency:'once' as const,status:'completed' as const}
+  const posted={...transaction('commission-received','income',425000,'bank','2026-12-18T09:00:00+03:00'),recurringTemplateId:oneOff.id,recurringOccurrenceDate:oneOff.nextDueOn}
+  const result=buildCashflowForecast({accounts:[account('bank','bank',100000)],transactions:[posted],recurring:[oneOff],obligations:[],referenceDate:new Date('2026-12-19T12:00:00+03:00'),days:15})[0]
+  expect(result.startingBalanceMinorUnits).toBe(525000)
+  expect(result.events.filter(event=>event.kind==='income'&&event.date==='2026-12-15')).toHaveLength(0)
+  expect(result.events.filter(event=>event.kind==='income'&&event.date==='2026-12-18')).toHaveLength(0)
+ })
  it('keeps the next recurring forecast while the already posted occurrence is included in the ledger once',()=>{
   const monthly=recurring('salary','income',50000,'bank','2027-01-12')
   const posted={...transaction('salary-dec','income',48000,'bank','2026-12-12T09:00:00+03:00'),recurringTemplateId:monthly.id,recurringOccurrenceDate:'2026-12-12'}
