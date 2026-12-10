@@ -1,4 +1,5 @@
 import type { FinancialAccount } from './account'
+import { localDateString } from './date'
 import { calculateAccountBalance } from './account'
 import type { FinancialTransaction } from './transaction'
 
@@ -10,7 +11,7 @@ export interface CardStatementPeriod {
 
 function isoDate(year: number, monthIndex: number, day: number): string {
   const date = new Date(Date.UTC(year, monthIndex, day, 12))
-  return date.toISOString().slice(0, 10)
+  return localDateString(date, 'UTC')
 }
 
 function monthDay(year: number, monthIndex: number, day: number): string {
@@ -40,9 +41,12 @@ export function getLatestClosedCardStatementPeriod(
   if (!Number.isInteger(paymentDueDay) || paymentDueDay < 1 || paymentDueDay > 28) throw new RangeError('Payment due day must be between 1 and 28.')
   if (!Number.isFinite(referenceDate.getTime())) throw new TypeError('Reference date is invalid.')
 
-  const today = isoDate(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate())
-  const currentMonthClose = monthDay(referenceDate.getFullYear(), referenceDate.getMonth(), closingDay)
-  const closeMonth = today >= currentMonthClose ? shiftMonth(referenceDate, 0) : shiftMonth(referenceDate, -1)
+  const [referenceYear, referenceMonth] = localDateString(referenceDate).split('-').map(Number)
+  const today = localDateString(referenceDate)
+  const currentMonthClose = monthDay(referenceYear, referenceMonth - 1, closingDay)
+  const closeMonth = today >= currentMonthClose
+    ? { year: referenceYear, month: referenceMonth - 1 }
+    : shiftMonth(new Date(Date.UTC(referenceYear, referenceMonth - 1, 1, 12)), -1)
   const closingDate = monthDay(closeMonth.year, closeMonth.month, closingDay)
   const previous = shiftMonth(new Date(closingDate + 'T12:00:00.000Z'), -1)
   const previousClosingDate = monthDay(previous.year, previous.month, closingDay)
@@ -61,7 +65,7 @@ export function calculateCardStatementBalance(
   parseIsoDate(closingDate)
   const atClose = transactions.filter(transaction => {
     if (transaction.deleted_at !== null) return false
-    const occurredDate = transaction.occurredAt.slice(0, 10)
+    const occurredDate = localDateString(new Date(transaction.occurredAt))
     parseIsoDate(occurredDate)
     return occurredDate <= closingDate
   })
