@@ -42,7 +42,7 @@ export function useFinancialData(
   const reload = useCallback(async () => {
     try {
       const [nextAccounts, nextTransactions, nextBudgets, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates] = await Promise.all([
-        accountRepository.findActive(),
+        accountRepository.findAll(),
         transactionRepository.findActive(),
         budgetRepository.findActive(),
         obligationRepository.findActive(),
