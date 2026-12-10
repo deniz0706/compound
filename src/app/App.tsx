@@ -181,6 +181,7 @@ function App() {
 
   const consolidatedNetWorth = calculateConsolidatedNetWorth(accounts, transactions, exchangeRates, 'TRY')
   const netWorth = consolidatedNetWorth.netWorthMinorUnits
+  const totalCardDebt = accounts.filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY').reduce((sum, account) => sum + calculateAccountBalance(account, transactions), 0)
   const spendablePositions = calculateSpendableByCurrency(accounts.filter(account => account.type !== 'credit').map(account => ({ currency: account.openingBalance.currency, minorUnits: calculateAccountBalance(account, transactions) })), obligations)
   const tryPosition = spendablePositions.find(position => position.currency === 'TRY')
     const monthPrefix = new Date().toISOString().slice(0, 7)
