@@ -175,6 +175,25 @@ describe('auditLocalData', () => {
     expect(report.issues.some(issue => issue.code === 'invalid-asset-trade-ledger')).toBe(true)
   })
 
+  it('warns about a possible duplicate unlinked 24k holding beside a bank gold balance', async () => {
+    const db = await getDatabase()
+    const goldAccount: FinancialAccount = {
+      ...account, id: 'audit-bank-gold', name: 'Banka gram altın',
+      openingBalance: { minorUnits: 1250000, currency: 'XAU' }
+    }
+    await db.put('accounts', goldAccount)
+    await db.put('assetHoldings', {
+      ...metadata, id: 'manual-bank-gold-copy', name: 'Gram altın',
+      kind: 'gold', instrumentCode: 'gold:gram:24k', unit: 'gram',
+      purity: '24 ayar', note: null
+    })
+    const report = await auditLocalData()
+    expect(report.issues).toContainEqual(expect.objectContaining({
+      severity: 'warning', code: 'possible-duplicate-bank-gold-holding',
+      store: 'assetHoldings', recordId: 'manual-bank-gold-copy'
+    }))
+  })
+
   it('flags XAU balance accounts linked as portfolio custody accounts', async () => {
     const db = await getDatabase()
     const goldAccount: FinancialAccount = { ...account, id: 'audit-xau', name: 'Banka altın', openingBalance: { minorUnits: 2500, currency: 'XAU' } }
