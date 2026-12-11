@@ -218,8 +218,11 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   })
   validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row); const category = categoryMap.get(row.categoryId); if (!category || category.kind !== 'expense') throw new TypeError('Bütçe kategorisi yedekte bulunamadı.') })
   const debtRepaymentAllocations = new Map<string, number>()
+  const debtOriginIds = new Set<string>()
   validateRows<FinancialDebt>(data.debts, 'Borç/alacak', row => {
     validateDebt(row)
+    if (debtOriginIds.has(row.originTransactionId)) throw new TypeError('Bir başlangıç hareketi birden fazla borç kaydına bağlanamaz.')
+    debtOriginIds.add(row.originTransactionId)
     const origin = transactionMap.get(row.originTransactionId)
     if (!origin) throw new TypeError('Borç başlangıç hareketi yedekte bulunamadı.')
     validateDebtOriginationTransaction(row, origin)
