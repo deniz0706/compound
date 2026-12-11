@@ -58,7 +58,7 @@ export function validateDebt(debt: FinancialDebt): void {
   if (debt.annualInterestBasisPoints !== null && (!Number.isSafeInteger(debt.annualInterestBasisPoints) || debt.annualInterestBasisPoints < 0 || debt.annualInterestBasisPoints > 100000)) throw new RangeError('Yıllık faiz oranı geçersiz.')
   let principalPaid = 0
   for (const repayment of debt.repayments) {
-    if (!repayment.transactionId.trim() || !validDate(repayment.paidOn) || repayment.amount.currency !== debt.principal.currency) throw new TypeError('Geri ödeme kaydı geçersiz.')
+    if (!repayment.transactionId.trim() || !validDate(repayment.paidOn) || repayment.paidOn < debt.openedOn || repayment.amount.currency !== debt.principal.currency) throw new TypeError('Geri ödeme kaydı geçersiz.')
     if (!Number.isSafeInteger(repayment.amount.minorUnits) || repayment.amount.minorUnits <= 0) throw new RangeError('Geri ödeme tutarı pozitif olmalı.')
     safeNonNegative(repayment.principalMinorUnits, 'Anapara ödemesi')
     safeNonNegative(repayment.interestMinorUnits, 'Faiz ödemesi')
