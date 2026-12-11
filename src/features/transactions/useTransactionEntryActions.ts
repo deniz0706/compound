@@ -15,7 +15,7 @@ interface Params {
   transactions: FinancialTransaction[]
   categories: FinancialCategory[]
   categoryRules: CategoryRule[]
-  ruleSuggestion: CategoryRule | null
+  ruleSuggestion: Pick<CategoryRule, 'categoryId'> | null
   entryKind: TransactionKind
   entryAmount: string
   entryTitle: string
