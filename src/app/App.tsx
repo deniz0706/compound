@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from '../domain/categorization'
-import { ArrowLeftRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Percent, Target, Repeat, TrendingUp, Menu, Coins, PieChart } from 'lucide-react'
+import { ArrowLeftRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Percent, Target, Repeat, TrendingUp, Menu, Coins, PieChart, Landmark } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
@@ -21,6 +21,7 @@ import { buildFinancialInsights } from '../domain/financial-insights'
 import { paginate } from '../domain/transaction-filters'
 import { useLocalReminders } from '../features/notifications/useLocalReminders'
 import type { FinancialObligation } from '../domain/obligation'
+import type { FinancialDebt, DebtRepayment } from '../domain/debt'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 import { IndexedDbCategoryRuleRepository } from '../infrastructure/database/category-rule-repository'
@@ -30,6 +31,7 @@ import { useTransactionFilters } from '../features/transactions/useTransactionFi
 import { useFinancialData } from '../features/finance/useFinancialData'
 import { useDashboardMetrics } from '../features/dashboard/useDashboardMetrics'
 import { IndexedDbObligationRepository } from '../infrastructure/database/obligation-repository'
+import { IndexedDbDebtRepository } from '../infrastructure/database/debt-repository'
 import { IndexedDbAllocationRepository } from '../infrastructure/database/allocation-repository'
 import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capital-goal-repository'
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
@@ -52,11 +54,12 @@ import { CapitalGoalsPanel } from '../features/goals/CapitalGoalsPanel'
 import { SettingsPanel } from '../features/settings/SettingsPanel'
 import { BudgetPanel } from '../features/budgets/BudgetPanel'
 import { ObligationsPanel } from '../features/obligations/ObligationsPanel'
+import { DebtsPanel } from '../features/debts/DebtsPanel'
 import { AllocationPanel } from '../features/allocation/AllocationPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 import { IncomeAllocationPrompt } from '../features/allocation/IncomeAllocationPrompt'
 
-type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
+type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'debts' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
 
 const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -67,6 +70,7 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'exchange', label: 'Döviz & Kurlar', icon: Coins },
   { id: 'budgets', label: 'Bütçe', icon: CreditCard },
   { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
+  { id: 'debts', label: 'Borçlar & Alacaklar', icon: Landmark },
   { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
   { id: 'allocation', label: 'Para dağılımı', icon: Percent },
   { id: 'goals', label: 'Sermaye hedefleri', icon: Target },
@@ -79,6 +83,7 @@ const transactionRepo = new IndexedDbTransactionRepository()
 const categoryRuleRepo = new IndexedDbCategoryRuleRepository()
 const budgetRepo = new IndexedDbBudgetRepository()
 const obligationRepo = new IndexedDbObligationRepository()
+const debtRepo = new IndexedDbDebtRepository()
 const allocationRepo = new IndexedDbAllocationRepository()
 const capitalGoalRepo = new IndexedDbCapitalGoalRepository()
 const recurringRepo = new IndexedDbRecurringTransactionRepository()
@@ -1290,6 +1295,20 @@ function App() {
             onSaveTransaction={async item => { await transactionRepo.save(item); await reload() }}
             onArchiveAccount={async id => { await accountRepo.archive(id); await reload() }}
             onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
+          />}
+
+          {tab === 'debts' && !loading && <DebtsPanel
+            debts={debts}
+            accounts={accounts}
+            categories={customCategories}
+            onCreate={async (debt: FinancialDebt, origin: FinancialTransaction) => {
+              await debtRepo.createWithOrigination(debt, origin)
+              await reload()
+            }}
+            onRepay={async (debt: FinancialDebt, repayment: DebtRepayment, transaction: FinancialTransaction) => {
+              await debtRepo.saveWithRepayment(debt, repayment, transaction)
+              await reload()
+            }}
           />}
 
           {tab === 'budgets' && !loading && <BudgetPanel
