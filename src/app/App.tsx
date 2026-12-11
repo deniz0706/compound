@@ -883,7 +883,8 @@ function App() {
             onEditTransaction={editTransaction}
           />}
  
-          {activeRoutes.includes('exchange') && !loading && <ExchangeRatesPanel
+<details className="advanced-planning-section"><summary>Gelişmiş kur yönetimi</summary>
+                    {activeRoutes.includes('exchange') && !loading && <ExchangeRatesPanel
             exchangeRates={exchangeRates}
             baseCurrency={rateBaseCurrency}
             setBaseCurrency={setRateBaseCurrency}
@@ -902,7 +903,10 @@ function App() {
             onDelete={id => void deleteExchangeRate(id)}
           />}
 
-          {activeRoutes.includes('accounts') && !loading && <AccountsPanel
+
+          </details>
+
+                    {activeRoutes.includes('accounts') && !loading && <AccountsPanel
             accounts={accounts}
             transactions={transactions}
             showAccountForm={showAccountForm}
@@ -1090,7 +1094,8 @@ function App() {
 
           {activeRoutes.includes('statistics') && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
 
-          {activeRoutes.includes('recurring') && !loading && <RecurringTransactionsPanel
+<details className="advanced-planning-section"><summary>Tekrarlayan ödeme şablonları</summary>
+                    {activeRoutes.includes('recurring') && !loading && <RecurringTransactionsPanel
             accounts={accounts}
             categories={customCategories}
             recurringItems={recurringItems}
@@ -1139,7 +1144,10 @@ function App() {
             onDelete={id => void recurring.remove(id)}
           />}
 
-          {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
+
+          </details>
+
+                    {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
@@ -1264,7 +1272,8 @@ function App() {
             }}
           />}
 
-          {activeRoutes.includes('allocation') && !loading && <AllocationPanel
+<details className="advanced-planning-section"><summary>Gelir dağılımı kuralları</summary>
+                    {activeRoutes.includes('allocation') && !loading && <AllocationPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
@@ -1290,7 +1299,10 @@ function App() {
             onExecuteAllocation={executeAllocation}
           />}
 
-          {activeRoutes.includes('goals') && !loading && <CapitalGoalsPanel
+
+          </details>
+
+                    {activeRoutes.includes('goals') && !loading && <CapitalGoalsPanel
             goals={capitalGoals}
             accounts={accounts}
             transactions={transactions}
