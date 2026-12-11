@@ -75,5 +75,6 @@ describe('market price provider', () => {
 
   it('converts a unit price to integer minor units', () => {
     expect(marketPriceToMinorUnits(123.456)).toBe(12346)
+    expect(() => marketPriceToMinorUnits(0.001)).toThrow(/hassasiyetinin altında/)
   })
 })
