@@ -421,6 +421,55 @@ function App() {
     await reload()
   }
 
+
+  const { saveAccount, deleteAccount, permanentlyDeleteAccount, restoreAccount } = useAccountActions({
+    accountName, accountOpening, accountCurrency, accountType, cardClosingDay, cardDueDay, cardMinimumPercent,
+    setAccountName, setAccountOpening, setShowAccountForm, setError,
+    persistAccount: item => accountRepo.save(item),
+    archiveAccount: id => accountRepo.archive(id),
+    permanentlyDeleteAccountRecord: id => accountRepo.deletePermanently(id),
+    restoreAccountRecord: id => accountRepo.unarchive(id),
+    reload
+  })
+
+  const { saveCategory, deleteCategory, editCategory, toggleCategoryForm, mergeCategory } = useCategoryManagementActions({
+    categories: customCategories, categoryName, categoryKind, categoryParentId, categoryColor, categoryIcon,
+    editingCategoryId, showCategoryForm, setCategoryName, setCategoryKind, setCategoryParentId,
+    setCategoryColor, setCategoryIcon, setEditingCategoryId, setShowCategoryForm, setError,
+    persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories, reload
+  })
+
+  const { editCapitalGoal, saveCapitalGoal, deleteCapitalGoal } = useCapitalGoalActions({
+    accounts, capitalGoals, goalName, goalKind, goalTarget, goalAccountId, goalTargetDate, editingGoalId,
+    setGoalName, setGoalTarget, setGoalTargetDate, setGoalAccountId, setGoalKind, setEditingGoalId,
+    setShowGoalForm, setError,
+    persistGoal: (goal, availableAccounts) => capitalGoalRepo.save(goal, availableAccounts),
+    deleteGoalRecord: id => capitalGoalRepo.softDelete(id),
+    reload
+  })
+
+  const { saveBudget, editBudget, deleteBudget } = useBudgetActions({
+    budgets, budgetAmount, budgetCategory, budgetIncludeDescendants, editingBudgetId, monthPrefix,
+    setBudgetAmount, setBudgetCategory, setBudgetIncludeDescendants, setEditingBudgetId, setShowBudgetForm, setError,
+    persistBudget: budget => budgetRepo.save(budget),
+    deleteBudgetRecord: id => budgetRepo.softDelete(id),
+    reload
+  })
+
+  const {
+    saveObligation, updateObligationStatus, deleteObligation,
+    updateInstallmentStatus, reconcileInstallmentPayment, unreconcileInstallmentPayment
+  } = usePaymentActions({
+    transactions, obligationTitle, obligationAmount, obligationCurrency, obligationDueOn, obligationAccount,
+    setObligationTitle, setObligationAmount, setObligationAccount, setShowObligationForm, setError,
+    persistObligation: item => obligationRepo.save(item),
+    deleteObligationRecord: id => obligationRepo.softDelete(id),
+    persistTransaction: item => transactionRepo.save(item),
+    reconcilePayment: id => installmentReconciliationRepo.reconcilePayment(id),
+    unreconcilePayment: id => installmentReconciliationRepo.unreconcilePayment(id),
+    reload
+  })
+
   let minimumTransactionMinorUnits: number | null = null
   let maximumTransactionMinorUnits: number | null = null
   try { if(transactionMinAmount.trim()) minimumTransactionMinorUnits=parseMoneyInput(transactionMinAmount,transactionAmountCurrency).minorUnits } catch { /* Incomplete input does not crash the screen. */ }
