@@ -1,5 +1,6 @@
 import type { AssetHolding, AssetValuation } from '../../domain/asset'
 import type { FinancialAccount } from '../../domain/account'
+import { markDeleted } from '../../domain/record'
 import { calculateAssetValue, validateAssetHolding, validateAssetValuation } from '../../domain/asset'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { validateAssetTradeLedgerPair } from '../../domain/asset-trade'
