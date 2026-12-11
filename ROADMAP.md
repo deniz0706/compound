@@ -166,5 +166,5 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Present the automatic quote as read-only in the add flow and show its approximate TRY equivalent when a saved FX quote exists.
 - [x] Show native-currency holding values with their TRY equivalent, and TRY holdings with USD equivalent when the corresponding saved FX quote exists.
 - [x] Refresh asset-screen hierarchy, cards, picker controls, and narrow-screen layout.
-- [ ] Make the existing-holding update flow fetch and lock automatic-market prices rather than accepting a manual override.
+- [x] Make the existing-holding update flow fetch and lock automatic-market prices rather than accepting a manual override.
 - [ ] Add saved-holding market history and 24-hour movement directly to each card; verify on Android and iPhone PWA.
