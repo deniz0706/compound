@@ -76,7 +76,7 @@
 
 ## Quick transaction flow — 2026-12-11
 
-- Quick mode now retains the transaction-kind switch for expenses, income, and transfers.
+- Quick mode now retains the expense/income switch; transfers stay in the full form because they require explicit source and destination accounts.
 - Added one-tap shortcuts for the six most-used categories of the selected kind, ranked by historical use and recency; the full category picker remains available for everything else.
 - Quick mode now identifies the preselected account, uses a clearer quick-save action, and keeps repeat-last as a prefill rather than silently saving a duplicate.
 - The full form remains available for detailed title, account/date, tags, category splits, installments, and transfer destination workflows.
