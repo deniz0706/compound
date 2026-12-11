@@ -241,6 +241,13 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   })
   const assetHoldingRows = validateRows<AssetHolding>(data.assetHoldings, 'Varlık', validateAssetHolding)
   const assetHoldingIds = new Set(assetHoldingRows.map(item => item.id))
+  for (const holding of assetHoldingRows) {
+    if (!holding.accountId) continue
+    const custody = accountMap.get(holding.accountId)
+    if (!custody || custody.deleted_at !== null || custody.archivedAt != null || custody.type === 'credit' || custody.openingBalance.currency === 'XAU') {
+      throw new TypeError('Varlık saklama hesabı bulunamadı, etkin değil veya XAU/kredi hesabı. XAU hesapları ayrı portföy kaydıyla bağlanamaz.')
+    }
+  }
   const valuationIds = new Set<string>()
   validateRows<AssetValuation>(data.assetValuations, 'Varlık değerlemesi', row => {
     validateAssetValuation(row)
