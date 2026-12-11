@@ -59,7 +59,7 @@ export async function fetchSupportedMarketPrices(instrumentCodes: string[], fetc
   }
   return results
 }
-export function marketPriceToMinorUnits(price: number): number { const minor = Math.round(positivePrice(price, 'Piyasa') * 100); if (!Number.isSafeInteger(minor)) throw new RangeError('Piyasa fiyatı güvenli sayı sınırını aşıyor.'); return minor }
+export function marketPriceToMinorUnits(price: number): number { const minor = Math.round(positivePrice(price, 'Piyasa') * 100); if (minor <= 0) throw new RangeError('Piyasa fiyatı mevcut varlık hassasiyetinin altında.'); if (!Number.isSafeInteger(minor)) throw new RangeError('Piyasa fiyatı güvenli sayı sınırını aşıyor.'); return minor }
 export function supportedMarketCode(instrumentCode: string): string | null {
   const code = instrumentCode.trim().toUpperCase()
   if (cryptoIds[code]) return code
