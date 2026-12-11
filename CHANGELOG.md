@@ -3,7 +3,8 @@
 - Completed the first source-level inventory gate from the asset-trade roadmap: recognized income/expense consumers, account/net-worth consumers, generic transaction mutation paths, asset persistence, backup/restore, data audit, and sync outbox/Supabase integration points.
 - Recorded the findings in `docs/asset-trade-accounting-design.md`. The existing recognized-amount helper already supports debt principal/interest separation; trade metadata must extend it while preserving principal cash-balance effects and recognizing fee expenses.
 - Identified generic save, bulk save/import, import undo, and soft-delete as paths that must reject independently mutating linked trade rows.
-- No application runtime behavior changed. No roadmap feature checkbox was marked complete; trade accounting remains unimplemented.
+- Marked only the source-inventory subtask complete in `ROADMAP.md`; domain metadata, paired-row invariants, repository integration, and UI remain open.
+- No application runtime behavior changed; trade accounting remains unimplemented.
 - Verification: source inspection and documentation update only; automated tests/build not run for this documentation checkpoint.
 
 ## Roadmap and changelog separation — 2026-12-11
