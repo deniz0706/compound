@@ -220,11 +220,6 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           debts.createIndex('by-updated-at', 'updated_at')
           debts.createIndex('by-due-on', 'dueOn')
         }
-        if (oldVersion < 16) {
-          const obligations = transaction.objectStore('obligations')
-          obligations.createIndex('by-source-key', 'sourceKey', { unique: true })
-          void migratePaymentCommitmentOrigins(transaction).catch(() => transaction.abort())
-        }
         if (oldVersion < 15) {
           const holdings = database.createObjectStore('assetHoldings', { keyPath: 'id' })
           holdings.createIndex('by-updated-at', 'updated_at')
@@ -237,6 +232,11 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           const statements = database.createObjectStore('cardStatements', { keyPath: 'id' })
           statements.createIndex('by-account', 'accountId')
           statements.createIndex('by-closing-date', 'closingDate')
+        }
+        if (oldVersion < 16) {
+          const obligations = transaction.objectStore('obligations')
+          obligations.createIndex('by-source-key', 'sourceKey', { unique: true })
+          void migratePaymentCommitmentOrigins(transaction).catch(() => transaction.abort())
         }
         if (oldVersion < 11) {
           void transaction.done.catch(() => undefined)
