@@ -1,5 +1,4 @@
-import { ArrowLeftRight, CreditCard, LayoutDashboard, PieChart, Target, Wallet } from 'lucide-react'
-import type { Dispatch, SetStateAction } from 'react'
+import { ArrowLeftRight, CreditCard, LayoutDashboard, PieChart, Settings2, Target, Wallet } from 'lucide-react'
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'debts' | 'assets' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type NavSection = { id: string; label: string; icon: typeof LayoutDashboard; defaultTab: Tab; routes: Tab[] }
@@ -34,7 +33,7 @@ export function AppSidebar({ tab, mobileMenuOpen, onNavigate }: {
         })}
       </nav>
       <div className="sidebar-bottom">
-        <button className={tab === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('settings')}><span>Ayarlar</span></button>
+        <button className={tab === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => onNavigate('settings')}><Settings2 size={18} /><span>Ayarlar</span></button>
         <div className="profile-chip"><span className="avatar">L</span><span><b>Yerel profil</b><small>Bu cihazda saklanır</small></span></div>
       </div>
     </aside>
