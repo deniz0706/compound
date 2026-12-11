@@ -23,6 +23,23 @@ describe('payment timeline', () => {
     expect(rows.find(row => row.kind === 'card-statement')?.amount.minorUnits).toBe(3000)
   })
 
+  it('does not re-list an installment already marked paid in legacy data', () => {
+    const manuallyPaid = {
+      ...transaction,
+      installmentPlan: {
+        count: 2,
+        firstDueOn: '2026-11-01',
+        installments: [
+          { dueOn: '2026-11-01', amountMinorUnits: 15000, status: 'paid' as const, paidAt: '2026-11-01T12:00:00.000Z', payments: [] },
+          { dueOn: '2026-12-01', amountMinorUnits: 15000, status: 'pending' as const, paidAt: null, payments: [] }
+        ]
+      }
+    }
+    const rows = buildPaymentTimeline({ accounts: [account], obligations: [], debts: [], transactions: [manuallyPaid], recurring: [], statements: [], today: '2026-12-11' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0].id).toBe('installment:purchase:1')
+  })
+
   it('adds an estimated card due when no bank-reported statement has been saved', () => {
     const card: FinancialAccount = {
       ...account, id: 'card', name: 'Kredi kartı', type: 'credit',
