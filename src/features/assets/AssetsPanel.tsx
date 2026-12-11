@@ -46,7 +46,8 @@ function valuationFromTotal(holdingId: string, quantityInput: string, totalInput
   }
 }
 
-function unitFor(kind: AssetKind, presetCode: string) {
+function unitFor(kind: AssetKind, presetCode: string, instrumentCode = '') {
+  if (kind === 'other' && ['XAG:GRAM', 'SILVER:GRAM'].includes(instrumentCode.trim().toUpperCase())) return 'gram'
   if (kind === 'gold') return goldPresets.find(item => item.code === presetCode)?.unit ?? 'adet'
   if (kind === 'crypto') return 'coin'
   if (kind === 'equity' || kind === 'fund') return 'pay'
@@ -122,7 +123,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
       const holding: AssetHolding = {
         ...holdingMeta, name: name.trim(), kind,
         instrumentCode: (kind === 'gold' ? selectedGold?.code ?? preset : code.trim() || name.trim()).slice(0, 80),
-        unit: unitFor(kind, preset),
+        unit: unitFor(kind, preset, code),
         purity: kind === 'gold' ? selectedGold?.purity ?? null : null,
         note: note.trim() || null
       }
