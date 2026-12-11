@@ -77,6 +77,29 @@ export function validateDebt(debt: FinancialDebt): void {
   }
 }
 
+/**
+ * Estimates simple interest on the outstanding principal from opening/last repayment
+ * through the requested date. It does not compound interest or replace a lender's
+ * contractual amortization schedule.
+ */
+export function calculateDebtInterestAccrued(debt: FinancialDebt, asOfDate: string): Money {
+  validateDebt(debt)
+  if (!validDate(asOfDate)) throw new TypeError('Faiz hesaplama tarihi geçersiz.')
+  if (debt.status !== 'active' || debt.annualInterestBasisPoints === null || debt.annualInterestBasisPoints === 0) {
+    return { minorUnits: 0, currency: debt.principal.currency }
+  }
+  const lastRepaymentDate = debt.repayments.reduce(
+    (latest, repayment) => repayment.paidOn > latest ? repayment.paidOn : latest,
+    debt.openedOn
+  )
+  const days = Math.max(0, Math.floor((Date.parse(asOfDate + 'T00:00:00Z') - Date.parse(lastRepaymentDate + 'T00:00:00Z')) / 86_400_000))
+  const denominator = 365n * 10_000n
+  const numerator = BigInt(debt.outstandingPrincipalMinorUnits) * BigInt(debt.annualInterestBasisPoints) * BigInt(days)
+  const rounded = (numerator + denominator / 2n) / denominator
+  if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Faiz tahmini güvenli sayı sınırını aşıyor.')
+  return { minorUnits: Number(rounded), currency: debt.principal.currency }
+}
+
 /** Net-worth sign: payables reduce wealth; receivables increase it. */
 export function calculateDebtNetWorthEffect(debts: FinancialDebt[], currency: Money['currency']): number {
   let total = 0
