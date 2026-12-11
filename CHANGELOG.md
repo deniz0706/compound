@@ -72,3 +72,12 @@
 - Improved chart tooltip contrast and hierarchy, increased chart display height, and made minimum/maximum labels and explanatory copy more readable and responsive.
 - Existing account linking, currency selection, chart interactions, and portfolio calculations remain unchanged.
 - Verification: source and documentation updated; automated checks and Android/iPhone visual verification are pending.
+
+
+## Quick transaction flow — 2026-12-11
+
+- Quick mode now retains the transaction-kind switch for expenses, income, and transfers.
+- Added one-tap shortcuts for the six most-used categories of the selected kind, ranked by historical use and recency; the full category picker remains available for everything else.
+- Quick mode now identifies the preselected account, uses a clearer quick-save action, and keeps repeat-last as a prefill rather than silently saving a duplicate.
+- The full form remains available for detailed title, account/date, tags, category splits, installments, and transfer destination workflows.
+- Verification: source and documentation updated; typecheck, tests, production build, and device interaction remain pending.
