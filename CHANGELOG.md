@@ -1,3 +1,13 @@
+## Asset trade atomic repository checkpoint — 2026-12-11
+
+- Added cross-row principal/fee pair validation: exactly one fee row is required for non-zero fees; linked rows must match trade/holding IDs, direction, quantity, gross and fee amounts, account, currency, and timestamp, and use distinct transaction IDs.
+- Added `IndexedDbAssetRepository.saveTrade`, committing principal and optional fee ledger rows, holding account association, post-trade quantity valuation, and all sync-outbox entries in one IndexedDB read-write transaction.
+- Added duplicate trade/record protection, active non-credit account and currency checks, holding-account checks, valuation chronology and execution-price checks, and oversell protection.
+- Hardened generic transaction save/edit, bulk edit/import, import rollback, and soft-delete paths so linked trade rows cannot be independently mutated or have their metadata stripped.
+- Added domain and IndexedDB repository tests for pair validation, duplicate retries, mismatched fee rejection, oversell rejection without partial writes, account cash movement, principal exclusion from recognized income/expense, and fee recognition.
+- Updated the design document and marked the cross-row pairing/atomic repository roadmap subtask complete. The parent accounting model remains open: the Assets UI is not wired, zero-quantity closed positions and backdated trades are unsupported, and backup/restore plus server sync validation remain outstanding.
+- Verification: GitHub Actions checks have been triggered by the code commits; results are pending. No local test/build command was run.
+
 ## Asset trade ledger domain contract — 2026-12-11
 
 - Added `assetTradeAllocation` metadata to financial ledger transactions, distinguishing principal and fee rows while retaining a stable trade ID, holding ID, direction, quantity, gross amount, and fee amount.
