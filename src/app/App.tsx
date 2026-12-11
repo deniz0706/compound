@@ -904,7 +904,7 @@ function App() {
           />}
 
 
-          </details>
+          </details>}
 
                     {activeRoutes.includes('accounts') && !loading && <AccountsPanel
             accounts={accounts}
@@ -1145,7 +1145,7 @@ function App() {
           />}
 
 
-          </details>
+          </details>}
 
                     {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
             accounts={accounts}
@@ -1300,7 +1300,7 @@ function App() {
           />}
 
 
-          </details>
+          </details>}
 
                     {activeRoutes.includes('goals') && !loading && <CapitalGoalsPanel
             goals={capitalGoals}
