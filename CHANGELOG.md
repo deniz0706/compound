@@ -7,8 +7,8 @@
 - [x] Selecting 24k gram gold automatically fetches its USD spot quote and a five-trading-day XAUS history chart. Updating an existing 24k gram gold holding also fetches the current quote automatically.
 - [x] Add regression tests for crypto search, USD quotes, seven-day crypto history, and gold history conversion.
 - [ ] Saved portfolio cards do not yet show 24-hour change or history charts; current chart is shown in the add flow. Silver historical chart and a guided silver instrument selector remain open.
-- [ ] Portfolio-wide totals in both USD and TRY with dated FX conversion remain open; individual native USD prices are now stored and displayed.
-- [ ] Daily refresh cadence, market-data caching/deduplication, stale-state display, and provider key/security review remain open.
+- [ ] Portfolio totals now display both USD and TRY, converting between them with the newest saved USD/TRY exchange-rate record when available; otherwise the labels disclose that only native-currency subtotals are included.
+- [ ] A once-per-24-hour refresh now runs on asset-page entry and rechecks hourly while the page remains open. Unchanged prices do not create duplicate valuation snapshots, and HTTP 429 receives a user-readable retry message. True background refresh, provider-response cache, per-holding stale-state display, and provider key/security review remain open.
 - [ ] CoinGecko free Demo usage may require a Demo API key for stable access; never embed a private key in the app bundle. A secure proxy/configuration decision is still required before production-scale usage.
 - Verification pending GitHub Actions. No Android/PWA device interaction test has been performed for this checkpoint.
 
