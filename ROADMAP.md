@@ -50,6 +50,7 @@
 
 ### Cross-device and platform support
 - [x] Local-first persistence and offline-capable core flows (IndexedDB-backed financial flows).
+- [x] Align the Supabase sync schema and mutation RPC allowlist with every local outbox record type, including debts, asset holdings, asset valuations, and card statements; add pgTAP coverage.
 - [ ] Account sign-in and secure per-user cloud data.
 - [ ] Two-way sync between Android and iPhone, including durable offline queue, retry, deduplication, deletion propagation, and conflict handling.
 - [ ] Visible sync status and useful failure messages.
