@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRecurringSoftReservations, calculateSpendableByCurrency, getPaymentCommitmentSettledMinorUnits, getPaymentCommitmentSourceKey, getPaymentCommitmentStatus, validateObligation, type FinancialObligation } from './obligation'
+import { calculateRecurringSoftReservations, calculateSpendableByCurrency, getPaymentCommitmentSettledMinorUnits, getPaymentCommitmentSourceKey, getPaymentCommitmentStatus, normalizePaymentCommitment, validateObligation, type FinancialObligation } from './obligation'
 
 const base: FinancialObligation = {
   id: 'obligation-1',
@@ -89,6 +89,13 @@ describe('financial obligations', () => {
     expect(() => validateObligation({ ...partial, settlements: [partial.settlements[0], partial.settlements[0]] })).toThrow(/same transaction/)
     expect(() => validateObligation({ ...partial, settlements: [{ ...partial.settlements[0], amount: { minorUnits: 1250001, currency: 'TRY' as const } }] })).toThrow(/exceed/)
     expect(() => validateObligation({ ...partial, origin: { kind: 'recurring', templateId: 'template-1', dueOn: '2026-02-30' } })).toThrow(/occurrence date/)
+  })
+
+  it('preserves legacy paid manual obligations as explicit manual confirmations', () => {
+    const legacyPaid = normalizePaymentCommitment({ ...base, status: 'paid' })
+    expect(legacyPaid.manualSettledAt).toBe(base.updated_at)
+    expect(legacyPaid.settlements).toBeUndefined()
+    expect(legacyPaid.origin).toEqual({ kind: 'manual' })
   })
 
   it('does not treat a manual confirmation as a bank transaction', () => {
