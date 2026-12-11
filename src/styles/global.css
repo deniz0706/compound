@@ -750,3 +750,13 @@ table,.import-preview,.import-table-wrap{
   .section-heading p,.panel-title p{font-size:10px}
   .spendable-strip{flex-wrap:wrap}
 }
+
+
+/* Compact account selector in the dashboard balance card. */
+.balance-account-picker{position:relative;display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;min-width:0;max-width:52%}
+.balance-account-picker select{appearance:none;-webkit-appearance:none;max-width:100%;min-width:0;min-height:34px;padding:0 22px 0 10px;border:1px solid rgba(216,239,217,.17);border-radius:999px;background:rgba(216,239,217,.07);color:var(--text);font:inherit;font-size:10px;font-weight:650;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+.balance-account-picker option{background:#172019;color:#f1f4f0}
+.balance-account-picker>svg{position:absolute;right:8px;pointer-events:none;color:var(--muted)}
+.balance-account-picker select:focus-visible{outline:2px solid #a6d7a9;outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:640px){.balance-account-picker{max-width:58%}.balance-account-picker select{font-size:9px;padding-left:8px}}
