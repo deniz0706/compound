@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMoney } from './money'
 import { newRecordMetadata } from './record'
-import { validateTransaction, type FinancialTransaction } from './transaction'
+import { getRecognizedTransactionAmountMinorUnits, validateTransaction, type FinancialTransaction } from './transaction'
 
 const base: FinancialTransaction = {
   id: '7f4e5f8c-6f7c-4a7a-9b0c-123456789abc',
@@ -53,4 +53,21 @@ describe('transaction labels and splits',()=>{
   expect(()=>validateTransaction({...base,kind:'transfer',destinationAccountId:'other',splits:[{categoryId:null,amountMinorUnits:5000},{categoryId:null,amountMinorUnits:5000}]})).toThrow(TypeError)
   expect(()=>validateTransaction({...base,tags:['']})).toThrow(TypeError)
  })
+})
+
+describe('debt transaction accounting', () => {
+  const allocation = { debtId: 'debt-1', direction: 'payable' as const, principalMinorUnits: 8000, interestMinorUnits: 1500, feeMinorUnits: 500 }
+  it('recognizes only interest and fees while preserving the full cash movement', () => {
+    const repayment = { ...base, amount: createMoney(10000, 'TRY'), debtAllocation: allocation }
+    expect(() => validateTransaction(repayment)).not.toThrow()
+    expect(repayment.amount.minorUnits).toBe(10000)
+    expect(getRecognizedTransactionAmountMinorUnits(repayment)).toBe(2000)
+  })
+  it('rejects mismatched direction, amount, negative components, and category splits', () => {
+    const repayment = { ...base, amount: createMoney(10000, 'TRY'), debtAllocation: allocation }
+    expect(() => validateTransaction({ ...repayment, kind: 'income' })).toThrow()
+    expect(() => validateTransaction({ ...repayment, debtAllocation: { ...allocation, feeMinorUnits: 1000 } })).toThrow()
+    expect(() => validateTransaction({ ...repayment, debtAllocation: { ...allocation, principalMinorUnits: -1 } })).toThrow()
+    expect(() => validateTransaction({ ...repayment, splits: [{ categoryId: null, amountMinorUnits: 5000 }, { categoryId: null, amountMinorUnits: 5000 }] })).toThrow()
+  })
 })
