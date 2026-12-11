@@ -1,6 +1,6 @@
 # COMPOUND — Payment lifecycle consolidation
 
-**Status:** Phase A compatibility foundation is applied: source identities are persisted and indexed, and legacy manual obligations are normalized. No generated source commitments or read cutover have been applied.
+**Status:** Phase A compatibility foundation and Phase B dry-run inventory are implemented. No generated source commitments have been written and no read cutover has been applied.
 
 ## 1. What exists today
 
@@ -74,16 +74,19 @@ Do not rename the physical IndexedDB store or sync record type in the first migr
 ### Phase A — domain contract and compatibility
 - [x] Extend the current obligation domain record with optional typed origin, stable source identity and transaction-backed settlement representation; legacy records without origin are interpreted as `manual`.
 - [x] Persist source identities, add the unique IndexedDB index, and normalize legacy manual obligations.
-- Add a unique IndexedDB index for generated source keys only after confirming legacy rows have no collisions. Keep manual legacy rows out of that index until normalized.
+- [x] Add a unique IndexedDB index for generated source keys after normalizing legacy rows; preserve manual records as `manual:<record-id>`.
 - Keep the physical store and remote record type as `obligations`.
 - [x] Bump IndexedDB to v16 and backup format to v8; accept and normalize v1–v7 backups before validation/restore.
-- Add validators that distinguish manual confirmation from transaction-backed settlements.
+- [x] Add validators that distinguish manual confirmation from transaction-backed settlements; legacy paid manual records acquire a confirmation timestamp during normalization.
 
 ### Phase B — dry-run inventory and migration report
-- Build a pure migration function over a complete snapshot of the five source types.
-- Report source counts, generated commitment counts, duplicate source keys, invalid/missing account or transaction references, legacy manual-paid records, and ambiguous overlaps.
-- Do not guess a match using title/date/amount. Ambiguous cases remain unmigrated and are surfaced for review.
-- Require deterministic IDs/keys and prove idempotence before any live migration.
+- [x] Build a pure migration planner over accounts and a complete snapshot of the five payment source types. It does not write or mutate data.
+- [x] Report source counts, safe/review/excluded candidate totals, duplicate source keys, missing/incompatible account references, missing transaction references, legacy manual-paid records, and transfers shared by statement and installment reconciliation.
+- [x] Generate deterministic source keys; existing source keys are excluded on rerun. Regression tests cover repeat planning and pre-existing candidates.
+- [x] Never auto-match a manual obligation to a recurring occurrence from title/date/amount. Such overlaps are only flagged for review.
+- [x] Statement candidates use the bank-reported minimum due as their target and cap mapped transfer allocations at that target; any transfer also referenced by installment reconciliation forces review.
+- [x] Installment candidates preserve manual-paid legacy state separately from transfer-backed settlements. Debt due-date candidates remain review-only because the debt model has no contractual repayment schedule.
+- [ ] Review dry-run output against real user backup data before any live migration. No generated commitments have been written.
 
 ### Phase C — atomic write-through
 - Update each source repository so source mutation and its commitment mutation are written in the same IndexedDB transaction, with both sync-outbox entries.
