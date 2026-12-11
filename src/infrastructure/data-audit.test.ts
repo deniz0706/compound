@@ -152,6 +152,29 @@ describe('auditLocalData', () => {
     expect(report.issues.some(issue => issue.code === 'orphan-asset-valuation')).toBe(false)
   })
 
+  it('reports a trade whose principal row is missing its declared fee partner', async () => {
+    const db = await getDatabase()
+    const usdAccount: FinancialAccount = { ...account, id: 'audit-trade-account', openingBalance: { minorUnits: 500000, currency: 'USD' } }
+    await db.put('accounts', usdAccount)
+    const holding = {
+      ...metadata, id: 'audit-trade-holding', name: 'Bitcoin', kind: 'crypto' as const,
+      instrumentCode: 'bitcoin', unit: 'BTC', purity: null, note: null
+    }
+    await db.put('assetHoldings', holding)
+    await db.put('transactions', {
+      ...transaction, id: 'audit-trade-principal', accountId: usdAccount.id,
+      amount: { minorUnits: 300000, currency: 'USD' }, categoryId: null,
+      title: 'Varlık alımı',
+      assetTradeAllocation: {
+        tradeId: 'audit-trade-1', holdingId: holding.id, side: 'buy' as const,
+        role: 'principal' as const, quantityScaled: 2_000_000,
+        grossMinorUnits: 300000, feeMinorUnits: 500
+      }
+    })
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'invalid-asset-trade-ledger')).toBe(true)
+  })
+
   it('flags XAU balance accounts linked as portfolio custody accounts', async () => {
     const db = await getDatabase()
     const goldAccount: FinancialAccount = { ...account, id: 'audit-xau', name: 'Banka altın', openingBalance: { minorUnits: 2500, currency: 'XAU' } }
