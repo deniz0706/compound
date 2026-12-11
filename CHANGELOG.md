@@ -247,3 +247,11 @@
 - Excluded XAU-denominated balance accounts from the custody-account picker for standalone holdings. Bank gram-gold accounts are recorded directly as XAU account balances; physical gold and other standalone instruments remain holdings.
 - Added a consolidated-net-worth regression test proving an XAU bank account converts to TRY through a recorded XAU/TRY rate.
 - Verification: GitHub Actions succeeded on commit `2c56782f49830b16a5e122fefeec44208441aa10`: `npm install`, `npm test` (56 files / 362 tests), and `npm run build`. No device check has been performed.
+
+
+## Transaction-tool separation — 2026-12-11
+
+- Split CSV statement import and recurring/subscription detection into two independent, collapsed tools instead of presenting them as one combined utilities drawer.
+- Moved category creation, editing, merging and archiving from the transaction history tools into Settings. Transaction history retains only transaction-specific bulk categorization and retroactive-rule actions.
+- This keeps category taxonomy management in one predictable settings location while preserving quick categorization where it is needed during transaction review.
+- Verification: pending the latest GitHub Actions run.
