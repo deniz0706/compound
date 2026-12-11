@@ -1,6 +1,8 @@
-import type { ChangeEvent, RefObject } from 'react'
+import { useEffect, useState, type ChangeEvent, type RefObject } from 'react'
 import type { CompoundBackup } from '../../infrastructure/backup'
 import type { DataAuditReport } from '../../infrastructure/data-audit'
+import { IndexedDbSyncOutboxRepository } from '../../infrastructure/sync/indexeddb-sync-outbox'
+import type { SyncConflictEntry, SyncOutboxEntry } from '../../infrastructure/sync/sync-storage'
 
 interface SettingsPanelProps {
   localReminderStatus: string
@@ -24,7 +26,26 @@ interface SettingsPanelProps {
   backupMessage: string
 }
 
+const syncOutbox = new IndexedDbSyncOutboxRepository()
+
 export function SettingsPanel(props: SettingsPanelProps) {
+  const [syncSnapshot, setSyncSnapshot] = useState<{ pending: SyncOutboxEntry[]; conflicts: SyncConflictEntry[]; error: string | null }>({ pending: [], conflicts: [], error: null })
+
+  useEffect(() => {
+    let active = true
+    const refresh = async () => {
+      try {
+        const [pending, conflicts] = await Promise.all([syncOutbox.listPending(), syncOutbox.listConflicts()])
+        if (active) setSyncSnapshot({ pending, conflicts, error: null })
+      } catch (error) {
+        if (active) setSyncSnapshot(current => ({ ...current, error: error instanceof Error ? error.message : 'Yerel senkronizasyon kuyruğu okunamadı.' }))
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 15000)
+    window.addEventListener('focus', refresh)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh) }
+  }, [])
   const {
     localReminderStatus, localRemindersEnabled, isNativePlatform, onToggleReminders,
     reminderDaysBefore, reminderTime, onReminderDaysBeforeChange, onReminderTimeChange,
@@ -47,6 +68,17 @@ export function SettingsPanel(props: SettingsPanelProps) {
       <div className="settings-card-footer">
         {isNativePlatform ? <button type="button" className="primary-button" onClick={onToggleReminders}>{localRemindersEnabled ? 'Bildirimleri kapat' : 'Android bildirimlerini etkinleştir'}</button> : <span className="settings-platform-note">PWA · Uygulama içi hatırlatma bandı</span>}
       </div>
+    </section>
+    <section className="panel-card settings-card sync-status-card">
+      <div className="panel-title"><div><h2>Senkronizasyon durumu</h2><p>Bu cihazdaki kalıcı gönderim kuyruğu ve çakışmalar.</p></div><span className="settings-status">Yerel kuyruk</span></div>
+      <div className="allocation-results">
+        <article className="allocation-result"><span>Bekleyen değişiklik</span><b>{syncSnapshot.pending.length}</b><small>Gönderim kuyruğunda</small></article>
+        <article className="allocation-result"><span>Çakışma</span><b>{syncSnapshot.conflicts.length}</b><small>İnceleme gerektiriyor</small></article>
+      </div>
+      {syncSnapshot.error && <p className="budget-note" role="alert">Kuyruk durumu okunamadı: {syncSnapshot.error}</p>}
+      {syncSnapshot.conflicts.length > 0 && <div className="audit-issues">{syncSnapshot.conflicts.slice(0, 5).map(conflict => <article className="audit-issue" key={conflict.conflictId}><div><b>{conflict.recordType} · {conflict.recordId}</b><small>Çakışma: {new Date(conflict.detectedAt).toLocaleString('tr-TR')}</small></div></article>)}</div>}
+      {syncSnapshot.pending.some(item => item.lastError) && <div className="audit-issues">{syncSnapshot.pending.filter(item => item.lastError).slice(0, 3).map(item => <article className="audit-issue" key={item.operationId}><div><b>{item.recordType} · {item.recordId}</b><small>{item.lastError}</small></div></article>)}</div>}
+      <p className="budget-note">Veriler cihazında kalıcı olarak sıraya alınır. Bulut hesabı ve gönderim servisi henüz etkinleştirilmediğinden bu sayaç, değişikliklerin başka cihazlara gönderildiği anlamına gelmez.</p>
     </section>
     <section className="panel-card settings-card">
       <div className="panel-title"><div><h2>Yerel veri yedeği</h2><p>Hesaplar, işlemler, bütçeler, hedefler, kur kayıtları ve arşivlenmiş kayıtlar dahil.</p></div></div>
