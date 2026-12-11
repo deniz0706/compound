@@ -1,3 +1,13 @@
+## Payment commitment domain contract — 2026-12-11
+
+- Introduced the `PaymentCommitment` domain name in the existing obligation module, retaining `FinancialObligation` as a compatibility alias so existing screens, repositories, backups and sync payloads continue to compile unchanged.
+- Added typed origins for manual commitments, card statements, installment occurrences, debts and recurring occurrences, plus a stable source-key function. Legacy records without origin resolve to a manual source key.
+- Added a settlement-evidence shape linked to real transaction IDs and kept manual confirmation as a separate timestamp; no fake ledger movement is created for manually confirmed legacy payments.
+- Added validation for origin identity, recurring occurrence dates, duplicate transaction references, currency consistency, partial/full settlement totals and cancelled/paid state consistency.
+- Added domain regression tests for legacy normalization semantics, all five origin keys, partial/full settlement, duplicate/over-allocation rejection and manual confirmation.
+- This is Phase A domain groundwork only. No IndexedDB schema, backup version, sync payload, repository write path or user-facing behavior has changed yet; the persistence migration remains open.
+- Verification: GitHub Actions test/build/security/PWA workflows were triggered for the domain and test commits; results pending at checkpoint time.
+
 ## Payment lifecycle source audit and migration design — 2026-12-11
 
 - Audited every current payment source: manual obligations, debt contracts/repayment allocations, saved card statements, transaction-embedded installment plans, and recurring templates.
