@@ -1,5 +1,5 @@
 import { getDatabase } from './database/db'
-import { validateAccount, type FinancialAccount } from '../domain/account'
+import { calculateAccountBalance, validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, type FinancialCategory } from '../domain/category'
@@ -118,6 +118,18 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   for (const trade of active<FinancialTransaction>('transactions').filter(item => item.assetTradeAllocation)) {
     if (!knownHoldingIds.has(trade.assetTradeAllocation!.holdingId)) {
       add('error', 'missing-asset-trade-holding', 'transactions', trade.id, 'Varlık işlem hareketinin bağlı olduğu portföy kaydı bulunamadı.')
+    }
+  }
+
+  const bankGoldAccounts = active<FinancialAccount>('accounts').filter(account =>
+    account.openingBalance.currency === 'XAU' && calculateAccountBalance(account, transactions).minorUnits > 0
+  )
+  if (bankGoldAccounts.length > 0) {
+    for (const holding of active<AssetHolding>('assetHoldings').filter(item =>
+      item.kind === 'gold' && item.instrumentCode.trim().toLowerCase() === 'gold:gram:24k' && !item.accountId
+    )) {
+      add('warning', 'possible-duplicate-bank-gold-holding', 'assetHoldings', holding.id,
+        'Ayrı kaydedilmiş 24 ayar gram altın varlığı ile banka XAU hesabı birlikte bulunuyor. Aynı gramlar iki kez girilmiş olabilir; miktarları kontrol et. Kayıt otomatik silinmedi.')
     }
   }
 
