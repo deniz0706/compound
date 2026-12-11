@@ -59,7 +59,6 @@ export function GrowthSimulatorPanel({
       <div className="allocation-results growth-results">
         <article className="allocation-result"><span>Nominal dönem sonu</span><b>{formatMoney(createMoney(finalPoint.balanceMinorUnits, 'TRY'))}</b><small>Gelecekteki TL tutarı · {years} yıl</small></article>
         <article className="allocation-result"><span>Bugünün parasıyla reel değer</span><b>{formatMoney(createMoney(finalPoint.realBalanceMinorUnits, 'TRY'))}</b><small>%{annualInflation} enflasyon varsayımıyla alım gücü</small></article>
-        <article className="allocation-result"><span>Toplam yatırılan</span><b>{formatMoney(createMoney(finalPoint.contributedMinorUnits, 'TRY'))}</b><small>Başlangıç + aylık katkılar</small></article>
         <article className="allocation-result"><span>Nominal varsayımsal getiri</span><b className="amount-positive">{formatMoney(createMoney(finalPoint.gainMinorUnits, 'TRY'))}</b><small>Toplam nominal katkı üzerindeki fark</small></article>
         <article className="allocation-result"><span>Reel katkı sonrası fark</span><b className={finalPoint.realGainMinorUnits >= 0 ? 'amount-positive' : 'amount-negative'}>{formatMoney(createMoney(finalPoint.realGainMinorUnits, 'TRY'))}</b><small>Katkıların da bugünkü alım gücüne çevrilmiş hali</small></article>
         <article className="allocation-result"><span>Toplam nominal katkı</span><b>{formatMoney(createMoney(finalPoint.contributedMinorUnits, 'TRY'))}</b><small>Başlangıç + aylık katkılar</small></article>
