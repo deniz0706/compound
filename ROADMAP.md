@@ -72,8 +72,8 @@
 **Priority:** Implement before optional bank integrations and AI assistance.
 
 ### Fast expense capture
-- [ ] Add a home-screen quick-expense action targeting 2–3 deliberate taps.
-- [ ] Use an amount-first flow, last-used/default account, quick category selection, and optional note.
+- [x] Add a home-screen quick-expense action that opens the existing transaction sheet in quick mode, defaults to the last-used active cash/bank account, and supports amount + optional category + save in 2–3 taps.
+- [x] Use an amount-first flow, last-used/default account, optional category, and category-derived default title; retain full editor for custom details.
 - [ ] Keep the full editor available; quick entry must create the same canonical ledger record and obey the same validation/invariants.
 - [ ] Test defaults, category selection, duplicate taps, cancellation, and offline persistence.
 
