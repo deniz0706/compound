@@ -88,6 +88,7 @@ const installmentReconciliationRepo = new IndexedDbInstallmentReconciliationRepo
 function App() {
   const { categories: customCategories, reloadCategories, saveCategory: persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
   const [tab, setTab] = useState<Tab>('overview')
+  const [selectedDashboardAccountId, setSelectedDashboardAccountId] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [growthInitial, setGrowthInitial] = useState('100.000')
   const [growthMonthly, setGrowthMonthly] = useState('5.000')
@@ -970,7 +971,8 @@ function App() {
             inAppReminders={inAppReminders}
             showInAppReminders={!Capacitor.isNativePlatform()}
             onOpenTransactions={() => setTab('transactions')}
-            onOpenAccounts={() => setTab('accounts')}
+            selectedBalanceAccountId={selectedDashboardAccountId}
+            onBalanceAccountChange={setSelectedDashboardAccountId}
             onOpenGoals={() => setTab('goals')}
             onDeleteTransaction={deleteTransaction}
             onEditTransaction={editTransaction}
