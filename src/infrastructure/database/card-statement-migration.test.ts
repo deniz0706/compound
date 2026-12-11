@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { closeDatabaseForTests, getDatabase } from './db'
 
-describe('IndexedDB v14 debt and card statement migration', () => {
+describe('IndexedDB v15 asset and card statement migration', () => {
   afterAll(async () => closeDatabaseForTests())
 
   it('adds the cardStatements store and indexes without clearing existing account data', async () => {
@@ -25,8 +25,10 @@ describe('IndexedDB v14 debt and card statement migration', () => {
     })
 
     const database = await getDatabase()
-    expect(database.version).toBe(14)
+    expect(database.version).toBe(15)
     expect(database.objectStoreNames.contains('cardStatements')).toBe(true)
+    expect(database.objectStoreNames.contains('assetHoldings')).toBe(true)
+    expect(database.objectStoreNames.contains('assetValuations')).toBe(true)
     expect(database.transaction('cardStatements').objectStore('cardStatements').indexNames.contains('by-account')).toBe(true)
     expect(database.transaction('cardStatements').objectStore('cardStatements').indexNames.contains('by-closing-date')).toBe(true)
     expect(await database.get('accounts', 'legacy-account')).toMatchObject({ name: 'Eski hesap', openingBalance: { minorUnits: 12345, currency: 'TRY' } })
