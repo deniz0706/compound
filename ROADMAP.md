@@ -67,6 +67,36 @@
 
 **MVP exit criteria:** financial invariants pass automated tests; balances reconcile; card and transfer flows do not double-count; offline edits sync safely between two devices; backup restores successfully; iPhone PWA works on the target device; Android APK installs and upgrades over the previous signed release while preserving data. Android is the primary test target.
 
+## Phase 1.1 — daily-use and complete personal-finance core
+
+**Priority:** Implement before optional bank integrations and AI assistance.
+
+### Fast expense capture
+- [ ] Add a home-screen quick-expense action targeting 2–3 deliberate taps.
+- [ ] Use an amount-first flow, last-used/default account, quick category selection, and optional note.
+- [ ] Keep the full editor available; quick entry must create the same canonical ledger record and obey the same validation/invariants.
+- [ ] Test defaults, category selection, duplicate taps, cancellation, and offline persistence.
+
+### Loans, personal debts, and receivables
+- [ ] Add a general debt model beyond credit cards and card installments: loans, borrowed money, money lent to others, and other private debts.
+- [ ] Support counterparty, principal, currency, dates, optional interest/fees, payment schedule, partial repayments, and outstanding balance.
+- [ ] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
+- [ ] Link repayments to existing ledger records and prevent duplicates; interest and fees remain expenses.
+- [ ] Preserve history, settlement state, backup/restore, audit, and future sync compatibility.
+
+### Gold and manually valued assets
+- [ ] Add manual gold and investment holdings with quantity and instrument/purity (e.g. gram 24k, gram 22k, quarter/half/full coin where supported).
+- [ ] Reuse the FX quote UX pattern for manual asset prices, with explicit unit, TRY price, source, effective date/time, and stale-price indication.
+- [ ] Calculate value from quantity × matching unit price; gold is an asset instrument, not an ISO currency. Never mix incompatible units/purities.
+- [ ] Include holdings in net worth without double-counting cash/account balances or investment purchase transfers.
+- [ ] Keep manual valuation usable offline; external price feeds remain a later enhancement.
+
+### Inflation-aware growth simulation
+- [ ] Add an optional annual inflation assumption, separate from nominal investment return.
+- [ ] Show nominal projected value and inflation-adjusted value in today's TRY side by side.
+- [ ] Explain assumptions and uncertainty; do not imply a forecast is guaranteed.
+- [ ] Test zero inflation, zero return, equal return/inflation, and multi-year compounding.
+
 ## Phase 2 — v1.5: connected finance and assets
 - [ ] Evaluate Turkish open-banking provider coverage, costs, consent, and API terms.
 - [ ] Add read-only bank connection after provider and security review.
