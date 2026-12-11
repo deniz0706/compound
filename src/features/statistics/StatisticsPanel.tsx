@@ -147,7 +147,7 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       <div className="panel-title"><div><h2>Para nereden geldi?</h2><p>Bu ay kaydettiğin gelir kaynakları</p></div><strong>{formatMoney(createMoney(stats.totalIncome, 'TRY'))}</strong></div>
       {stats.incomeTransactions.length ? <div className="statistics-transaction-list">{stats.incomeTransactions.slice(0, 8).map(item => {
         const category = categories.find(candidate => candidate.id === item.categoryId)
-        return <div className="statistics-transaction-row" key={item.id}><div className="statistics-transaction-icon income-transaction-icon">↙</div><div className="statistics-ranked-main"><strong>{item.title || 'İsimsiz gelir'}</strong><small>{category?.name ?? 'Kategorisiz'} · {dateLabel(item.occurredAt)}</small></div><strong className="amount-positive">+{formatMoney(createMoney(item.amount.minorUnits, 'TRY'))}</strong></div>
+        return <div className="statistics-transaction-row" key={item.id}><div className="statistics-transaction-icon income-transaction-icon">↙</div><div className="statistics-ranked-main"><strong>{item.title || 'İsimsiz gelir'}</strong><small>{category?.name ?? 'Kategorisiz'} · {dateLabel(item.occurredAt)}</small></div><strong className="amount-positive">+{formatMoney(createMoney(getRecognizedTransactionAmountMinorUnits(item), 'TRY'))}</strong></div>
       })}</div> : <div className="statistics-empty">Bu ay gelir kaydı yok.</div>}
     </section>
 
