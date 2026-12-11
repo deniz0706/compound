@@ -131,8 +131,9 @@ export function buildPaymentCommitmentMigrationReport(
   }
 
   for (const purchase of activeTransactions) {
-    if (!purchase.installmentPlan) continue
-    purchase.installmentPlan.installments.forEach((part, index) => {
+    const plan = purchase.installmentPlan
+    if (!plan) continue
+    plan.installments.forEach((part, index) => {
       const paid = getInstallmentPaidMinorUnits(part)
       const remaining = part.status === 'paid' ? 0 : Math.max(0, part.amountMinorUnits - paid)
       const origin: PaymentCommitmentOrigin = { kind: 'installment', purchaseTransactionId: purchase.id, installmentIndex: index }
@@ -156,7 +157,7 @@ export function buildPaymentCommitmentMigrationReport(
       if (remaining === 0 && part.status === 'pending') reasons.push('Ödeme dağılımı taksit tutarını karşılıyor ancak kaynak durumuyla çelişiyor.')
       addCandidate({
         sourceKey, origin,
-        title: purchase.title + ' · ' + (index + 1) + '/' + purchase.installmentPlan.count + '. taksit',
+        title: purchase.title + ' · ' + (index + 1) + '/' + plan.count + '. taksit',
         dueOn: part.dueOn, amountMinorUnits: part.amountMinorUnits, currency: purchase.amount.currency,
         accountId: purchase.accountId, settlements,
         manualSettledAt: part.status === 'paid' && settlements.length === 0 ? part.paidAt : null,
