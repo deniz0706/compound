@@ -23,7 +23,8 @@ interface OverviewPanelProps {
   inAppReminders: { id: string; date: string; body: string }[]
   showInAppReminders: boolean
   onOpenTransactions: () => void
-  onOpenAccounts: () => void
+  selectedBalanceAccountId: string
+  onBalanceAccountChange: (accountId: string) => void
   onOpenGoals: () => void
   onDeleteTransaction: (id: string) => void
   onEditTransaction: (transaction: FinancialTransaction) => void
@@ -32,18 +33,27 @@ interface OverviewPanelProps {
 export function OverviewPanel({
   metrics, accounts, transactions, capitalGoals, categories, financialInsights,
   recentTransactions, inAppReminders, showInAppReminders,
-  onOpenTransactions, onOpenAccounts, onOpenGoals, onDeleteTransaction, onEditTransaction
+  selectedBalanceAccountId, onBalanceAccountChange, onOpenTransactions, onOpenGoals, onDeleteTransaction, onEditTransaction
 }: OverviewPanelProps) {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, monthIncome, monthExpense,
     monthSavingsRate, netWorthHistory, cashflowForecast, nextIncome, dailySpendable
   } = metrics
 
+  const selectedBalanceAccount = accounts.find(account => account.id === selectedBalanceAccountId && account.archivedAt == null) ?? null
+  const displayedBalance = selectedBalanceAccount
+    ? calculateAccountBalance(selectedBalanceAccount, transactions)
+    : netWorth
+  const displayedCurrency = selectedBalanceAccount?.openingBalance.currency ?? 'TRY'
+  const displayedLabel = selectedBalanceAccount
+    ? selectedBalanceAccount.type === 'credit' ? 'KART BORCU' : 'HESAP BAKİYESİ'
+    : 'NET VARLIK · TÜM PARA BİRİMLERİ · TRY'
+
   return <>
     <section className="balance-card">
-      <div className="balance-top"><span>NET VARLIK · TÜM PARA BİRİMLERİ · TRY</span><button type="button" className="period-pill" onClick={onOpenAccounts} aria-label="Tüm hesapları aç">Tüm hesaplar <ChevronRight size={13} /></button></div>
-      <div className="balance-value">{consolidatedNetWorth.complete ? formatMoney(createMoney(netWorth, 'TRY')) : '—'}</div>
-      <div className="balance-foot"><span className="balance-dot" /> {!consolidatedNetWorth.complete ? 'Eksik kur: ' + consolidatedNetWorth.missingCurrencies.join(', ') : consolidatedNetWorth.staleCurrencies.length ? 'Eski kur verisi: ' + consolidatedNetWorth.staleCurrencies.join(', ') + ' · Kurları yenile' : (accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi')}</div>
+      <div className="balance-top"><span>{displayedLabel}</span><label className="balance-account-picker"><span className="sr-only">Bakiye gösterilecek hesap</span><select value={selectedBalanceAccount?.id ?? ''} onChange={event => onBalanceAccountChange(event.target.value)} aria-label="Bakiye gösterilecek hesap"><option value="">Tüm hesaplar</option>{accounts.filter(account => account.archivedAt == null).map(account=><option key={account.id} value={account.id}>{account.name} · {account.openingBalance.currency}</option>)}</select><ChevronRight size={13}/></label></div>
+      <div className="balance-value">{selectedBalanceAccount ? formatMoney(createMoney(displayedBalance, displayedCurrency)) : consolidatedNetWorth.complete ? formatMoney(createMoney(displayedBalance, 'TRY')) : '—'}</div>
+      <div className="balance-foot"><span className="balance-dot" /> {selectedBalanceAccount ? selectedBalanceAccount.type === 'credit' ? 'Kredi kartı borç bakiyesi' : selectedBalanceAccount.institution || selectedBalanceAccount.name : !consolidatedNetWorth.complete ? 'Eksik kur: ' + consolidatedNetWorth.missingCurrencies.join(', ') : consolidatedNetWorth.staleCurrencies.length ? 'Eski kur verisi: ' + consolidatedNetWorth.staleCurrencies.join(', ') + ' · Kurları yenile' : (accounts.filter(account=>account.archivedAt==null).length ? accounts.filter(account=>account.archivedAt==null).length + ' aktif hesap takip ediliyor' : 'Henüz hesap eklenmedi')}</div>
       <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
     </section>
     <div className="section-heading"><div><h2>Özet</h2><p>Bu ayki finansal hareketlerin</p></div><span className="text-button">Bu ay</span></div>
