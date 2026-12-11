@@ -93,7 +93,7 @@ Provider coverage and asset-price availability must be verified; do not promise 
 - [ ] Data export and account deletion process.
 - [ ] Performance, accessibility, and localization checks.
 - [x] Improve Settings page hierarchy and responsive controls; prevent archived-account permanent-delete actions from wrapping into vertical characters.
-- [x] Fix dashboard text collisions on narrow screens and connect the balance card's “Tüm hesaplar” shortcut to the Accounts screen.
+- [x] Fix dashboard text collisions on narrow screens and replace the balance-card navigation shortcut with an account selector that switches the displayed balance in place.
 
 ## Deferred pending separate justification
 Payment initiation, brokerage/exchange trading, custody of funds, social features, and monetization/public multi-user launch requirements.
