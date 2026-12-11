@@ -4,7 +4,7 @@ import { validateTransaction, type FinancialTransaction } from '../domain/transa
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, type FinancialCategory } from '../domain/category'
 import { validateObligation, type FinancialObligation } from '../domain/obligation'
-import { validateDebt, type FinancialDebt } from '../domain/debt'
+import { validateDebt, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
@@ -117,11 +117,19 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
     }
   }
 
+  const debtAllocations = new Map<string, number>()
   for (const item of active<FinancialDebt>('debts')) {
     for (const repayment of item.repayments) {
       const ledger = transactions.find(transaction => transaction.id === repayment.transactionId)
-      if (!ledger || ledger.deleted_at !== null || ledger.amount.currency !== item.principal.currency) {
-        add('error', 'invalid-debt-repayment-link', 'debts', item.id, 'Borç geri ödemesi etkin ve aynı para biriminde bir defter işlemine bağlı değil.')
+      try {
+        if (!ledger) throw new TypeError('missing')
+        validateDebtRepaymentTransaction(item, repayment, ledger)
+        const allocated = (debtAllocations.get(repayment.transactionId) ?? 0) + repayment.amount.minorUnits
+        if (!Number.isSafeInteger(allocated) || allocated > ledger.amount.minorUnits) {
+          add('error', 'debt-repayment-overallocated', 'debts', item.id, 'Bir defter işlemine bağlanan borç ödemeleri işlem tutarını aşıyor.')
+        } else debtAllocations.set(repayment.transactionId, allocated)
+      } catch {
+        add('error', 'invalid-debt-repayment-link', 'debts', item.id, 'Borç geri ödemesi doğru yönde, etkin ve yeterli tutarda bir defter işlemine bağlı değil.')
       }
     }
   }
