@@ -219,3 +219,13 @@
 - Kept CSV statement import, recurring-transaction support, account reconciliation, and card-payment helpers for now; their product value and complexity need a separate review before removal.
 - Work is isolated on `refactor/product-simplification`; `main` remains unchanged. This is the first verified scope cut, not a claim that the full product audit is complete.
 - Verification: source-level reference review only; automated tests/build have not yet been run for this branch.
+
+
+## Product-area consolidation — 2026-12-11
+
+- Replaced the 13-item primary navigation with six product areas: Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis. Existing account, asset, exchange-rate, budget, allocation, goal, growth, obligation, debt, recurring, and statistics capabilities remain reachable within their relevant area rather than being deleted.
+- Grouped account, asset and exchange-rate screens into Wallet & Assets; budgets, allocation and capital goals into Planning; obligations, debts and recurring schedules into Payments.
+- Made the growth simulator a collapsed optional section within Planning instead of a top-level destination.
+- Extracted the sidebar/navigation shell and route grouping into `src/app/AppSidebar.tsx`. `App.tsx` remains large and still owns business workflows; further extraction is explicitly unfinished.
+- Important limitation: grouping the screens does not yet unify the underlying account/asset ledger. `AssetHolding.accountId` remains informational and consolidated net worth still aggregates account balances and holdings independently. No data-model change is claimed in this checkpoint.
+- Verification: source edits and route-reference inspection only. Automated typecheck, tests, production build, and device verification have not yet been run.
