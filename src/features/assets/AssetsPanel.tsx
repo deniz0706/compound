@@ -104,7 +104,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
       const holdingMeta = newRecordMetadata()
       const holding: AssetHolding = {
         ...holdingMeta, name: name.trim(), kind,
-        instrumentCode: (kind === 'gold' ? selectedGold?.code : code.trim() || name.trim()).slice(0, 80),
+        instrumentCode: (kind === 'gold' ? selectedGold?.code ?? preset : code.trim() || name.trim()).slice(0, 80),
         unit: unitFor(kind, preset),
         purity: kind === 'gold' ? selectedGold?.purity ?? null : null,
         note: note.trim() || null
