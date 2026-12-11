@@ -170,10 +170,12 @@ function App() {
   const [installmentCount, setInstallmentCount] = useState('3')
   const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(localDateString())
   const [error, setError] = useState('')
-  const backup = useBackupManager(reload)
-  const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
+
 
   const { accounts, exchangeRates, transactions, debts, assetHoldings, assetValuations, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
+
+  const backup = useBackupManager(reload)
+  const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
 
   const recurring = useRecurringTransactions({ accounts, recurringItems, loading, reload, setError })
 
