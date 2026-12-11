@@ -11,7 +11,7 @@ import type { FinancialTransaction, TransactionKind } from '../domain/transactio
 import type { RecurringTransaction } from '../domain/recurring-transaction'
 import type { CapitalGoalKind } from '../domain/capital-goal'
 import { SYSTEM_CATEGORIES, type CategoryKind } from '../domain/category'
-import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
+import { localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
 import { buildFinancialInsights } from '../domain/financial-insights'
 import { paginate } from '../domain/transaction-filters'
