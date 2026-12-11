@@ -22,6 +22,19 @@ describe('consolidated net worth', () => {
     const result = calculateConsolidatedNetWorth(accounts, [], [rate('USD', 'TRY', 3_200_000_000, '2026-01-02T00:00:00.000Z')], 'TRY', new Date('2026-01-03T00:00:00.000Z'))
     expect(result).toMatchObject({ assetsMinorUnits: 420_000, liabilitiesMinorUnits: 64_000, netWorthMinorUnits: 356_000, complete: true })
   })
+  it('converts a bank gold account balance from XAU using a recorded XAU/TRY quote', () => {
+    const goldAccount = account('bank-gold', 'XAU', 2_500)
+    const xauTry = rate('XAU', 'TRY', 300_000_000_000, '2026-01-02T00:00:00.000Z')
+    const result = calculateConsolidatedNetWorth(
+      [goldAccount], [], [xauTry], 'TRY', new Date('2026-01-03T00:00:00.000Z')
+    )
+    expect(result).toMatchObject({
+      assetsMinorUnits: 7_500_000,
+      netWorthMinorUnits: 7_500_000,
+      missingCurrencies: [],
+      complete: true
+    })
+  })
   it('includes personal liabilities and receivables without counting principal as income or expense', () => {
     const payable: FinancialDebt = {
       ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'loan',
