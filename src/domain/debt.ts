@@ -19,6 +19,7 @@ export interface FinancialDebt extends RecordMetadata {
   title: string
   counterparty: string
   principal: Money
+  originTransactionId: string
   outstandingPrincipalMinorUnits: number
   openedOn: string
   dueOn: string | null
@@ -46,7 +47,7 @@ function safeNonNegative(value: number, label: string): void {
 }
 
 export function validateDebt(debt: FinancialDebt): void {
-  if (!debt.title.trim() || !debt.counterparty.trim()) throw new TypeError('Borç adı ve karşı taraf gerekli.')
+  if (!debt.title.trim() || !debt.counterparty.trim() || !debt.originTransactionId.trim()) throw new TypeError('Borç adı ve karşı taraf gerekli.')
   if (!['payable', 'receivable'].includes(debt.direction)) throw new TypeError('Borç yönü geçersiz.')
   if (!['active', 'settled'].includes(debt.status)) throw new TypeError('Borç durumu geçersiz.')
   if (!validDate(debt.openedOn) || (debt.dueOn !== null && (!validDate(debt.dueOn) || debt.dueOn < debt.openedOn))) throw new TypeError('Borç tarihleri geçersiz.')
@@ -99,10 +100,27 @@ export function validateDebtRepaymentTransaction(
       transaction.amount.currency !== debt.principal.currency ||
       transaction.amount.minorUnits !== repayment.amount.minorUnits ||
       transaction.debtAllocation?.debtId !== debt.id ||
+      transaction.debtAllocation?.stage !== 'repayment' ||
       transaction.debtAllocation?.direction !== debt.direction ||
       transaction.debtAllocation?.principalMinorUnits !== repayment.principalMinorUnits ||
       transaction.debtAllocation?.interestMinorUnits !== repayment.interestMinorUnits ||
       transaction.debtAllocation?.feeMinorUnits !== repayment.feeMinorUnits) {
     throw new TypeError('Borç geri ödemesi doğru yönde, etkin ve yeterli tutarda bir defter işlemine bağlanmalı.')
+  }
+}
+
+
+export function validateDebtOriginationTransaction(debt: FinancialDebt, transaction: FinancialTransaction): void {
+  const expectedKind = debt.direction === 'payable' ? 'income' : 'expense'
+  if (transaction.deleted_at !== null || transaction.kind !== expectedKind ||
+      transaction.amount.currency !== debt.principal.currency ||
+      transaction.amount.minorUnits !== debt.principal.minorUnits ||
+      transaction.debtAllocation?.debtId !== debt.id ||
+      transaction.debtAllocation?.stage !== 'origination' ||
+      transaction.debtAllocation?.direction !== debt.direction ||
+      transaction.debtAllocation?.principalMinorUnits !== debt.principal.minorUnits ||
+      transaction.debtAllocation?.interestMinorUnits !== 0 ||
+      transaction.debtAllocation?.feeMinorUnits !== 0) {
+    throw new TypeError('Borç başlangıç hareketi anapara, yön ve para birimiyle tam eşleşmeli.')
   }
 }
