@@ -897,3 +897,12 @@ table,.import-preview,.import-table-wrap{
 .debt-interest-estimate span{font-size:12px;color:var(--text-secondary)}
 .debt-interest-estimate b{font-variant-numeric:tabular-nums;text-align:right}
 .debt-interest-estimate>small{font-size:11px;line-height:1.5;color:var(--text-secondary)}
+
+
+/* Grouped product navigation: keep secondary tools visually subordinate. */
+.advanced-planning-section{margin-top:18px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface-muted,rgba(255,255,255,.02));overflow:hidden}
+.advanced-planning-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;font-weight:600;list-style-position:inside}
+.advanced-planning-section>summary span{font-size:.78rem;font-weight:400;color:var(--text-secondary)}
+.advanced-planning-section[open]{padding:0 14px 14px}
+.advanced-planning-section[open]>summary{margin:0 -14px 14px;border-bottom:1px solid var(--border-subtle)}
+@media(max-width:520px){.advanced-planning-section>summary{align-items:flex-start;flex-direction:column;gap:4px}}
