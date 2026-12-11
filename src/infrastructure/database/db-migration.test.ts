@@ -6,7 +6,7 @@ import { closeDatabaseForTests, getDatabase } from './db'
 const MIGRATION_DATABASE = 'compound-migration-test'
 const FAILURE_DATABASE = 'compound-migration-failure-test'
 
-describe('IndexedDB v15 migration', () => {
+describe('IndexedDB payment commitment migration', () => {
   beforeAll(async () => {
     await closeDatabaseForTests()
     for (const name of [MIGRATION_DATABASE, FAILURE_DATABASE]) {
@@ -62,6 +62,12 @@ describe('IndexedDB v15 migration', () => {
     await legacy.put('transactions', { id: 'legacy-unknown-tx', kind: 'expense', categoryId: 'Eski etiket', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
     await legacy.put('budgets', { id: 'legacy-budget', categoryId: 'Evcil hayvan', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
     await legacy.put('recurringTransactions', { id: 'legacy-recurring', kind: 'expense', categoryId: 'Evcil hayvan', created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null })
+    await legacy.put('obligations', {
+      id: 'legacy-obligation', title: 'Kira', amount: { minorUnits: 125000, currency: 'TRY' },
+      dueOn: '2026-12-15', accountId: null, status: 'pending', note: null,
+      created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+      deleted_at: null, owner_id: null
+    })
     await legacy.put('accounts', {
       id: 'preserved-account',
       name: 'Legacy',
@@ -73,10 +79,12 @@ describe('IndexedDB v15 migration', () => {
     legacy.close()
 
     const upgraded = await getDatabase(MIGRATION_DATABASE)
-    expect(upgraded.version).toBe(15)
+    expect(upgraded.version).toBe(16)
     expect(upgraded.objectStoreNames.contains('syncOutbox')).toBe(true)
     expect(upgraded.objectStoreNames.contains('syncConflicts')).toBe(true)
     expect(upgraded.objectStoreNames.contains('cardStatements')).toBe(true)
+    expect(upgraded.transaction('obligations').store.indexNames.contains('by-source-key')).toBe(true)
+    expect(await upgraded.get('obligations', 'legacy-obligation')).toMatchObject({ origin: { kind: 'manual' }, sourceKey: 'manual:legacy-obligation' })
     expect(upgraded.objectStoreNames.contains('debts')).toBe(true)
     expect(upgraded.objectStoreNames.contains('assetHoldings')).toBe(true)
     expect(upgraded.objectStoreNames.contains('assetValuations')).toBe(true)
