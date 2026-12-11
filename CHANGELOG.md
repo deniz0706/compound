@@ -211,3 +211,66 @@
 - Added regression cases for buy/sell settlement, fractional quantities, high-precision token prices, invalid currencies/fees, and invalid timestamps.
 - The ledger/repository/UI integration is still open; this domain foundation alone does not change account balances or portfolio holdings.
 - GitHub Actions verification pending.
+
+
+## Product simplification — 2026-12-11
+
+- Removed the paste-in bank SMS parser and its UI. It was a brittle, bank-message-format-dependent convenience rather than a dependable core finance workflow; users can still enter or import transactions explicitly.
+- Kept CSV statement import, recurring-transaction support, account reconciliation, and card-payment helpers for now; their product value and complexity need a separate review before removal.
+- Work is isolated on `refactor/product-simplification`; `main` remains unchanged. This is the first verified scope cut, not a claim that the full product audit is complete.
+- Verification: source-level reference review only; automated tests/build have not yet been run for this branch.
+
+
+## Product-area consolidation — 2026-12-11
+
+- Replaced the 13-item primary navigation with six product areas: Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis. Existing account, asset, exchange-rate, budget, allocation, goal, growth, obligation, debt, recurring, and statistics capabilities remain reachable within their relevant area rather than being deleted.
+- Grouped account, asset and exchange-rate screens into Wallet & Assets; budgets, allocation and capital goals into Planning; obligations, debts and recurring schedules into Payments.
+- Made the growth simulator a collapsed optional section within Planning instead of a top-level destination.
+- Extracted the sidebar/navigation shell and route grouping into `src/app/AppSidebar.tsx`. `App.tsx` remains large and still owns business workflows; further extraction is explicitly unfinished.
+- Important limitation: grouping the screens does not yet unify the underlying account/asset ledger. `AssetHolding.accountId` remains informational and consolidated net worth still aggregates account balances and holdings independently. No data-model change is claimed in this checkpoint.
+- Verification: source edits and route-reference inspection only. Automated typecheck, tests, production build, and device verification have not yet been run.
+
+
+## Product simplification — wallet, payments and app decomposition — 2026-12-11
+
+- Added XAU as a supported account currency so a bank gram-gold account can be recorded as an account balance rather than duplicated as a separate asset holding. Added XAU to the manual exchange-rate editor so the balance can be converted for TRY net-worth reporting when a rate is recorded.
+- Added an explicit Assets-page note distinguishing bank-held currency/gold accounts from separately held physical gold, crypto, equities and funds.
+- Collapsed manual exchange-rate maintenance, recurring payment templates, and income-allocation rules into optional sections within their respective product areas to reduce first-screen clutter.
+- Extracted backup export/restore and local data-audit state/actions into `src/app/useBackupManager.ts`; extracted sidebar navigation into `src/app/AppSidebar.tsx`.
+- Payment and wallet capabilities are now grouped in the same product destinations, but their domain records are not yet unified. In particular, `AssetHolding.accountId` remains informational; the net-worth calculation still treats holdings and account balances as independent contributions. This is explicitly open work, not a completed accounting fix.
+- Verification: source-level inspection only. Automated typecheck, tests, production build, and device checks have not been run in this environment.
+
+
+## XAU account / custody guard — 2026-12-11
+
+- Clarified `AssetHolding.accountId` as a custody-account reference: the linked account represents available cash, while the holding represents a separately valued instrument.
+- Excluded XAU-denominated balance accounts from the custody-account picker for standalone holdings. Bank gram-gold accounts are recorded directly as XAU account balances; physical gold and other standalone instruments remain holdings.
+- Added a consolidated-net-worth regression test proving an XAU bank account converts to TRY through a recorded XAU/TRY rate.
+- Verification: GitHub Actions succeeded on commit `2c56782f49830b16a5e122fefeec44208441aa10`: `npm install`, `npm test` (56 files / 362 tests), and `npm run build`. No device check has been performed.
+
+
+## Transaction-tool separation — 2026-12-11
+
+- Split CSV statement import and recurring/subscription detection into two independent, collapsed tools instead of presenting them as one combined utilities drawer.
+- Moved category creation, editing, merging and archiving from the transaction history tools into Settings. Transaction history retains only transaction-specific bulk categorization and retroactive-rule actions.
+- This keeps category taxonomy management in one predictable settings location while preserving quick categorization where it is needed during transaction review.
+- Verification: GitHub Actions passed on the implementation commit: `npm install`, `npm test`, and `npm run build`. No device verification has been performed.
+
+
+## Product simplification and ledger integration — 2026-12-11
+
+- Added a single chronological Payments timeline covering manual obligations, saved card statement dues, estimated card dues, installment due portions, debt maturities and repayments, and recurring expense forecasts. Detailed statement/installment reconciliation remains available in a collapsed secondary section.
+- Added duplicate-forecast suppression when a recurring occurrence is already represented by either a pending or paid manual obligation.
+- Enforced custody-account rules for portfolio holdings: custody accounts must be active and non-credit; XAU balance accounts cannot be linked as custody accounts. Added repository validation, backup-restore validation, data-audit detection, and regression tests.
+- Connected the existing atomic asset-trade repository to the Wallet & Assets UI. Users can record buys/sells, execution quantity/price, cash account, date, and separate fees. Principal changes account cash but remains excluded from realized income/expense; fee rows remain recognized expenses.
+- Added full-sale closure: a zero-quantity closing valuation is persisted and the holding is soft-deleted at the trade's effective date, preserving historical net-worth treatment. Manual valuations and initial holdings still require positive quantities.
+- Allowed a trade valuation to use the selected settlement account's currency even when the previous market valuation used another currency; the execution price is entered manually in the settlement currency.
+- Centralized income-triggered and manual allocation transfer creation in one domain service. Planning responsibilities were audited: budgets, capital goals, allocation, and hypothetical growth simulation are distinct workflows; no safe feature deletion was identified.
+- Extracted transaction entry/edit, payment, account, category, budget, and capital-goal workflows from `App.tsx) into focused action hooks. Earlier navigation and backup/audit extraction remains in place. The main component is smaller but still contains exchange-rate, debt, asset coordination, and other orchestration logic.
+- Updated ROADMAP and this changelog; the roadmap contains current checkbox state only.
+
+### Verification
+
+- GitHub Actions on code commit `2a3c9a7fd86540305389ff1ee946b0b3b62d0f2e`: **58 test files passed, 375 tests passed; production TypeScript/Vite build passed.**
+- Dependency vulnerability audit and repository-history secret scan passed.
+- No PWA/device verification has been performed yet; changes remain on the refactor branch pending merge.

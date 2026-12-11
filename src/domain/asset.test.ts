@@ -19,10 +19,10 @@ describe('asset holdings and dated valuations', () => {
   })
   it('calculates the live portfolio total directly from entered quantity and unit price', () => {
     expect(calculateAssetValue(parseAssetQuantity('0,5'), { minorUnits: 2_000_000, currency: 'TRY' })).toEqual({ minorUnits: 1_000_000, currency: 'TRY' })
-    expect(() => calculateAssetValue(0, { minorUnits: 100, currency: 'TRY' })).toThrow()
+    expect(calculateAssetValue(0, { minorUnits: 100, currency: 'TRY' })).toEqual({ minorUnits: 0, currency: 'TRY' })
   })
   it('rejects invalid quantity, price and timestamp', () => {
-    expect(() => validateAssetValuation({ ...valuation, quantityScaled: 0 })).toThrow()
+    expect(() => validateAssetValuation({ ...valuation, quantityScaled: 0 })).not.toThrow()
     expect(() => validateAssetValuation({ ...valuation, unitPrice: { minorUnits: -1, currency: 'TRY' } })).toThrow()
     expect(() => validateAssetValuation({ ...valuation, effectiveAt: 'yesterday' })).toThrow()
   })

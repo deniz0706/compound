@@ -13,7 +13,9 @@ import { type ExchangeRate } from '../../domain/exchange-rate'
 import { findApplicableRate } from '../../domain/consolidated-net-worth'
 import { ASSET_DISPLAY_CURRENCIES, convertAssetChartValue, convertAssetDisplayValue, sumAssetDisplayValues } from '../../domain/asset-display'
 import type { FinancialAccount } from '../../domain/account'
-import { formatMoney, type CurrencyCode } from '../../domain/money'
+import { formatMoney, parseMoneyInput, type CurrencyCode } from '../../domain/money'
+import { calculateAssetTradeAmounts, type AssetTradeSide } from '../../domain/asset-trade'
+import type { FinancialTransaction } from '../../domain/transaction'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
 import {
@@ -32,6 +34,7 @@ interface Props {
   onCreate: (holding: AssetHolding, valuation: AssetValuation) => Promise<void>
   onAddValuation: (valuation: AssetValuation) => Promise<void>
   onArchive: (id: string) => Promise<void>
+  onTrade: (principal: FinancialTransaction, fee: FinancialTransaction | undefined, valuation: AssetValuation) => Promise<void>
   /** Kept for compatibility with older App wiring. The panel now talks to the market providers itself. */
   onRefreshPrices?: () => Promise<number>
   onFetchMarketPrice?: (instrumentCode: string) => Promise<MarketPrice | null>
@@ -83,7 +86,7 @@ function formatMarketUnitPrice(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: value >= 1 ? 2 : 8 }).format(value)
 }
 
-export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onAddValuation, onArchive }: Props) {
+export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onAddValuation, onArchive, onTrade }: Props) {
   const [showAdd, setShowAdd] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | AssetKind>('all')
   const [accountFilter, setAccountFilter] = useState('all')
@@ -108,6 +111,15 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   const [uBusy, setUBusy] = useState(false)
   const [uFetching, setUFetching] = useState(false)
   const [uAutoPriceReady, setUAutoPriceReady] = useState(false)
+  const [tradeHoldingId, setTradeHoldingId] = useState('')
+  const [tradeSide, setTradeSide] = useState<AssetTradeSide>('buy')
+  const [tradeQuantity, setTradeQuantity] = useState('')
+  const [tradeUnitPrice, setTradeUnitPrice] = useState('')
+  const [tradeFees, setTradeFees] = useState('0')
+  const [tradeAccountId, setTradeAccountId] = useState('')
+  const [tradeDate, setTradeDate] = useState(localDateTimeString())
+  const [tradeBusy, setTradeBusy] = useState(false)
+
 
   const historyCache = useRef(new Map<string, { fetchedAt: number; points: MarketHistoryPoint[] }>())
   const latest = useRef({ holdings, valuations })
@@ -126,7 +138,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     const patch = patches[item.id]
     return patch && patch.updated_at > item.updated_at ? patch : item
   }), [holdings, patches])
-  const linkableAccounts = useMemo(() => accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit'), [accounts])
+  const linkableAccounts = useMemo(() => accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit' && account.openingBalance.currency !== 'XAU'), [accounts])
   const portfolio = useMemo(() => buildPortfolio(active, valuations, exchangeRates), [active, valuations, exchangeRates])
   useEffect(() => {
     try { localStorage.setItem('compound.assets.displayCurrency', displayCurrency) } catch { /* preference storage may be unavailable */ }
@@ -292,6 +304,88 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     }
   }
 
+
+  const beginTrade = (holding: AssetHolding, side: AssetTradeSide) => {
+    const valuation = latestValuation(holding.id, valuations)
+    if (!valuation) { setMessage('İşlem kaydetmeden önce varlığın başlangıç miktarını ve fiyatını gir.'); return }
+    const eligible = accounts.filter(account =>
+      account.deleted_at === null && account.archivedAt == null &&
+      account.type !== 'credit' && account.openingBalance.currency !== 'XAU' &&
+      (!holding.accountId || holding.accountId === account.id)
+    )
+    if (!eligible.length) { setMessage('Bu varlık için uygun bir nakit/banka hesabı bulunamadı.'); return }
+    const selected = eligible.find(account => account.id === holding.accountId) ?? eligible[0]
+    setTradeHoldingId(holding.id)
+    setTradeSide(side)
+    setTradeAccountId(selected.id)
+    setTradeQuantity('')
+    setTradeUnitPrice(valuation.unitPrice.currency === selected.openingBalance.currency
+      ? unitPriceToInput(valuation.unitPrice, valuation.unitPriceExtraDigits ?? 0) : '')
+    setTradeFees('0')
+    setTradeDate(localDateTimeString())
+    setMessage('')
+  }
+
+  const submitTrade = async (holding: AssetHolding, event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setMessage('')
+    setTradeBusy(true)
+    try {
+      const latest = latestValuation(holding.id, valuations)
+      if (!latest) throw new Error('İşlem için başlangıç değerlemesi bulunamadı.')
+      const account = accounts.find(item => item.id === tradeAccountId && item.deleted_at === null && item.archivedAt == null)
+      if (!account || account.type === 'credit' || account.openingBalance.currency === 'XAU') throw new Error('Etkin bir nakit veya banka hesabı seç.')
+      if (holding.accountId && holding.accountId !== account.id) throw new Error('Bu varlık başka bir hesaba bağlı; işlemi o hesap üzerinden kaydet.')
+      const quantityScaled = parseAssetQuantity(tradeQuantity)
+      if (tradeSide === 'sell' && quantityScaled > latest.quantityScaled) throw new Error('Satış miktarı mevcut miktarı aşamaz.')
+      const price = parseUnitPriceInput(tradeUnitPrice, account.openingBalance.currency)
+      const fees = parseMoneyInput(tradeFees || '0', account.openingBalance.currency)
+      const occurredAt = new Date(tradeDate).toISOString()
+      const amounts = calculateAssetTradeAmounts({
+        side: tradeSide, holdingId: holding.id, quantityScaled,
+        executionUnitPrice: price.unitPrice, unitPriceExtraDigits: price.extraDigits,
+        fees, occurredAt
+      })
+      const nextQuantity = tradeSide === 'buy'
+        ? latest.quantityScaled + quantityScaled
+        : latest.quantityScaled - quantityScaled
+      if (!Number.isSafeInteger(nextQuantity)) throw new RangeError('İşlem sonrası miktar güvenli sayı sınırını aşıyor.')
+      const tradeId = crypto.randomUUID()
+      const allocation = {
+        tradeId, holdingId: holding.id, side: tradeSide, quantityScaled,
+        grossMinorUnits: amounts.gross.minorUnits, feeMinorUnits: amounts.fees.minorUnits
+      }
+      const principal: FinancialTransaction = {
+        ...newRecordMetadata(), kind: tradeSide === 'buy' ? 'expense' : 'income',
+        amount: amounts.gross, title: holding.name + (tradeSide === 'buy' ? ' alış işlemi' : ' satış işlemi'),
+        categoryId: null, accountId: account.id, destinationAccountId: null,
+        occurredAt, note: 'Varlık işlemi anapara hareketi',
+        assetTradeAllocation: { ...allocation, role: 'principal' }
+      }
+      const fee: FinancialTransaction | undefined = amounts.fees.minorUnits > 0 ? {
+        ...newRecordMetadata(), kind: 'expense', amount: amounts.fees,
+        title: holding.name + ' işlem masrafı', categoryId: null,
+        accountId: account.id, destinationAccountId: null, occurredAt,
+        note: 'Varlık işlemi masrafı',
+        assetTradeAllocation: { ...allocation, role: 'fee' }
+      } : undefined
+      const nextValuation: AssetValuation = {
+        ...newRecordMetadata(), holdingId: holding.id, quantityScaled: nextQuantity,
+        unitPrice: price.unitPrice, unitPriceExtraDigits: price.extraDigits,
+        effectiveAt: occurredAt, sourceLabel: tradeSide === 'buy' ? 'Alış işlemi' : 'Satış işlemi'
+      }
+      await onTrade(principal, fee, nextValuation)
+      setTradeHoldingId('')
+      setMessage(tradeSide === 'buy' ? 'Alış kaydedildi; hesap bakiyesi ve portföy miktarı birlikte güncellendi.' : nextQuantity === 0
+        ? 'Son satış kaydedildi; varlık kapatıldı ve satış tutarı hesaba işlendi.'
+        : 'Satış kaydedildi; hesap bakiyesi ve portföy miktarı birlikte güncellendi.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Varlık işlemi kaydedilemedi.')
+    } finally {
+      setTradeBusy(false)
+    }
+  }
+
   const beginUpdate = (holding: AssetHolding) => {
     const valuation = latestValuation(holding.id, valuations)
     setUpdatingId(holding.id)
@@ -364,6 +458,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   const totalMoney = { minorUnits: portfolio.totalTryMinor, currency: 'TRY' }
 
   return <div className="assets-page">
+    <div className="budget-note">Banka döviz ve gram altın hesaplarını burada ayrıca varlık olarak ekleme. Bunları Cüzdan bölümündeki hesap olarak aç; böylece aynı birikimi iki kez saymazsın. Fiziksel altın, kripto, hisse ve fon gibi ayrı tuttuğun yatırımlar burada izlenir.</div>
     <div className="section-heading section-heading-top">
       <div><h2>Varlıklarım</h2><p>Neye sahip olduğunu ve bugün kaç para ettiğini tek yerden takip et.</p></div>
       <div className="asset-actions">
@@ -458,9 +553,30 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
             {history.map(item => <div className="asset-history-row" key={item.id}><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.effectiveAt))}</span><b>{formatMoney(calculateAssetValuationValue(item))}</b><small>{quantityLabel(item.quantityScaled, holding.unit)} × {formatUnitPrice(item.unitPrice, item.unitPriceExtraDigits ?? 0)}</small></div>)}
           </details>
           <div className="asset-actions">
+            <button className="secondary-button" onClick={() => beginTrade(holding, 'buy')}>Alış kaydet</button>
+            <button className="secondary-button" onClick={() => beginTrade(holding, 'sell')}>Satış kaydet</button>
             <button className="secondary-button" onClick={() => beginUpdate(holding)}><RefreshCw size={14}/> Miktar / fiyat güncelle</button>
             <button className="subtle-button" onClick={() => void onArchive(holding.id)}><Archive size={14}/> Arşivle</button>
           </div>
+          {tradeHoldingId === holding.id && <form className="entry-form" onSubmit={event => void submitTrade(holding, event)}>
+            <h3>{holding.name} · alış / satış</h3>
+            <p>İşlem anaparası ve masrafı ayrı defter hareketleri olarak kaydedilir. Tam satış varlığı kapatır. Birim fiyatı seçtiğin hesabın para biriminde gir.</p>
+            <div className="form-row">
+              <label>İşlem yönü<select value={tradeSide} onChange={event => setTradeSide(event.target.value as AssetTradeSide)}><option value="buy">Alış</option><option value="sell">Satış</option></select></label>
+              <label>Nakit / banka hesabı<select value={tradeAccountId} onChange={event => { setTradeAccountId(event.target.value); setTradeUnitPrice('') }} required>
+                {accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit' && account.openingBalance.currency !== 'XAU' && (!holding.accountId || holding.accountId === account.id)).map(account => <option key={account.id} value={account.id}>{account.name} · {account.openingBalance.currency}</option>)}
+              </select></label>
+            </div>
+            <div className="form-row">
+              <label>Miktar ({holding.unit})<input inputMode="decimal" value={tradeQuantity} onChange={event => setTradeQuantity(event.target.value)} placeholder="Örn. 0,25" required/><small>Mevcut: {quantityLabel(valuation?.quantityScaled ?? 0, holding.unit)}</small></label>
+              <label>Birim işlem fiyatı ({accounts.find(account => account.id === tradeAccountId)?.openingBalance.currency ?? '—'})<input inputMode="decimal" value={tradeUnitPrice} onChange={event => setTradeUnitPrice(event.target.value)} placeholder="İşlem fiyatı" required/></label>
+            </div>
+            <div className="form-row">
+              <label>Masraf / komisyon ({accounts.find(account => account.id === tradeAccountId)?.openingBalance.currency ?? '—'})<input inputMode="decimal" value={tradeFees} onChange={event => setTradeFees(event.target.value)}/></label>
+              <label>İşlem tarihi<input type="datetime-local" value={tradeDate} onChange={event => setTradeDate(event.target.value)} required/></label>
+            </div>
+            <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setTradeHoldingId('')}>Vazgeç</button><button className="primary-button" type="submit" disabled={tradeBusy}>{tradeBusy ? 'Kaydediliyor…' : 'İşlemi kaydet'}</button></div>
+          </form>}
           {updatingId === holding.id && <form className="entry-form" onSubmit={event => void submitUpdate(holding, event)}>
             <h3>Güncel miktar ve fiyat</h3>
             <p>Alım veya satımdan sonraki toplam miktarı ve birim fiyatı gir. Eski kayıtlar silinmez.</p>

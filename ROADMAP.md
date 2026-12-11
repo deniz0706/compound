@@ -1,5 +1,19 @@
 # COMPOUND — Roadmap
 
+
+## Product simplification
+- [x] Remove the fragile paste-in bank SMS parser and its UI; retain explicit transaction entry and CSV import.
+- [ ] Audit every remaining feature for user value, duplication, data-model complexity, and maintenance cost before deciding whether to keep, merge, redesign, or remove it.
+- [x] Consolidate primary navigation into Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis; keep existing capabilities accessible inside their relevant product area.
+- [x] Group accounts, portfolio and exchange-rate management in Wallet & Assets; group budgets, allocation, goals and optional growth simulation in Planning; group obligations, debt and recurring schedules in Payments.
+- [x] Support XAU-denominated bank gold accounts and manual XAU exchange-rate records; prevent standalone holdings from being linked to an XAU balance account.
+- [x] Extract the sidebar/navigation shell from the main App component.
+- [x] Separate CSV statement import and subscription detection into distinct optional transaction tools; move category creation/merge/archive to Settings.
+- [ ] Continue decomposing App.tsx business state and workflows into focused hooks/controllers; sidebar/navigation, backup/audit, transaction entry/edit, payment, account, category, budget, and capital-goal workflows have been extracted into focused hooks/services; the main orchestrator still owns remaining exchange-rate, debt, asset and coordination logic.
+- [ ] Rework the account/asset/transaction model so balances and portfolio values are represented once. XAU accounts are treated as balances; XAU custody links are blocked in repositories, backup restore, and data audit. The trade ledger repository exists but is not wired into the Assets UI; manual holdings can still duplicate an account balance when entered as separate unlinked records, so the canonical investment ledger/UI and explicit duplicate review remain open.
+- [x] Unify payment obligations, saved and estimated card dues, installment portions, debt maturities/repayments, and recurring expense forecasts in one date-sorted Payments timeline while retaining their distinct source records and reconciliation tools.
+- [x] Audit planning responsibilities: budgets track realized category spending, capital goals track balances/targets, allocation distributes money, and growth simulation is hypothetical. Income-triggered and manual allocation remain distinct entry contexts but now share one transfer-execution service; no separate goal/budget workflow was found safe to remove.
+
 **Status:** Initial plan; scope may change after technical validation.
 
 ## Phase 0 — Foundation

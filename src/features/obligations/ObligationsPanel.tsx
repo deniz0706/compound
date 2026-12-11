@@ -80,6 +80,7 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
       <div className="form-actions"><button type="button" className="secondary-button" onClick={onCloseForm}>Vazgeç</button><button className="primary-button" type="submit">Ödemeyi kaydet</button></div>
     </form>}
 
+    <details className="advanced-planning-section"><summary>Ekstre ve taksit mutabakatı <span>Detaylı kaynak kayıtları</span></summary>
     {cardStatementDues.length > 0 && <>
       <div className="section-heading"><div><h2>Kredi kartı ekstre ödemeleri</h2><p>Bankanın bildirdiği gerçek asgari tutarlar ve kalan ödemeler.</p></div></div>
       <div className="budget-note">Bunlar kaydettiğin banka ekstrelerinden hesaplanır. Eşleştirdiğin kart geri ödemeleri asgari tutardan düşülür. Bu satırlar bilgilendirme amaçlıdır; ayrıca yükümlülük veya bakiye rezervi oluşturmaz.</div>
@@ -134,6 +135,7 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
         <button className="delete-button" onClick={() => onUpdateInstallment(transaction, index, part.status === 'paid' ? 'pending' : 'paid')} aria-label={part.status === 'paid' ? 'Bekliyor işaretle' : 'Ödendi işaretle'} title={part.status === 'paid' ? 'Bekliyor' : 'Ödendi'}>{part.status === 'paid' ? '↶' : '✓'}</button>
       </article>)}</div>
     </>}
+    </details>
     {obligations.length ? <div className="panel-card obligation-list">{obligations.map(item => <article className="obligation-row" key={item.id}>
       <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(item.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(item.dueOn + 'T12:00:00'))}</small></div>
       <div className="obligation-info"><b>{item.title}</b><span>{item.status === 'pending' ? 'Bekliyor' : item.status === 'paid' ? 'Ödendi' : 'İptal edildi'} · {item.dueOn}</span></div>

@@ -1,26 +1,24 @@
-import { useEffect, useState, useRef, useMemo, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, useMemo, type FormEvent } from 'react'
+import { AppSidebar, nav, type Tab } from './AppSidebar'
+import { useBackupManager } from './useBackupManager'
 import { Capacitor } from '@capacitor/core'
-import { Directory, Filesystem } from '@capacitor/filesystem'
-import { Share } from '@capacitor/share'
 import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from '../domain/categorization'
-import { ArrowLeftRight, Bell, ChevronRight, CircleHelp, CreditCard, LayoutDashboard, Plus, Settings2, Wallet, X, Percent, Target, Repeat, TrendingUp, Menu, Coins, PieChart, Landmark, Gem } from 'lucide-react'
+import { Bell, ChevronRight, CircleHelp, Plus, X, Menu } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
-import { type FinancialAccount, type AccountType } from '../domain/account'
+import type { AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
 import type { RecurringTransaction } from '../domain/recurring-transaction'
-import { createInstallmentPlan } from '../domain/installment-plan'
-import type { CategoryBudget } from '../domain/budget'
-import { type CapitalGoal, type CapitalGoalKind } from '../domain/capital-goal'
-import { calculateIncomeAllocation, type AllocationRule } from '../domain/allocation'
-import { SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
+import type { CapitalGoalKind } from '../domain/capital-goal'
+import type { AllocationRule } from '../domain/allocation'
+import { buildAllocationTransfers } from '../domain/allocation-execution'
+import { SYSTEM_CATEGORIES, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
 import { buildFinancialInsights } from '../domain/financial-insights'
 import { paginate } from '../domain/transaction-filters'
 import { useLocalReminders } from '../features/notifications/useLocalReminders'
-import type { FinancialObligation } from '../domain/obligation'
 import type { FinancialDebt, DebtRepayment } from '../domain/debt'
 import type { AssetHolding, AssetValuation } from '../domain/asset'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
@@ -39,15 +37,18 @@ import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capit
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
-import { getInstallmentPaidMinorUnits } from '../domain/installment-plan'
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
 import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, fetchMetalMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from '../infrastructure/market-price-provider'
-import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
-import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
-import { getQuickExpenseAccountId, getQuickExpenseTitle } from '../features/transactions/quick-expense'
+import { useTransactionEntryActions } from '../features/transactions/useTransactionEntryActions'
+import { usePaymentActions } from '../features/payments/usePaymentActions'
+import { useCapitalGoalActions } from '../features/goals/useCapitalGoalActions'
+import { useBudgetActions } from '../features/budgets/useBudgetActions'
+import { useCategoryManagementActions } from '../features/categories/useCategoryManagementActions'
+import { useAccountActions } from '../features/accounts/useAccountActions'
+import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
@@ -58,31 +59,14 @@ import { CapitalGoalsPanel } from '../features/goals/CapitalGoalsPanel'
 import { SettingsPanel } from '../features/settings/SettingsPanel'
 import { BudgetPanel } from '../features/budgets/BudgetPanel'
 import { ObligationsPanel } from '../features/obligations/ObligationsPanel'
+import { PaymentTimeline } from '../features/payments/PaymentTimeline'
 import { DebtsPanel } from '../features/debts/DebtsPanel'
 import { AssetsPanel } from '../features/assets/AssetsPanel'
 import { AllocationPanel } from '../features/allocation/AllocationPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 import { IncomeAllocationPrompt } from '../features/allocation/IncomeAllocationPrompt'
 
-type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'debts' | 'assets' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
-
-const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
-  { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight },
-  { id: 'statistics', label: 'İstatistikler', icon: PieChart },
-  { id: 'accounts', label: 'Hesaplar', icon: Wallet },
-  { id: 'exchange', label: 'Döviz & Kurlar', icon: Coins },
-  { id: 'budgets', label: 'Bütçe', icon: CreditCard },
-  { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
-  { id: 'debts', label: 'Borçlar & Alacaklar', icon: Landmark },
-  { id: 'assets', label: 'Varlıklar', icon: Gem },
-  { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
-  { id: 'allocation', label: 'Para dağılımı', icon: Percent },
-  { id: 'goals', label: 'Sermaye hedefleri', icon: Target },
-  { id: 'growth', label: 'Büyüme simülatörü', icon: TrendingUp }
-]
-
 
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
@@ -100,6 +84,8 @@ const installmentReconciliationRepo = new IndexedDbInstallmentReconciliationRepo
 function App() {
   const { categories: customCategories, reloadCategories, saveCategory: persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
   const [tab, setTab] = useState<Tab>('overview')
+  const activeNavSection = nav.find(item => item.routes.includes(tab))
+  const activeRoutes = activeNavSection?.routes ?? [tab]
   const [selectedDashboardAccountId, setSelectedDashboardAccountId] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [growthInitial, setGrowthInitial] = useState('100.000')
@@ -188,124 +174,12 @@ function App() {
   const [installmentCount, setInstallmentCount] = useState('3')
   const [installmentFirstDueOn, setInstallmentFirstDueOn] = useState(localDateString())
   const [error, setError] = useState('')
-  const [backupBusy, setBackupBusy] = useState(false)
-  const [auditBusy, setAuditBusy] = useState(false)
-  const [auditReport, setAuditReport] = useState<DataAuditReport | null>(null)
-  const [backupMessage, setBackupMessage] = useState('')
-  const [pendingBackup, setPendingBackup] = useState<CompoundBackup | null>(null)
-  const [backupFileName, setBackupFileName] = useState('')
-  const backupInputRef = useRef<HTMLInputElement>(null)
 
-
-
-  async function runDataAudit() {
-    setAuditBusy(true)
-    try {
-      setAuditReport(await auditLocalData())
-    } catch (cause) {
-      setBackupMessage(cause instanceof Error ? cause.message : 'Veri denetimi tamamlanamadı.')
-    } finally {
-      setAuditBusy(false)
-    }
-  }
-
-  async function downloadBackup() {
-    setBackupBusy(true)
-    setBackupMessage('')
-    try {
-      const backup = await createCompoundBackup()
-      const fileName = 'compound-yedek-' + localDateString() + '.json'
-      const json = JSON.stringify(backup, null, 2)
-      if (Capacitor.isNativePlatform()) {
-        const bytes = new TextEncoder().encode(json)
-        let binary = ''
-        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
-        }
-        await Filesystem.writeFile({
-          path: fileName,
-          data: btoa(binary),
-          directory: Directory.Cache,
-        })
-        const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache })
-        await Share.share({
-          title: 'COMPOUND yedeği',
-          text: 'JSON yedeğini Dosyalar uygulamasına veya güvenli bir konuma kaydet.',
-          files: [uri],
-          dialogTitle: 'COMPOUND yedeğini kaydet',
-        })
-        setBackupMessage('Android paylaşım ekranı açıldı. Dosyalar veya Drive seçerek JSON yedeğini kaydedebilirsin.')
-      } else {
-        const file = new File([json], fileName, { type: 'application/json' })
-        if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: 'COMPOUND yedeği',
-            text: 'Yedek dosyasını Dosyalar uygulamasına veya güvenli bir konuma kaydet.'
-          })
-          setBackupMessage('Paylaşım ekranı açıldı. Dosyalar veya Drive seçerek JSON yedeğini kaydedebilirsin.')
-        } else {
-          const blob = new Blob([json], { type: 'application/json' })
-          const url = URL.createObjectURL(blob)
-          const link = document.createElement('a')
-          link.href = url
-          link.download = fileName
-          link.style.display = 'none'
-          document.body.appendChild(link)
-          link.click()
-          link.remove()
-          window.setTimeout(() => URL.revokeObjectURL(url), 3000)
-          setBackupMessage('İndirme başlatıldı. Dosyayı tarayıcının İndirilenler bölümünde bulabilirsin.')
-        }
-      }
-    } catch (cause) {
-      if (cause instanceof Error && cause.name === 'AbortError') {
-        setBackupMessage('Paylaşım iptal edildi; yedek verilerin değiştirilmedi.')
-      } else {
-        setBackupMessage(cause instanceof Error ? cause.message : 'Yedek oluşturulamadı.')
-      }
-    } finally { setBackupBusy(false) }
-  }
-
-  async function inspectBackup(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    setPendingBackup(null)
-    setBackupFileName('')
-    setBackupMessage('')
-    if (!file) return
-    setBackupBusy(true)
-    try {
-      const parsed: unknown = JSON.parse(await file.text())
-      const validated = validateCompoundBackup(parsed)
-      setPendingBackup(validated)
-      setBackupFileName(file.name)
-      const count = Object.values(validated.data).reduce((sum, rows) => sum + rows.length, 0)
-      setBackupMessage('Yedek doğrulandı · ' + count + ' kayıt · ' + new Date(validated.exportedAt).toLocaleString('tr-TR'))
-    } catch (cause) {
-      setBackupMessage(cause instanceof Error ? cause.message : 'Yedek dosyası okunamadı.')
-    } finally {
-      setBackupBusy(false)
-      event.target.value = ''
-    }
-  }
-
-  async function applyBackup(mode: 'merge' | 'replace') {
-    if (!pendingBackup) return
-    if (mode === 'replace' && !window.confirm('Mevcut tüm yerel finans verilerin silinip yedekteki verilerle değiştirilecek. Bu işlem geri alınamaz. Devam etmek istiyor musun?')) return
-    setBackupBusy(true)
-    setBackupMessage('')
-    try {
-      const result = await restoreCompoundBackup(pendingBackup, mode)
-      setPendingBackup(null)
-      setBackupFileName('')
-      setBackupMessage(result.imported + ' kayıt başarıyla geri yüklendi.')
-      await reload()
-    } catch (cause) {
-      setBackupMessage(cause instanceof Error ? cause.message : 'Yedek geri yüklenemedi.')
-    } finally { setBackupBusy(false) }
-  }
 
   const { accounts, exchangeRates, transactions, debts, assetHoldings, assetValuations, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
+
+  const backup = useBackupManager(reload)
+  const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
 
   const recurring = useRecurringTransactions({ accounts, recurringItems, loading, reload, setError })
 
@@ -361,6 +235,22 @@ function App() {
   } catch { /* Incomplete amount input does not block title-based rules. */ }
   const ruleSuggestion = entryKind === 'transfer' ? null : matchCategoryRule(entryTitle, { kind: entryKind, accountId: entryAccount, amountMinorUnits: entryAmountMinorUnits }, categoryRules)
   const categorySuggestion = ruleSuggestion ?? (entryKind === 'transfer' ? null : suggestCategory(entryTitle, { kind: entryKind, accountId: entryAccount }, learnedCategoryMap))
+  const { saveTransaction, editTransaction } = useTransactionEntryActions({
+    accounts, transactions, categories: customCategories, categoryRules, ruleSuggestion,
+    entryKind, entryAmount, entryTitle, entryAccount, entryDestination, entryCategory, entryTags,
+    entrySplitEnabled, entrySplitCategory, entrySplitAmount, entryDate, installmentEnabled,
+    installmentCount, installmentFirstDueOn, editingTransactionId, quickAddMode, savingTransaction,
+    setSavingTransaction, setError, setEntryKind, setEntryAmount, setEntryTitle, setEntryAccount,
+    setEntryDestination, setEntryCategory, setEntryTags, setEntrySplitEnabled, setEntrySplitCategory,
+    setEntrySplitAmount, setEntryDate, setInstallmentEnabled, setInstallmentCount,
+    setInstallmentFirstDueOn, setEditingTransactionId, setQuickAddMode, setShowTransactionForm,
+    setShowAccountForm, setTab,
+    persistTransaction: item => transactionRepo.save(item),
+    persistCategoryRule: rule => categoryRuleRepo.save(rule),
+    onIncomeCreated: (transaction, accountId) => { setIncomeAllocationPrompt(transaction); setAllocationSourceAccount(accountId) },
+    reload
+  })
+
   useEffect(() => {
     if (ruleSuggestion && !entryCategory && !editingTransactionId) setEntryCategory(ruleSuggestion.categoryId)
   }, [ruleSuggestion?.categoryId, entryCategory, editingTransactionId])
@@ -419,157 +309,6 @@ function App() {
     }
   }
 
-  async function saveAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const openingBalance = parseMoneyInput(accountOpening, accountCurrency)
-      if (openingBalance.minorUnits < 0) throw new Error('Açılış bakiyesi negatif olamaz.')
-      const account: FinancialAccount = {
-        ...newRecordMetadata(),
-        name: accountName.trim(),
-        type: accountType,
-        openingBalance,
-        institution: null,
-        ...(accountType === 'credit' ? { statementClosingDay: Number(cardClosingDay), paymentDueDay: Number(cardDueDay), minimumPaymentPercent: Number(cardMinimumPercent) } : {})
-      }
-      await accountRepo.save(account)
-      setAccountName('')
-      setAccountOpening('0')
-      setShowAccountForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Hesap kaydedilemedi.')
-    }
-  }
-
-  async function saveCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const name = categoryName.trim()
-      const existing = customCategories.find(item => item.id === editingCategoryId)
-      const now = new Date()
-      const category: FinancialCategory = {
-        ...(existing ?? newRecordMetadata(now)),
-        name,
-        kind: categoryKind,
-        parentId: categoryParentId || null,
-        color: categoryColor,
-        icon: categoryIcon,
-        sortOrder: existing?.sortOrder ?? customCategories.filter(item => item.kind === categoryKind).length + 1,
-        archivedAt: null,
-        isSystem: existing?.isSystem ?? false,
-        updated_at: now.toISOString(),
-        deleted_at: null
-      }
-      await persistCategory(category)
-      setCategoryParentId('')
-      setCategoryColor('#9299A3')
-      setCategoryIcon('shapes')
-      setCategoryName('')
-      setEditingCategoryId(null)
-      setShowCategoryForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Kategori kaydedilemedi.')
-    }
-  }
-
-  async function deleteCategory(id: string) {
-    try { await archiveCategoryRecord(id); await reload() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategori arşivlenemedi.') }
-  }
-
-  function editCategory(category: FinancialCategory) {
-    setEditingCategoryId(category.id)
-    setCategoryName(category.name)
-    setCategoryKind(category.kind)
-    setCategoryParentId(category.parentId ?? '')
-    setCategoryColor(category.color)
-    setCategoryIcon(category.icon)
-    setShowCategoryForm(true)
-  }
-
-  function toggleCategoryForm() {
-    if (showCategoryForm) {
-      setShowCategoryForm(false)
-      setEditingCategoryId(null)
-      setCategoryName('')
-      setCategoryParentId('')
-      setCategoryColor('#9299A3')
-      setCategoryIcon('shapes')
-      return
-    }
-    setEditingCategoryId(null)
-    setCategoryName('')
-    setCategoryParentId('')
-    setCategoryColor('#9299A3')
-    setCategoryIcon('shapes')
-    setCategoryKind('expense')
-    setShowCategoryForm(true)
-  }
-
-  async function mergeCategory(id: string) {
-    const source = customCategories.find(item => item.id === id)
-    if (!source || source.isSystem) return
-    const targetName = window.prompt('Birleştirilecek hedef kategori adını yaz')
-    if (!targetName) return
-    const target = customCategories.find(item => item.kind === source.kind && item.id !== id && item.archivedAt === null && item.name.toLocaleLowerCase('tr-TR') === targetName.trim().toLocaleLowerCase('tr-TR'))
-    if (!target) { setError('Aynı türde aktif hedef kategori bulunamadı.'); return }
-    if (!window.confirm(source.name + ' kategorisindeki tüm kayıtlar ' + target.name + ' kategorisine taşınacak. Devam edilsin mi?')) return
-    try { await mergeCategories(id, target.id); await reload() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategoriler birleştirilemedi.') }
-  }
-
-
-
-  function editCapitalGoal(goal: CapitalGoal) {
-    setEditingGoalId(goal.id)
-    setGoalName(goal.name)
-    setGoalKind(goal.kind)
-    setGoalTarget(formatMoney(goal.target).replace(/[^0-9,.]/g, '').trim())
-    setGoalAccountId(goal.accountId)
-    setGoalTargetDate(goal.targetDate ?? '')
-    setShowGoalForm(true)
-  }
-
-  async function saveCapitalGoal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const account = accounts.find(item => item.id === goalAccountId)
-      if (!account) throw new Error('Önce bir hedef hesabı seç.')
-      const existing = capitalGoals.find(item => item.id === editingGoalId)
-      const now = new Date()
-      const goal: CapitalGoal = {
-        ...(existing ?? newRecordMetadata(now)),
-        name: goalName.trim(),
-        kind: goalKind,
-        target: parseMoneyInput(goalTarget, account.openingBalance.currency),
-        accountId: account.id,
-        targetDate: goalTargetDate || null,
-        updated_at: now.toISOString(),
-        deleted_at: null
-      }
-      await capitalGoalRepo.save(goal, accounts)
-      setShowGoalForm(false)
-      setEditingGoalId(null)
-      setGoalName('')
-      setGoalTarget('')
-      setGoalTargetDate('')
-      setGoalAccountId('')
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Sermaye hedefi kaydedilemedi.')
-    }
-  }
-
-  async function deleteCapitalGoal(id: string) {
-    await capitalGoalRepo.softDelete(id)
-    await reload()
-  }
-
   async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -593,25 +332,26 @@ function App() {
     const income = incomeAllocationPrompt
     if (!income) return
     try {
-      const due = obligations.filter(item => item.status === 'pending' && item.deleted_at === null && item.amount.currency === income.amount.currency && item.dueOn >= localDateString() && item.dueOn.slice(0, 7) === localMonthKey())
-      const split = calculateIncomeAllocation(income.amount, due.map(item => item.amount), allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 })
-      const source = accounts.find(item => item.id === income.accountId && item.type !== 'credit')
+      const todayKey = localDateString()
+      const due = obligations
+        .filter(item => item.status === 'pending' && item.deleted_at === null &&
+          item.amount.currency === income.amount.currency && item.dueOn >= todayKey &&
+          item.dueOn.slice(0, 7) === localMonthKey())
+        .map(item => item.amount)
+      const source = accounts.find(item => item.id === income.accountId)
       if (!source) throw new Error('Gelirin kaydedildiği kaynak hesap artık kullanılamıyor.')
-      const transfers: FinancialTransaction[] = []
-      if (split.emergency.minorUnits > 0) {
-        const goal = capitalGoals.find(item => item.id === allocationEmergencyGoal && item.kind === 'emergency')
-        const destination = goal ? accounts.find(item => item.id === goal.accountId && item.type !== 'credit' && item.openingBalance.currency === income.amount.currency) : undefined
-        if (!destination) throw new Error('Acil durum payı için geçerli bir hedef hesap seç.')
-        transfers.push({ ...newRecordMetadata(), kind: 'transfer', amount: split.emergency, title: 'Gelir dağılımı · Acil durum', categoryId: null, accountId: source.id, destinationAccountId: destination.id, occurredAt: localDateNoonIso(localDateString()), note: 'Gelir sonrası dağılım önerisi kullanıcı onayıyla uygulandı.' })
-      }
-      if (split.investment.minorUnits > 0) {
-        const goal = capitalGoals.find(item => item.id === allocationInvestmentGoal && item.kind === 'investment')
-        const destination = goal ? accounts.find(item => item.id === goal.accountId && item.type !== 'credit' && item.openingBalance.currency === income.amount.currency) : undefined
-        if (!destination) throw new Error('Yatırım payı için geçerli bir hedef hesap seç.')
-        transfers.push({ ...newRecordMetadata(), kind: 'transfer', amount: split.investment, title: 'Gelir dağılımı · Yatırım', categoryId: null, accountId: source.id, destinationAccountId: destination.id, occurredAt: localDateNoonIso(localDateString()), note: 'Gelir sonrası dağılım önerisi kullanıcı onayıyla uygulandı.' })
-      }
-      if (transfers.some(item => item.destinationAccountId === source.id)) throw new Error('Kaynak hesap hedef hesapla aynı olamaz.')
-      if (transfers.length) await transactionRepo.saveTransfers(transfers)
+      const result = buildAllocationTransfers({
+        amount: income.amount,
+        obligations: due,
+        rule: allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 },
+        sourceAccount: source,
+        emergencyGoal: capitalGoals.find(item => item.id === allocationEmergencyGoal),
+        investmentGoal: capitalGoals.find(item => item.id === allocationInvestmentGoal),
+        accounts,
+        occurredAt: localDateNoonIso(todayKey),
+        note: 'Gelir sonrası dağılım önerisi kullanıcı onayıyla uygulandı.'
+      })
+      if (result.transfers.length) await transactionRepo.saveTransfers(result.transfers)
       setIncomeAllocationPrompt(null)
       await reload()
     } catch (cause) {
@@ -625,115 +365,25 @@ function App() {
     try {
       const amount = parseMoneyInput(allocationAmount, 'TRY')
       if (amount.minorUnits <= 0) throw new Error('Dağıtılacak tutar sıfırdan büyük olmalı.')
-      const source = accounts.find(item => item.id === allocationSourceAccount && item.deleted_at === null)
-      if (!source || source.type === 'credit' || source.openingBalance.currency !== 'TRY') throw new Error('Geçerli bir TRY kaynak hesabı seç.')
-      const emergencyGoal = capitalGoals.find(item => item.id === allocationEmergencyGoal && item.kind === 'emergency')
-      const investmentGoal = capitalGoals.find(item => item.id === allocationInvestmentGoal && item.kind === 'investment')
-      const rule = allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 }
-      const split = calculateIncomeAllocation(amount, [], rule)
-      const now = new Date()
-      const transfers: FinancialTransaction[] = []
-      if (split.emergency.minorUnits > 0) {
-        if (!emergencyGoal) throw new Error('Acil durum payı için önce bir acil durum sermaye hedefi ve bağlı hesap oluştur.')
-        const destination = accounts.find(item => item.id === emergencyGoal.accountId && item.deleted_at === null)
-        if (!destination || destination.type === 'credit' || destination.openingBalance.currency !== 'TRY') throw new Error('Acil durum hedefinin TRY hesabı geçerli değil.')
-        transfers.push({
-          ...newRecordMetadata(now), kind: 'transfer', amount: split.emergency, title: 'Acil durum rezervi aktarımı',
-          categoryId: null, accountId: source.id, destinationAccountId: destination.id,
-          occurredAt: now.toISOString(), note: 'Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.'
-        })
-      }
-      if (split.investment.minorUnits > 0) {
-        if (!investmentGoal) throw new Error('Yatırım payı için önce bir yatırım sermayesi hedefi ve bağlı hesap oluştur.')
-        const destination = accounts.find(item => item.id === investmentGoal.accountId && item.deleted_at === null)
-        if (!destination || destination.type === 'credit' || destination.openingBalance.currency !== 'TRY') throw new Error('Yatırım hedefinin TRY hesabı geçerli değil.')
-        transfers.push({
-          ...newRecordMetadata(now), kind: 'transfer', amount: split.investment, title: 'Yatırım sermayesi aktarımı',
-          categoryId: null, accountId: source.id, destinationAccountId: destination.id,
-          occurredAt: now.toISOString(), note: 'Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.'
-        })
-      }
-      if (transfers.some(item => item.destinationAccountId === source.id)) throw new Error('Kaynak hesap hedef hesabıyla aynı olamaz.')
-      if (transfers.length === 0) throw new Error('Acil durum ve yatırım yüzdeleri sıfır; aktarılacak hedef payı yok.')
-      await transactionRepo.saveTransfers(transfers)
+      const source = accounts.find(item => item.id === allocationSourceAccount)
+      if (!source) throw new Error('Geçerli bir kaynak hesabı seç.')
+      const result = buildAllocationTransfers({
+        amount,
+        rule: allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 },
+        sourceAccount: source,
+        emergencyGoal: capitalGoals.find(item => item.id === allocationEmergencyGoal),
+        investmentGoal: capitalGoals.find(item => item.id === allocationInvestmentGoal),
+        accounts,
+        occurredAt: new Date().toISOString(),
+        note: 'Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.'
+      })
+      if (!result.transfers.length) throw new Error('Acil durum ve yatırım yüzdeleri sıfır; aktarılacak hedef payı yok.')
+      await transactionRepo.saveTransfers(result.transfers)
       setAllocationAmount('')
       await reload()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Dağıtım transferleri oluşturulamadı.')
     }
-  }
-
-  async function saveBudget(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const parsed = parseMoneyInput(budgetAmount, 'TRY')
-      if (parsed.minorUnits <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
-      const now = new Date()
-      const startsOn = localMonthKey(now) + '-01'
-      const editing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
-      const duplicate = budgets.find(item => item.startsOn.slice(0, 7) === monthPrefix && item.categoryId === budgetCategory && item.id !== editingBudgetId)
-      if (duplicate && editing) throw new Error('Bu kategori için zaten bir bütçe var. Önce mevcut bütçeyi düzenle.')
-      const existing = editing ?? duplicate
-      const budget: CategoryBudget = {
-        ...(existing ? { ...existing, updated_at: now.toISOString() } : newRecordMetadata(now)),
-        categoryId: budgetCategory,
-        amount: parsed,
-        period: 'monthly',
-        startsOn,
-        includeDescendants: budgetIncludeDescendants
-      }
-      await budgetRepo.save(budget)
-      setBudgetAmount('')
-      setBudgetIncludeDescendants(false)
-      setEditingBudgetId(null)
-      setShowBudgetForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Bütçe kaydedilemedi.')
-    }
-  }
-
-  function editBudget(budget: CategoryBudget) {
-    setEditingBudgetId(budget.id)
-    setBudgetCategory(budget.categoryId)
-    setBudgetIncludeDescendants(Boolean(budget.includeDescendants))
-    setBudgetAmount(String(budget.amount.minorUnits / 100).replace('.', ','))
-    setShowBudgetForm(true)
-    setError('')
-  }
-
-  async function deleteBudget(id: string) {
-    await budgetRepo.softDelete(id)
-    await reload()
-  }
-
-  async function saveObligation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const parsed = parseMoneyInput(obligationAmount, obligationCurrency)
-      if (parsed.minorUnits <= 0) throw new Error('Ödeme tutarı sıfırdan büyük olmalı.')
-      const obligation: FinancialObligation = { ...newRecordMetadata(), title: obligationTitle.trim(), amount: parsed, dueOn: obligationDueOn, accountId: obligationAccount || null, status: 'pending', note: null }
-      await obligationRepo.save(obligation)
-      setObligationTitle('')
-      setObligationAmount('')
-      setObligationAccount('')
-      setShowObligationForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Ödeme kaydedilemedi.')
-    }
-  }
-
-  async function updateObligationStatus(item: FinancialObligation, status: FinancialObligation['status']) {
-    await obligationRepo.save({ ...item, status, updated_at: new Date().toISOString() })
-    await reload()
-  }
-
-  async function deleteObligation(id: string) {
-    await obligationRepo.softDelete(id)
-    await reload()
   }
 
   async function saveCategoryAutomationRule() {
@@ -766,142 +416,59 @@ function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Toplu kategorilendirme başarısız.') }
   }
 
-  async function saveTransaction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (savingTransaction) return
-    setSavingTransaction(true)
-    setError('')
-    try {
-      const selected = accounts.find(account => account.id === entryAccount)
-      if (!selected) throw new Error('Önce bir hesap seçmelisin.')
-      const parsed = parseMoneyInput(entryAmount, selected.openingBalance.currency)
-      if (parsed.minorUnits <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
-      const destination = entryKind === 'transfer' ? accounts.find(account => account.id === entryDestination) : null
-      if (entryKind === 'transfer' && (!destination || destination.id === selected.id)) throw new Error('Farklı bir hedef hesap seçmelisin.')
-      if (destination && destination.openingBalance.currency !== selected.openingBalance.currency) throw new Error('Şimdilik transferlerde iki hesap da aynı para biriminde olmalı.')
-      const existing = editingTransactionId ? transactions.find(item => item.id === editingTransactionId) : undefined
-      const tags=[...new Set(entryTags.split(',').map(tag=>tag.trim()).filter(Boolean))].slice(0,20)
-      let splits: FinancialTransaction['splits']
-      if(entrySplitEnabled&&entryKind!=='transfer'){
-        if(!entrySplitCategory)throw new Error('İkinci kategori seçmelisin.')
-        const splitAmount=parseMoneyInput(entrySplitAmount,selected.openingBalance.currency).minorUnits
-        if(splitAmount<=0||splitAmount>=parsed.minorUnits)throw new Error('İkinci kategori tutarı toplam işlem tutarından küçük ve sıfırdan büyük olmalı.')
-        splits=[{categoryId:entryCategory||null,amountMinorUnits:parsed.minorUnits-splitAmount},{categoryId:entrySplitCategory,amountMinorUnits:splitAmount}]
-      }
-      const metadata = existing ? { ...existing, updated_at: new Date().toISOString() } : newRecordMetadata()
-      const transaction: FinancialTransaction = {
-        ...metadata,
-        kind: entryKind as TransactionKind,
-        amount: parsed,
-        title: entryTitle.trim() || (quickAddMode ? getQuickExpenseTitle(entryCategory, customCategories) : ''),
-        categoryId: entryKind === 'transfer' ? null : entryCategory || null,
-        accountId: selected.id,
-        destinationAccountId: destination?.id ?? null,
-        occurredAt: localDateNoonIso(entryDate),
-        note: null,
-        tags,
-        ...(splits ? {splits} : existing?.splits ? {splits: undefined} : {}),
-        ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
-      }
-      await transactionRepo.save(transaction)
-      if (ruleSuggestion) {
-        const appliedRule = categoryRules.find(rule => rule.categoryId === ruleSuggestion.categoryId && rule.kind === transaction.kind && rule.enabled && normalizeTitle(transaction.title).includes(normalizeTitle(rule.pattern)))
-        if (appliedRule) await categoryRuleRepo.save({ ...appliedRule, hitCount: appliedRule.hitCount + 1 })
-      }
-      if (!existing && transaction.kind === 'income' && transaction.amount.currency === 'TRY' && selected.type !== 'credit') {
-        setIncomeAllocationPrompt(transaction)
-        setAllocationSourceAccount(selected.id)
-      }
-      setEntryTitle('')
-      setEntryAmount('')
-      setEntryDestination('')
-      setEntryCategory('')
-      setEntryTags('')
-      setEntrySplitEnabled(false)
-      setEntrySplitCategory('')
-      setEntrySplitAmount('')
-      setInstallmentEnabled(false)
-      setEditingTransactionId(null)
-      setShowTransactionForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'İşlem kaydedilemedi.')
-    } finally {
-      setSavingTransaction(false)
-    }
-  }
-
-  function editTransaction(transaction: FinancialTransaction) {
-    setEditingTransactionId(transaction.id)
-    setQuickAddMode(false)
-    setEntryKind(transaction.kind)
-    setEntryTitle(transaction.title)
-    setEntryAmount(String(transaction.amount.minorUnits / (10 ** getCurrencyFractionDigits(transaction.amount.currency))).replace('.', ','))
-    setEntryAccount(transaction.accountId)
-    setEntryDestination(transaction.destinationAccountId ?? '')
-    setEntryCategory(transaction.splits?.[0]?.categoryId ?? transaction.categoryId ?? '')
-    setEntryTags((transaction.tags??[]).join(', '))
-    setEntrySplitEnabled(Boolean(transaction.splits?.length))
-    setEntrySplitCategory(transaction.splits?.[1]?.categoryId ?? '')
-    setEntrySplitAmount(transaction.splits?.[1] ? String(transaction.splits[1].amountMinorUnits/(10**getCurrencyFractionDigits(transaction.amount.currency))).replace('.',',') : '')
-    setEntryDate(localDateString(new Date(transaction.occurredAt)))
-    setInstallmentEnabled(Boolean(transaction.installmentPlan))
-    if (transaction.installmentPlan) { setInstallmentCount(String(transaction.installmentPlan.count)); setInstallmentFirstDueOn(transaction.installmentPlan.firstDueOn) }
-    setShowTransactionForm(true)
-    setShowAccountForm(false)
-    setTab('transactions')
-    setError('')
-  }
-
-
-  async function updateInstallmentStatus(transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') {
-    if (!transaction.installmentPlan) return
-    const target = transaction.installmentPlan.installments[index]
-    const matchedAmount = getInstallmentPaidMinorUnits(target)
-    if (status === 'paid' && target.payments?.length && matchedAmount < target.amountMinorUnits) {
-      setError('Kısmi transfer eşleştirmesi bulunan taksit, kalan tutar ödenmeden tamamen ödendi işaretlenemez.')
-      return
-    }
-    if (status === 'pending' && matchedAmount === target.amountMinorUnits && matchedAmount > 0) {
-      setError('Bu taksit gerçek bir kart transferiyle tamamen eşleştirilmiş. Önce eşleşmeyi kaldır.')
-      return
-    }
-    const installments = transaction.installmentPlan.installments.map((item, itemIndex) => itemIndex === index ? { ...item, status, paidAt: status === 'paid' ? new Date().toISOString() : null } : item)
-    await transactionRepo.save({ ...transaction, installmentPlan: { ...transaction.installmentPlan, installments }, updated_at: new Date().toISOString() })
-    await reload()
-  }
-
-  async function reconcileInstallmentPayment(payment: FinancialTransaction) {
-    const result = await installmentReconciliationRepo.reconcilePayment(payment.id)
-    await reload()
-    return result
-  }
-
-  async function unreconcileInstallmentPayment(payment: FinancialTransaction) {
-    const count = await installmentReconciliationRepo.unreconcilePayment(payment.id)
-    await reload()
-    return count
-  }
-
   async function deleteTransaction(id: string) {
     await transactionRepo.softDelete(id)
     await reload()
   }
 
-  async function deleteAccount(id: string) {
-    await accountRepo.archive(id)
-    await reload()
-  }
 
-  async function permanentlyDeleteAccount(id: string) {
-    await accountRepo.deletePermanently(id)
-    await reload()
-  }
+  const { saveAccount, deleteAccount, permanentlyDeleteAccount, restoreAccount } = useAccountActions({
+    accountName, accountOpening, accountCurrency, accountType, cardClosingDay, cardDueDay, cardMinimumPercent,
+    setAccountName, setAccountOpening, setShowAccountForm, setError,
+    persistAccount: item => accountRepo.save(item),
+    archiveAccount: id => accountRepo.archive(id),
+    permanentlyDeleteAccountRecord: id => accountRepo.deletePermanently(id),
+    restoreAccountRecord: id => accountRepo.unarchive(id),
+    reload
+  })
 
-  async function restoreAccount(id: string) {
-    await accountRepo.unarchive(id)
-    await reload()
-  }
+  const { saveCategory, deleteCategory, editCategory, toggleCategoryForm, mergeCategory } = useCategoryManagementActions({
+    categories: customCategories, categoryName, categoryKind, categoryParentId, categoryColor, categoryIcon,
+    editingCategoryId, showCategoryForm, setCategoryName, setCategoryKind, setCategoryParentId,
+    setCategoryColor, setCategoryIcon, setEditingCategoryId, setShowCategoryForm, setError,
+    persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories, reload
+  })
+
+  const { editCapitalGoal, saveCapitalGoal, deleteCapitalGoal } = useCapitalGoalActions({
+    accounts, capitalGoals, goalName, goalKind, goalTarget, goalAccountId, goalTargetDate, editingGoalId,
+    setGoalName, setGoalTarget, setGoalTargetDate, setGoalAccountId, setGoalKind, setEditingGoalId,
+    setShowGoalForm, setError,
+    persistGoal: (goal, availableAccounts) => capitalGoalRepo.save(goal, availableAccounts),
+    deleteGoalRecord: id => capitalGoalRepo.softDelete(id),
+    reload
+  })
+
+  const { saveBudget, editBudget, deleteBudget } = useBudgetActions({
+    budgets, budgetAmount, budgetCategory, budgetIncludeDescendants, editingBudgetId, monthPrefix,
+    setBudgetAmount, setBudgetCategory, setBudgetIncludeDescendants, setEditingBudgetId, setShowBudgetForm, setError,
+    persistBudget: budget => budgetRepo.save(budget),
+    deleteBudgetRecord: id => budgetRepo.softDelete(id),
+    reload
+  })
+
+  const {
+    saveObligation, updateObligationStatus, deleteObligation,
+    updateInstallmentStatus, reconcileInstallmentPayment, unreconcileInstallmentPayment
+  } = usePaymentActions({
+    transactions, obligationTitle, obligationAmount, obligationCurrency, obligationDueOn, obligationAccount,
+    setObligationTitle, setObligationAmount, setObligationAccount, setShowObligationForm, setError,
+    persistObligation: item => obligationRepo.save(item),
+    deleteObligationRecord: id => obligationRepo.softDelete(id),
+    persistTransaction: item => transactionRepo.save(item),
+    reconcilePayment: id => installmentReconciliationRepo.reconcilePayment(id),
+    unreconcilePayment: id => installmentReconciliationRepo.unreconcilePayment(id),
+    reload
+  })
 
   let minimumTransactionMinorUnits: number | null = null
   let maximumTransactionMinorUnits: number | null = null
@@ -976,40 +543,25 @@ function App() {
   return (
     <main className="app-shell">
       {mobileMenuOpen && <button className="sidebar-backdrop" aria-label="Menüyü kapat" onClick={() => setMobileMenuOpen(false)} />}
-      <aside className={mobileMenuOpen ? "sidebar mobile-open" : "sidebar"}>
-        <a className="brand" href="#" onClick={event => { event.preventDefault(); setTab('overview') }} aria-label="COMPOUND ana sayfa">
-          <span className="brand-mark">C</span><span>COMPOUND</span>
-        </a>
-        <div className="side-label">MENÜ</div>
-        <nav className="side-nav">
-          {nav.map(item => {
-            const Icon = item.icon
-            return <button key={item.id} title={item.label} aria-label={item.label} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError(''); setMobileMenuOpen(false) }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
-          })}
-        </nav>
-        <div className="sidebar-bottom">
-          <button className={tab === "settings" ? "nav-item active" : "nav-item"} onClick={() => { setTab("settings"); setError(""); setMobileMenuOpen(false) }}><Settings2 size={18} /><span>Ayarlar</span></button>
-          <div className="profile-chip"><span className="avatar">L</span><span><b>Yerel profil</b><small>Bu cihazda saklanır</small></span></div>
-        </div>
-      </aside>
+      <AppSidebar tab={tab} mobileMenuOpen={mobileMenuOpen} onNavigate={nextTab => { setTab(nextTab); setError(''); setMobileMenuOpen(false) }} />
 
       <section className="main-panel">
         <header className="topbar">
           <button className="mobile-menu-toggle" aria-label="Menüyü aç" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}><Menu size={21} /></button><div className="mobile-brand"><span className="brand-mark">C</span> COMPOUND</div>
-          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</b></div>
+          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{tab === 'settings' ? 'Ayarlar' : activeNavSection?.label}</b></div>
           <div className="top-actions"><button className="icon-button" aria-label="Yardım"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Bildirimler"><Bell size={18} /></button><span className="avatar">L</span></div>
         </header>
 
         <div className="content">
           <div className="page-heading">
-            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
+            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : tab === 'settings' ? 'Ayarlar' : activeNavSection?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
             {tab === 'overview' && <button className="primary-button" onClick={openNewTransaction}><Plus size={17} /> Yeni işlem</button>}
           </div>
 
           {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={15} /></button></div>}
           {loading ? <div className="panel-card loading-panel">Yerel finans verileri yükleniyor…</div> : null}
 
-          {tab === 'overview' && !loading && <OverviewPanel
+          {activeRoutes.includes('overview') && !loading && <OverviewPanel
             metrics={{consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions, monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate, netWorthHistory, forecastRows, forecastTotals, cashflowForecast, nextIncome, dailySpendable}}
             accounts={accounts}
             transactions={transactions}
@@ -1028,7 +580,8 @@ function App() {
             onEditTransaction={editTransaction}
           />}
  
-          {tab === 'exchange' && !loading && <ExchangeRatesPanel
+{activeRoutes.includes('accounts') && !loading && <details className="advanced-planning-section"><summary>Gelişmiş kur yönetimi</summary>
+                    {activeRoutes.includes('exchange') && !loading && <ExchangeRatesPanel
             exchangeRates={exchangeRates}
             baseCurrency={rateBaseCurrency}
             setBaseCurrency={setRateBaseCurrency}
@@ -1047,7 +600,10 @@ function App() {
             onDelete={id => void deleteExchangeRate(id)}
           />}
 
-          {tab === 'accounts' && !loading && <AccountsPanel
+
+          </details>}
+
+                    {activeRoutes.includes('accounts') && !loading && <AccountsPanel
             accounts={accounts}
             transactions={transactions}
             showAccountForm={showAccountForm}
@@ -1076,7 +632,7 @@ function App() {
             onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
           />}
 
-          {tab === 'transactions' && !loading && <>
+          {activeRoutes.includes('transactions') && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
             <TransactionEntrySheet
               accounts={accounts}
@@ -1212,30 +768,14 @@ function App() {
               retroactiveMatches={retroactiveMatches}
               onDismissRetroactiveRule={() => setRetroactiveRule(null)}
               onApplyRetroactiveRule={() => void applyRetroactiveRule()}
-              showCategoryForm={showCategoryForm}
-              editingCategoryId={editingCategoryId}
-              onToggleCategoryForm={toggleCategoryForm}
-              categoryName={categoryName}
-              onCategoryNameChange={setCategoryName}
-              categoryKind={categoryKind}
-              onCategoryKindChange={value => { setCategoryKind(value); setCategoryParentId('') }}
-              categoryParentId={categoryParentId}
-              onCategoryParentChange={setCategoryParentId}
-              categoryColor={categoryColor}
-              onCategoryColorChange={setCategoryColor}
-              categoryIcon={categoryIcon}
-              onCategoryIconChange={setCategoryIcon}
-              onSubmitCategory={saveCategory}
-              onEditCategory={editCategory}
-              onMergeCategory={id => void mergeCategory(id)}
-              onArchiveCategory={id => void deleteCategory(id)}
             />
           </>}
 
 
-          {tab === 'statistics' && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
+          {activeRoutes.includes('statistics') && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
 
-          {tab === 'recurring' && !loading && <RecurringTransactionsPanel
+{activeRoutes.includes('obligations') && !loading && <details className="advanced-planning-section"><summary>Tekrarlayan ödeme şablonları</summary>
+                    {activeRoutes.includes('recurring') && !loading && <RecurringTransactionsPanel
             accounts={accounts}
             categories={customCategories}
             recurringItems={recurringItems}
@@ -1284,7 +824,12 @@ function App() {
             onDelete={id => void recurring.remove(id)}
           />}
 
-          {tab === 'obligations' && !loading && <ObligationsPanel
+
+          </details>}
+
+                    {activeRoutes.includes('obligations') && !loading && <PaymentTimeline accounts={accounts} obligations={obligations} debts={debts} transactions={transactions} recurring={forecastRows} />}
+
+          {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
@@ -1313,7 +858,7 @@ function App() {
             onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
           />}
 
-          {tab === 'debts' && !loading && <DebtsPanel
+          {activeRoutes.includes('debts') && !loading && <DebtsPanel
             debts={debts}
             accounts={accounts}
             categories={customCategories}
@@ -1327,7 +872,7 @@ function App() {
             }}
           />}
 
-          {tab === 'assets' && !loading && <AssetsPanel
+          {activeRoutes.includes('assets') && !loading && <AssetsPanel
             holdings={assetHoldings}
             valuations={assetValuations}
             exchangeRates={exchangeRates}
@@ -1341,6 +886,10 @@ function App() {
             }}
             onArchive={async (id: string) => {
               await assetRepo.archiveHolding(id)
+              await reload()
+            }}
+            onTrade={async (principal, fee, valuation) => {
+              await assetRepo.saveTrade(principal, fee, valuation)
               await reload()
             }}
             onSearchCrypto={async (query: string) => searchCryptoMarkets(query)}
@@ -1378,7 +927,7 @@ function App() {
             }}
           />}
 
-          {tab === 'budgets' && !loading && <BudgetPanel
+          {activeRoutes.includes('budgets') && !loading && <BudgetPanel
             budgets={budgets}
             transactions={transactions}
             categories={customCategories}
@@ -1409,7 +958,8 @@ function App() {
             }}
           />}
 
-          {tab === 'allocation' && !loading && <AllocationPanel
+{activeRoutes.includes('budgets') && !loading && <details className="advanced-planning-section"><summary>Gelir dağılımı kuralları</summary>
+                    {activeRoutes.includes('allocation') && !loading && <AllocationPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
@@ -1435,7 +985,10 @@ function App() {
             onExecuteAllocation={executeAllocation}
           />}
 
-          {tab === 'goals' && !loading && <CapitalGoalsPanel
+
+          </details>}
+
+                    {activeRoutes.includes('goals') && !loading && <CapitalGoalsPanel
             goals={capitalGoals}
             accounts={accounts}
             transactions={transactions}
@@ -1501,8 +1054,27 @@ function App() {
             pendingBackup={pendingBackup}
             onApplyBackup={mode => void applyBackup(mode)}
             backupMessage={backupMessage}
+            categories={customCategories}
+            showCategoryForm={showCategoryForm}
+            editingCategoryId={editingCategoryId}
+            onToggleCategoryForm={toggleCategoryForm}
+            categoryName={categoryName}
+            onCategoryNameChange={setCategoryName}
+            categoryKind={categoryKind}
+            onCategoryKindChange={value => { setCategoryKind(value); setCategoryParentId('') }}
+            categoryParentId={categoryParentId}
+            onCategoryParentChange={setCategoryParentId}
+            categoryColor={categoryColor}
+            onCategoryColorChange={setCategoryColor}
+            categoryIcon={categoryIcon}
+            onCategoryIconChange={setCategoryIcon}
+            onSubmitCategory={saveCategory}
+            onEditCategory={editCategory}
+            onMergeCategory={id => void mergeCategory(id)}
+            onArchiveCategory={id => void deleteCategory(id)}
           />}
-          {tab === 'growth' && !loading && <GrowthSimulatorPanel
+          {activeRoutes.includes('growth') && !loading && <details className="advanced-planning-section"><summary>Uzun vadeli büyüme simülasyonu <span>İsteğe bağlı senaryo aracı</span></summary>
+            <GrowthSimulatorPanel
             initial={growthInitial}
             setInitial={setGrowthInitial}
             monthly={growthMonthly}
@@ -1515,7 +1087,8 @@ function App() {
             setAnnualInflation={setGrowthInflation}
             inflationMode={growthInflationMode}
             setInflationMode={setGrowthInflationMode}
-          />}
+          />
+          </details>}
 
           {incomeAllocationPrompt && <IncomeAllocationPrompt
             transaction={incomeAllocationPrompt}

@@ -1,8 +1,10 @@
 name: Verify and build signed Android APK
 # Main pushes verify the latest app; manual dispatch also enables signed APK packaging.
 on:
-  push:
+  pull_request:
     branches: [main]
+  push:
+    branches: [main, 'refactor/**']
     tags:
       - 'v*'
   workflow_dispatch:

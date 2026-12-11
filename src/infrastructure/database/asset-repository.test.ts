@@ -36,6 +36,17 @@ describe('IndexedDbAssetRepository', () => {
     expect((await db.getAll('syncOutbox')).map(item => item.recordType).sort()).toEqual(['assetHoldings', 'assetValuations'])
   })
 
+  it('rejects linking a portfolio holding to an XAU balance account', async () => {
+    const repository = new IndexedDbAssetRepository()
+    const db = await getDatabase()
+    const goldAccount: FinancialAccount = { ...account, id: 'bank-gold', name: 'Banka gram altın', openingBalance: { minorUnits: 2500, currency: 'XAU' } }
+    await db.add('accounts', goldAccount)
+    const duplicatedHolding = { ...holding, accountId: goldAccount.id }
+    await expect(repository.createWithValuation(duplicatedHolding, valuation)).rejects.toThrow(/XAU/)
+    expect(await db.getAll('assetHoldings')).toEqual([])
+    expect(await db.getAll('assetValuations')).toEqual([])
+  })
+
   it('rejects a valuation for a missing holding without persisting it', async () => {
     const repository = new IndexedDbAssetRepository()
     await expect(repository.addValuation({ ...valuation, holdingId: 'missing' })).rejects.toThrow()
@@ -89,6 +100,33 @@ describe('IndexedDbAssetRepository', () => {
     expect(calculateAccountBalance(account, [principal, fee])).toBe(699500)
     expect(getRecognizedTransactionAmountMinorUnits(principal)).toBe(0)
     expect(getRecognizedTransactionAmountMinorUnits(fee)).toBe(500)
+  })
+
+  it('allows trading from a cash account in a different currency than the prior valuation', async () => {
+    const repository = new IndexedDbAssetRepository()
+    await repository.createWithValuation(holding, { ...valuation, unitPrice: { minorUnits: 40000, currency: 'USD' } })
+    const db = await getDatabase()
+    await db.add('accounts', account)
+    const rows = tradeRows('buy')
+    await expect(repository.saveTrade(rows.principal, rows.fee, rows.nextValuation)).resolves.toBeUndefined()
+    expect((await db.getAll('assetValuations')).map(item => item.unitPrice.currency).sort()).toEqual(['TRY', 'USD'])
+  })
+
+  it('closes a position atomically when the final units are sold', async () => {
+    const repository = new IndexedDbAssetRepository()
+    await repository.createWithValuation(holding, valuation)
+    const db = await getDatabase()
+    await db.add('accounts', account)
+    const rows = tradeRows('sell')
+    const allocation = { ...rows.principal.assetTradeAllocation!, quantityScaled: 1_500_000, grossMinorUnits: 900000 }
+    const principal = { ...rows.principal, amount: { minorUnits: 900000, currency: 'TRY' as const }, assetTradeAllocation: allocation }
+    const fee = { ...rows.fee, assetTradeAllocation: { ...allocation, role: 'fee' as const } }
+    const closedValuation = { ...rows.nextValuation, quantityScaled: 0 }
+    await repository.saveTrade(principal, fee, closedValuation)
+    const closed = await db.get('assetHoldings', holding.id)
+    expect(closed?.deleted_at).toBe(principal.occurredAt)
+    expect((await db.get('assetValuations', closedValuation.id))?.quantityScaled).toBe(0)
+    expect(calculateAccountBalance(account, [principal, fee])).toBe(1_899_500)
   })
 
   it('rejects duplicate trade IDs without creating additional records', async () => {

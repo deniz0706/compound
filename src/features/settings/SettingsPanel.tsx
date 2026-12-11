@@ -1,10 +1,30 @@
-import { useEffect, useState, type ChangeEvent, type RefObject } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEventHandler, type RefObject } from 'react'
+import type { FinancialCategory, CategoryKind } from '../../domain/category'
+import { CategoryManager } from '../categories/CategoryManager'
 import type { CompoundBackup } from '../../infrastructure/backup'
 import type { DataAuditReport } from '../../infrastructure/data-audit'
 import { IndexedDbSyncOutboxRepository } from '../../infrastructure/sync/indexeddb-sync-outbox'
 import type { SyncConflictEntry, SyncOutboxEntry } from '../../infrastructure/sync/sync-storage'
 
 interface SettingsPanelProps {
+  categories: FinancialCategory[]
+  showCategoryForm: boolean
+  editingCategoryId: string | null
+  onToggleCategoryForm: () => void
+  categoryName: string
+  onCategoryNameChange: (value: string) => void
+  categoryKind: CategoryKind
+  onCategoryKindChange: (value: CategoryKind) => void
+  categoryParentId: string
+  onCategoryParentChange: (value: string) => void
+  categoryColor: string
+  onCategoryColorChange: (value: string) => void
+  categoryIcon: string
+  onCategoryIconChange: (value: string) => void
+  onSubmitCategory: FormEventHandler<HTMLFormElement>
+  onEditCategory: (category: FinancialCategory) => void
+  onMergeCategory: (id: string) => void
+  onArchiveCategory: (id: string) => void
   localReminderStatus: string
   localRemindersEnabled: boolean
   isNativePlatform: boolean
@@ -50,11 +70,38 @@ export function SettingsPanel(props: SettingsPanelProps) {
     localReminderStatus, localRemindersEnabled, isNativePlatform, onToggleReminders,
     reminderDaysBefore, reminderTime, onReminderDaysBeforeChange, onReminderTimeChange,
     backupBusy, onDownloadBackup, auditBusy, auditReport, onRunAudit, backupInputRef,
-    onInspectBackup, backupFileName, pendingBackup, onApplyBackup, backupMessage
+    onInspectBackup, backupFileName, pendingBackup, onApplyBackup, backupMessage,
+    categories, showCategoryForm, editingCategoryId, onToggleCategoryForm,
+    categoryName, onCategoryNameChange, categoryKind, onCategoryKindChange,
+    categoryParentId, onCategoryParentChange, categoryColor, onCategoryColorChange,
+    categoryIcon, onCategoryIconChange, onSubmitCategory, onEditCategory, onMergeCategory, onArchiveCategory
   } = props
 
   return <>
     <div className="section-heading section-heading-top"><div><h2>Veri ve güvenlik</h2><p>Finansal kayıtların bu cihazda saklanır. Yedeklerini düzenli olarak dışarı aktar.</p></div></div>
+    <section className="panel-card settings-card">
+      <div className="panel-title"><div><h2>Kategoriler</h2><p>Gelir ve gider sınıflandırmalarını buradan yönet.</p></div></div>
+      <CategoryManager
+        categories={categories}
+        showForm={showCategoryForm}
+        editingCategoryId={editingCategoryId}
+        onToggleForm={onToggleCategoryForm}
+        name={categoryName}
+        onNameChange={onCategoryNameChange}
+        kind={categoryKind}
+        onKindChange={onCategoryKindChange}
+        parentId={categoryParentId}
+        onParentChange={onCategoryParentChange}
+        color={categoryColor}
+        onColorChange={onCategoryColorChange}
+        icon={categoryIcon}
+        onIconChange={onCategoryIconChange}
+        onSubmit={onSubmitCategory}
+        onEdit={onEditCategory}
+        onMerge={onMergeCategory}
+        onArchive={onArchiveCategory}
+      />
+    </section>
     <section className="panel-card settings-card notification-settings">
       <div className="settings-card-heading">
         <div><span className="settings-kicker">BİLDİRİM TERCİHLERİ</span><h2>Hatırlatmalar</h2><p>Ödemelerini ve önemli finansal kontrollerini zamanında hatırla.</p></div>

@@ -64,7 +64,7 @@ export function AccountsPanel(props: Props) {
       <label>Hesap adı<input value={accountName} onChange={event => onAccountNameChange(event.target.value)} placeholder="Örn. Ana banka hesabım" required maxLength={50} /></label>
       <div className="form-row">
         <label>Hesap türü<select value={accountType} onChange={event => onAccountTypeChange(event.target.value as AccountType)}>{accountTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
-        <label>Para birimi<select value={accountCurrency} onChange={event => onAccountCurrencyChange(event.target.value as CurrencyCode)}><option value="TRY">TRY · Türk lirası</option><option value="USD">USD · Amerikan doları</option><option value="EUR">EUR · Euro</option></select></label>
+        <label>Para birimi<select value={accountCurrency} onChange={event => onAccountCurrencyChange(event.target.value as CurrencyCode)}><option value="TRY">TRY · Türk lirası</option><option value="USD">USD · Amerikan doları</option><option value="EUR">EUR · Euro</option><option value="XAU">XAU · Gram altın</option></select></label>
       </div>
       <label>{accountType === 'credit' ? 'Mevcut kart borcu' : 'Açılış bakiyesi'}<input inputMode="decimal" value={accountOpening} onChange={event => onAccountOpeningChange(event.target.value)} placeholder="0,00" required /></label>
       {accountType === 'credit' && <>

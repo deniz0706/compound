@@ -106,6 +106,16 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   validate('recurringTransactions', recurring, validateRecurringTransaction)
   validate('exchangeRates', rates, validateExchangeRate)
   validate('assetHoldings', assetHoldings, validateAssetHolding)
+  for (const holding of active<AssetHolding>('assetHoldings')) {
+    if (!holding.accountId) continue
+    const custody = accountById.get(holding.accountId)
+    if (!custody || custody.deleted_at !== null || custody.archivedAt != null) {
+      add('error', 'invalid-asset-custody-account', 'assetHoldings', holding.id, 'Varlığın bağlı olduğu saklama hesabı bulunamadı veya etkin değil.')
+    } else {
+      if (custody.type === 'credit') add('error', 'credit-asset-custody-account', 'assetHoldings', holding.id, 'Kredi kartı hesabı varlık saklama hesabı olamaz.')
+      if (custody.openingBalance.currency === 'XAU') add('error', 'duplicate-xau-custody', 'assetHoldings', holding.id, 'XAU gram altın hesabına bağlı portföy kaydı aynı altını iki kez sayabilir; saklama bağlantısını kaldır.')
+    }
+  }
   validate('assetValuations', assetValuations, validateAssetValuation)
   validate('cardStatements', statements, validateCardStatementRecord)
 
