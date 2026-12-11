@@ -6,7 +6,7 @@ import { validateTransaction, type FinancialTransaction } from '../domain/transa
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, createSystemCategories, SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { validateObligation, type FinancialObligation } from '../domain/obligation'
-import { validateDebt, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
+import { validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
@@ -220,6 +220,9 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   const debtRepaymentAllocations = new Map<string, number>()
   validateRows<FinancialDebt>(data.debts, 'Borç/alacak', row => {
     validateDebt(row)
+    const origin = transactionMap.get(row.originTransactionId)
+    if (!origin) throw new TypeError('Borç başlangıç hareketi yedekte bulunamadı.')
+    validateDebtOriginationTransaction(row, origin)
     for (const repayment of row.repayments) {
       const transaction = transactionMap.get(repayment.transactionId)
       if (!transaction) throw new TypeError('Borç geri ödemesi yedekte geçerli bir defter işlemine bağlı olmalı.')
