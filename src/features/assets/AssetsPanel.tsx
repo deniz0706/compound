@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Archive, Coins, Plus, RefreshCw, Wallet } from 'lucide-react'
 import type { AssetHolding, AssetValuation, AssetKind } from '../../domain/asset'
 import { calculateAssetValuationValue, parseAssetQuantity, ASSET_QUANTITY_SCALE } from '../../domain/asset'
-import { formatMoney, parseMoneyInput, type CurrencyCode } from '../../domain/money'
+import { formatMoney, parseMoneyInput, type CurrencyCode, type Money } from '../../domain/money'
+import { supportedMarketCode, type MarketPrice } from '../../infrastructure/market-price-provider'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
 
@@ -13,6 +14,7 @@ interface Props {
   onAddValuation: (valuation: AssetValuation) => Promise<void>
   onArchive: (id: string) => Promise<void>
   onRefreshPrices: () => Promise<number>
+  onFetchMarketPrice: (instrumentCode: string) => Promise<MarketPrice | null>
 }
 
 const goldPresets = [
@@ -33,17 +35,20 @@ function quantityLabel(scaled: number, unit: string) {
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 }).format(scaled / ASSET_QUANTITY_SCALE) + ' ' + unit
 }
 
-function valuationFromTotal(holdingId: string, quantityInput: string, totalInput: string, currency: CurrencyCode, effectiveAt: string, source: string): AssetValuation {
+function valuationFromUnitPrice(holdingId: string, quantityInput: string, unitPriceInput: string, currency: CurrencyCode, effectiveAt: string, source: string): AssetValuation {
   const quantityScaled = parseAssetQuantity(quantityInput)
-  const total = parseMoneyInput(totalInput, currency)
-  const unitPriceMinor = (BigInt(total.minorUnits) * BigInt(ASSET_QUANTITY_SCALE) + BigInt(quantityScaled) / 2n) / BigInt(quantityScaled)
-  if (unitPriceMinor > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Birim değer güvenli sayı sınırını aşıyor.')
-  return {
-    ...newRecordMetadata(), holdingId, quantityScaled,
-    unitPrice: { minorUnits: Number(unitPriceMinor), currency },
-    effectiveAt: new Date(effectiveAt).toISOString(),
-    sourceLabel: source.trim() || null
-  }
+  const unitPrice = parseMoneyInput(unitPriceInput, currency)
+  return { ...newRecordMetadata(), holdingId, quantityScaled, unitPrice, effectiveAt: new Date(effectiveAt).toISOString(), sourceLabel: source.trim() || null }
+}
+
+function totalPreview(quantityInput: string, unitPriceInput: string, currency: CurrencyCode): Money | null {
+  try {
+    const quantityScaled = parseAssetQuantity(quantityInput)
+    const unitPrice = parseMoneyInput(unitPriceInput, currency)
+    const rounded = (BigInt(quantityScaled) * BigInt(unitPrice.minorUnits) + BigInt(ASSET_QUANTITY_SCALE) / 2n) / BigInt(ASSET_QUANTITY_SCALE)
+    if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) return null
+    return { minorUnits: Number(rounded), currency }
+  } catch { return null }
 }
 
 function unitFor(kind: AssetKind, presetCode: string, instrumentCode = '') {
@@ -54,24 +59,30 @@ function unitFor(kind: AssetKind, presetCode: string, instrumentCode = '') {
   return 'adet'
 }
 
-export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive, onRefreshPrices }: Props) {
+export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive, onRefreshPrices, onFetchMarketPrice }: Props) {
   const [showCreate, setShowCreate] = useState(false)
   const [kind, setKind] = useState<AssetKind>('equity')
   const [preset, setPreset] = useState(goldPresets[0].code)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [quantity, setQuantity] = useState('1')
-  const [totalValue, setTotalValue] = useState('')
+  const [unitPriceInput, setUnitPriceInput] = useState('')
+  const [priceSource, setPriceSource] = useState('')
+  const [fetchingEntryPrice, setFetchingEntryPrice] = useState(false)
   const [currency, setCurrency] = useState<CurrencyCode>('TRY')
   const [effectiveAt, setEffectiveAt] = useState(localDateTimeString())
   const [source, setSource] = useState('')
   const [note, setNote] = useState('')
   const [updatingId, setUpdatingId] = useState('')
   const [updateQuantity, setUpdateQuantity] = useState('')
-  const [updateTotal, setUpdateTotal] = useState('')
+  const [updateUnitPrice, setUpdateUnitPrice] = useState('')
+  const [updatePriceSource, setUpdatePriceSource] = useState('')
+  const [fetchingUpdatePrice, setFetchingUpdatePrice] = useState(false)
   const [updateCurrency, setUpdateCurrency] = useState<CurrencyCode>('TRY')
   const [updateDate, setUpdateDate] = useState(localDateTimeString())
   const [updateSource, setUpdateSource] = useState('')
+  const createTotalPreview = totalPreview(quantity, unitPriceInput, currency)
+  const updateTotalPreview = totalPreview(updateQuantity, updateUnitPrice, updateCurrency)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [refreshingPrices, setRefreshingPrices] = useState(false)
@@ -115,6 +126,22 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     if (item) { setName(item.label); setCode(item.code) }
   }
 
+  const fetchEntryPrice = async (instrumentCode: string, target: 'create' | 'update') => {
+    const supported = supportedMarketCode(instrumentCode)
+    if (!supported) { setMessage('Bu varlık için otomatik fiyat kaynağı henüz yok. Birim fiyatı elle girebilirsin.'); return }
+    const setFetching = target === 'create' ? setFetchingEntryPrice : setFetchingUpdatePrice
+    setFetching(true); setMessage('')
+    try {
+      const price = await onFetchMarketPrice(supported)
+      if (!price) throw new Error('Bu varlık için güncel fiyat bulunamadı.')
+      const formatted = new Intl.NumberFormat('tr-TR', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(price.price)
+      if (target === 'create') { setUnitPriceInput(formatted); setCurrency(price.currency); setPriceSource(price.source); setSource(price.source) }
+      else { setUpdateUnitPrice(formatted); setUpdateCurrency(price.currency); setUpdatePriceSource(price.source); setUpdateSource(price.source) }
+      setMessage('Birim fiyat güncellendi · ' + price.source + ' · ' + new Date(price.observedAt).toLocaleString('tr-TR'))
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Piyasa fiyatı alınamadı.') }
+    finally { setFetching(false) }
+  }
+
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setMessage(''); setBusy(true)
     try {
@@ -127,9 +154,9 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
         purity: kind === 'gold' ? selectedGold?.purity ?? null : null,
         note: note.trim() || null
       }
-      const valuation = valuationFromTotal(holding.id, quantity, totalValue, currency, effectiveAt, source)
+      const valuation = valuationFromUnitPrice(holding.id, quantity, unitPriceInput, currency, effectiveAt, source || priceSource)
       await onCreate(holding, valuation)
-      setShowCreate(false); setQuantity('1'); setTotalValue(''); setNote('')
+      setShowCreate(false); setQuantity('1'); setUnitPriceInput(''); setPriceSource(''); setNote('')
       setMessage('Varlık eklendi. Girdiğin toplam değer portföyüne yansıtıldı.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Varlık kaydedilemedi.') }
     finally { setBusy(false) }
@@ -139,16 +166,17 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     const latest = latestFor(holding, valuations)
     setUpdatingId(holding.id)
     setUpdateQuantity(latest ? String(latest.quantityScaled / ASSET_QUANTITY_SCALE).replace('.', ',') : '1')
-    setUpdateTotal(latest ? String(calculateAssetValuationValue(latest).minorUnits / (10 ** (latest.unitPrice.currency === 'JPY' ? 0 : 2))).replace('.', ',') : '')
+    setUpdateUnitPrice(latest ? String(latest.unitPrice.minorUnits / (10 ** (latest.unitPrice.currency === 'JPY' ? 0 : 2))).replace('.', ',') : '')
     setUpdateCurrency(latest?.unitPrice.currency ?? 'TRY')
     setUpdateDate(localDateTimeString())
     setUpdateSource('')
+    setUpdatePriceSource(latest?.sourceLabel ?? '')
   }
 
   const update = async (holding: AssetHolding, event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setMessage(''); setBusy(true)
     try {
-      const valuation = valuationFromTotal(holding.id, updateQuantity, updateTotal, updateCurrency, updateDate, updateSource)
+      const valuation = valuationFromUnitPrice(holding.id, updateQuantity, updateUnitPrice, updateCurrency, updateDate, updateSource || updatePriceSource)
       await onAddValuation(valuation)
       setUpdatingId(''); setMessage('Yeni toplam değer kaydedildi; önceki değerleme geçmişte korundu.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Değerleme kaydedilemedi.') }
@@ -166,10 +194,11 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     </div>
 
     {showCreate && <form className="entry-form" onSubmit={event => void create(event)}>
-      <div className="form-heading"><div><h3>Yeni varlık ekle</h3><p>Birim fiyat hesaplamak zorunda değilsin. Sahip olduğun miktarı ve toplam güncel değerini gir.</p></div></div>
+      <div className="form-heading"><div><h3>Yeni varlık ekle</h3><p>Miktarı ve birim fiyatı gir. Toplam portföy değeri otomatik hesaplanır; desteklenen varlıklarda piyasa fiyatını tek dokunuşla alabilirsin.</p></div></div>
       <label>Ne tür bir varlık?<select value={kind} onChange={event => applyKind(event.target.value as AssetKind)}><option value="equity">Hisse senedi</option><option value="fund">Fon</option><option value="crypto">Kripto varlık</option><option value="gold">Altın</option><option value="other">Diğer</option></select></label>
       {kind === 'gold' ? <label>Altın türü<select value={preset} onChange={event => applyGoldPreset(event.target.value)}>{goldPresets.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label> : <div className="form-row"><label>Varlık adı<input value={name} onChange={event => setName(event.target.value)} placeholder={kind === 'equity' ? 'Örn. Türk Hava Yolları' : kind === 'fund' ? 'Örn. yatırım fonunun adı' : kind === 'crypto' ? 'Örn. Bitcoin' : 'Varlığın adı'} required maxLength={100}/></label><label>Kod (isteğe bağlı)<input value={code} onChange={event => setCode(event.target.value)} placeholder={kind === "other" ? "Örn. XAG:GRAM (gümüş)" : "Örn. THYAO, TTE, BTC"} maxLength={80}/></label></div>}
-      <div className="form-row"><label>Miktar<input inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} placeholder="Örn. 10 veya 0,5" required/><small>{kind === 'gold' ? (unitFor(kind,preset) === 'gram' ? 'Gram cinsinden miktar' : 'Adet olarak miktar') : kind === 'crypto' ? 'Coin miktarı' : kind === 'equity' || kind === 'fund' ? 'Pay/adet miktarı' : 'Sahip olduğun miktar'}</small></label><label>Hepsinin toplam güncel değeri<input inputMode="decimal" value={totalValue} onChange={event => setTotalValue(event.target.value)} placeholder="Örn. 25.000" required/></label></div>
+      <div className="form-row"><label>Miktar<input inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} placeholder="Örn. 10 veya 0,5" required/><small>{kind === 'gold' ? (unitFor(kind,preset) === 'gram' ? 'Gram cinsinden miktar' : 'Adet olarak miktar') : kind === 'crypto' ? 'Coin miktarı' : kind === 'equity' || kind === 'fund' ? 'Pay/adet miktarı' : 'Sahip olduğun miktar'}</small></label><label>Birim fiyat<input inputMode="decimal" value={unitPriceInput} onChange={event => { setUnitPriceInput(event.target.value); setPriceSource('') }} placeholder="Örn. 2.500,00" required/></label></div>
+      <div className="form-row"><div><button type="button" className="secondary-button" onClick={() => void fetchEntryPrice(kind === 'gold' ? preset : code.trim() || name.trim(), 'create')} disabled={fetchingEntryPrice}>{fetchingEntryPrice ? 'Fiyat alınıyor…' : 'Güncel birim fiyatı getir'}</button><small>BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş desteklenir.</small></div><div className="budget-note"><b>Hesaplanan toplam</b><strong>{createTotalPreview ? formatMoney(createTotalPreview) : '—'}</strong><small>Miktar × birim fiyat</small></div></div>
       <div className="form-row"><label>Değer hangi para biriminde?<select value={currency} onChange={event => setCurrency(event.target.value)}><option value="TRY">Türk lirası (₺)</option><option value="USD">ABD doları ($)</option><option value="EUR">Euro (€)</option></select></label><label>Bu değer hangi tarihe ait?<input type="datetime-local" value={effectiveAt} onChange={event => setEffectiveAt(event.target.value)} required/></label></div>
       <details><summary>İsteğe bağlı ayrıntılar</summary><label>Değer kaynağı<input value={source} onChange={event => setSource(event.target.value)} maxLength={100} placeholder="Örn. banka uygulaması, borsa, kuyumcu"/></label><label>Not<input value={note} onChange={event => setNote(event.target.value)} maxLength={500} placeholder="İsteğe bağlı"/></label></details>
       <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowCreate(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Varlığı ekle'}</button></div>
@@ -189,8 +218,9 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
           <div className="asset-actions"><button className="secondary-button" onClick={() => beginUpdate(holding)}><RefreshCw size={14}/> Toplam değeri güncelle</button><button className="subtle-button" onClick={() => void onArchive(holding.id)}><Archive size={14}/> Arşivle</button></div>
           {updatingId === holding.id && <form className="entry-form" onSubmit={event => void update(holding,event)}>
             <h3>Varlığın güncel değeri</h3>
-            <p>Yeni miktarı ve hepsinin toplam değerini gir. Eski kayıt silinmez.</p>
-            <div className="form-row"><label>Miktar<input inputMode="decimal" value={updateQuantity} onChange={event => setUpdateQuantity(event.target.value)} required/></label><label>Hepsinin toplam değeri<input inputMode="decimal" value={updateTotal} onChange={event => setUpdateTotal(event.target.value)} required/></label></div>
+            <p>Yeni miktarı ve birim fiyatı gir. Toplam değer otomatik hesaplanır; eski kayıt silinmez.</p>
+            <div className="form-row"><label>Miktar<input inputMode="decimal" value={updateQuantity} onChange={event => setUpdateQuantity(event.target.value)} required/></label><label>Birim fiyat<input inputMode="decimal" value={updateUnitPrice} onChange={event => setUpdateUnitPrice(event.target.value)} required/></label></div>
+            <div className="form-row"><div><button type="button" className="secondary-button" onClick={() => void fetchEntryPrice(holding.instrumentCode, 'update')} disabled={fetchingUpdatePrice}>{fetchingUpdatePrice ? 'Fiyat alınıyor…' : 'Güncel birim fiyatı getir'}</button><small>Desteklenmeyen varlıklarda birim fiyatı elle girebilirsin.</small></div><div className="budget-note"><b>Hesaplanan toplam</b><strong>{updateTotalPreview ? formatMoney(updateTotalPreview) : '—'}</strong><small>Miktar × birim fiyat</small></div></div>
             <div className="form-row"><label>Para birimi<select value={updateCurrency} onChange={event => setUpdateCurrency(event.target.value)}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label><label>Tarih<input type="datetime-local" value={updateDate} onChange={event => setUpdateDate(event.target.value)} required/></label></div>
             <details><summary>Kaynak (isteğe bağlı)</summary><input value={updateSource} onChange={event => setUpdateSource(event.target.value)} maxLength={100} placeholder="Değerin kaynağı"/></details>
             <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setUpdatingId('')}>Vazgeç</button><button className="primary-button" type="submit" disabled={busy}>Güncelle</button></div>
