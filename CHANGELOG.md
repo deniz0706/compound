@@ -175,3 +175,11 @@
 - Revisited the accounting design against the existing single-kind transaction ledger. A single sale-income row cannot correctly recognize its fee as an expense, so the design now requires a principal row plus a separate optional fee-expense row, both tied to one stable trade ID and persisted atomically with the holding quantity snapshot.
 - This is a design correction only. No trade UI, ledger mutation, or balance behavior has been enabled yet. Implementation remains open in the roadmap.
 - No tests were run for this documentation-only checkpoint.
+
+## Asset trade domain foundation — 2026-12-11
+
+- Added a pure asset-trade settlement domain that calculates gross principal, fees, and net cash settlement separately using the existing fixed-precision asset valuation arithmetic.
+- Purchase settlement is gross principal plus fees; sale settlement is gross proceeds less fees. A sale whose fees consume all proceeds is rejected.
+- Added regression cases for buy/sell settlement, fractional quantities, high-precision token prices, invalid currencies/fees, and invalid timestamps.
+- The ledger/repository/UI integration is still open; this domain foundation alone does not change account balances or portfolio holdings.
+- GitHub Actions verification pending.
