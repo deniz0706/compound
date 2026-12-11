@@ -1,5 +1,5 @@
 import type { FinancialDebt } from '../../domain/debt'
-import { validateDebt, validateDebtRepaymentTransaction } from '../../domain/debt'
+import { validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction } from '../../domain/debt'
 import { markDeleted } from '../../domain/record'
 import { getDatabase } from './db'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
@@ -17,6 +17,9 @@ export class IndexedDbDebtRepository {
     const allocatedByTransaction = new Map<string, number>()
     for (const item of candidateDebts) {
       validateDebt(item)
+      const origin = transactionById.get(item.originTransactionId)
+      if (!origin) throw new TypeError('Borç başlangıç hareketi bulunamadı.')
+      validateDebtOriginationTransaction(item, origin)
       for (const repayment of item.repayments) {
         const ledger = transactionById.get(repayment.transactionId)
         if (!ledger) throw new TypeError('Borç geri ödemesinin bağlı olduğu defter işlemi bulunamadı.')
