@@ -1,5 +1,12 @@
 # COMPOUND — Changelog
 
+## UI checkpoint — show reciprocal exchange-rate direction — 2026-12-11
+
+- Updated exchange-rate history to show both the stored quote and its inverse for every currency pair.
+- A TRY-based rate now also shows the foreign currency's TRY equivalent; the reverse direction is shown when the stored pair is foreign-to-TRY.
+- Reciprocal values are calculated from the stored fixed-precision rate using integer arithmetic. No duplicate rate records are created and the original historical snapshot remains unchanged.
+- Verification: source and documentation commits created; CI/build verification pending.
+
 ## UI checkpoint — Settings and archive responsive polish — 2026-12-11
 
 - Reworked the reminder settings card with a clearer heading, status treatment, readable explanatory copy, and vertically stacked controls on narrow screens.
