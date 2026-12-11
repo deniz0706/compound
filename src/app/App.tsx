@@ -46,6 +46,7 @@ import { useTransactionEntryActions } from '../features/transactions/useTransact
 import { usePaymentActions } from '../features/payments/usePaymentActions'
 import { useCapitalGoalActions } from '../features/goals/useCapitalGoalActions'
 import { useBudgetActions } from '../features/budgets/useBudgetActions'
+import { useCategoryManagementActions } from '../features/categories/useCategoryManagementActions'
 import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -331,87 +332,6 @@ function App() {
     }
   }
 
-  async function saveCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const name = categoryName.trim()
-      const existing = customCategories.find(item => item.id === editingCategoryId)
-      const now = new Date()
-      const category: FinancialCategory = {
-        ...(existing ?? newRecordMetadata(now)),
-        name,
-        kind: categoryKind,
-        parentId: categoryParentId || null,
-        color: categoryColor,
-        icon: categoryIcon,
-        sortOrder: existing?.sortOrder ?? customCategories.filter(item => item.kind === categoryKind).length + 1,
-        archivedAt: null,
-        isSystem: existing?.isSystem ?? false,
-        updated_at: now.toISOString(),
-        deleted_at: null
-      }
-      await persistCategory(category)
-      setCategoryParentId('')
-      setCategoryColor('#9299A3')
-      setCategoryIcon('shapes')
-      setCategoryName('')
-      setEditingCategoryId(null)
-      setShowCategoryForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Kategori kaydedilemedi.')
-    }
-  }
-
-  async function deleteCategory(id: string) {
-    try { await archiveCategoryRecord(id); await reload() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategori arşivlenemedi.') }
-  }
-
-  function editCategory(category: FinancialCategory) {
-    setEditingCategoryId(category.id)
-    setCategoryName(category.name)
-    setCategoryKind(category.kind)
-    setCategoryParentId(category.parentId ?? '')
-    setCategoryColor(category.color)
-    setCategoryIcon(category.icon)
-    setShowCategoryForm(true)
-  }
-
-  function toggleCategoryForm() {
-    if (showCategoryForm) {
-      setShowCategoryForm(false)
-      setEditingCategoryId(null)
-      setCategoryName('')
-      setCategoryParentId('')
-      setCategoryColor('#9299A3')
-      setCategoryIcon('shapes')
-      return
-    }
-    setEditingCategoryId(null)
-    setCategoryName('')
-    setCategoryParentId('')
-    setCategoryColor('#9299A3')
-    setCategoryIcon('shapes')
-    setCategoryKind('expense')
-    setShowCategoryForm(true)
-  }
-
-  async function mergeCategory(id: string) {
-    const source = customCategories.find(item => item.id === id)
-    if (!source || source.isSystem) return
-    const targetName = window.prompt('Birleştirilecek hedef kategori adını yaz')
-    if (!targetName) return
-    const target = customCategories.find(item => item.kind === source.kind && item.id !== id && item.archivedAt === null && item.name.toLocaleLowerCase('tr-TR') === targetName.trim().toLocaleLowerCase('tr-TR'))
-    if (!target) { setError('Aynı türde aktif hedef kategori bulunamadı.'); return }
-    if (!window.confirm(source.name + ' kategorisindeki tüm kayıtlar ' + target.name + ' kategorisine taşınacak. Devam edilsin mi?')) return
-    try { await mergeCategories(id, target.id); await reload() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Kategoriler birleştirilemedi.') }
-  }
-
-
-
   async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -569,6 +489,14 @@ function App() {
     persistBudget: budget => budgetRepo.save(budget),
     deleteBudgetRecord: id => budgetRepo.softDelete(id),
     reload
+  })
+
+
+  const { saveCategory, deleteCategory, editCategory, toggleCategoryForm, mergeCategory } = useCategoryManagementActions({
+    categories: customCategories, categoryName, categoryKind, categoryParentId, categoryColor, categoryIcon,
+    editingCategoryId, showCategoryForm, setCategoryName, setCategoryKind, setCategoryParentId,
+    setCategoryColor, setCategoryIcon, setEditingCategoryId, setShowCategoryForm, setError,
+    persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories, reload
   })
 
   let minimumTransactionMinorUnits: number | null = null
