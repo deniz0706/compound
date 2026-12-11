@@ -22,6 +22,7 @@
 - [x] Record income, expense, and transfer.
 - [x] Manual entry, editing, categories, notes, dates, and filters.
 - [x] Preserve original currency and historical exchange-rate snapshot.
+- [x] Display both directions of every stored exchange-rate pair, including foreign-currency-to-TRY equivalents via a precise reciprocal calculation.
 - [x] Add fixed-precision historical exchange-rate model, provenance, local persistence, and exact currency conversion helper.
 - [x] Add FX account conversion and historical-rate consolidated TRY net-worth reporting with explicit missing-rate warnings.
 
