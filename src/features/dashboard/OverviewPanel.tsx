@@ -23,6 +23,7 @@ interface OverviewPanelProps {
   inAppReminders: { id: string; date: string; body: string }[]
   showInAppReminders: boolean
   onOpenTransactions: () => void
+  onOpenAccounts: () => void
   onOpenGoals: () => void
   onDeleteTransaction: (id: string) => void
   onEditTransaction: (transaction: FinancialTransaction) => void
@@ -31,7 +32,7 @@ interface OverviewPanelProps {
 export function OverviewPanel({
   metrics, accounts, transactions, capitalGoals, categories, financialInsights,
   recentTransactions, inAppReminders, showInAppReminders,
-  onOpenTransactions, onOpenGoals, onDeleteTransaction, onEditTransaction
+  onOpenTransactions, onOpenAccounts, onOpenGoals, onDeleteTransaction, onEditTransaction
 }: OverviewPanelProps) {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, monthIncome, monthExpense,
@@ -40,7 +41,7 @@ export function OverviewPanel({
 
   return <>
     <section className="balance-card">
-      <div className="balance-top"><span>NET VARLIK · TÜM PARA BİRİMLERİ · TRY</span><span className="period-pill">Tüm hesaplar <ChevronRight size={13} /></span></div>
+      <div className="balance-top"><span>NET VARLIK · TÜM PARA BİRİMLERİ · TRY</span><button type="button" className="period-pill" onClick={onOpenAccounts} aria-label="Tüm hesapları aç">Tüm hesaplar <ChevronRight size={13} /></button></div>
       <div className="balance-value">{consolidatedNetWorth.complete ? formatMoney(createMoney(netWorth, 'TRY')) : '—'}</div>
       <div className="balance-foot"><span className="balance-dot" /> {!consolidatedNetWorth.complete ? 'Eksik kur: ' + consolidatedNetWorth.missingCurrencies.join(', ') : consolidatedNetWorth.staleCurrencies.length ? 'Eski kur verisi: ' + consolidatedNetWorth.staleCurrencies.join(', ') + ' · Kurları yenile' : (accounts.length ? accounts.length + ' hesap takip ediliyor' : 'Henüz hesap eklenmedi')}</div>
       <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
