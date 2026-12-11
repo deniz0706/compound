@@ -6,7 +6,7 @@ import { validateTransaction, type FinancialTransaction } from '../domain/transa
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, createSystemCategories, SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
 import { validateObligation, type FinancialObligation } from '../domain/obligation'
-import { validateDebt, type FinancialDebt } from '../domain/debt'
+import { validateDebt, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
@@ -217,11 +217,16 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row); const category = categoryMap.get(row.categoryId); if (!category || category.kind !== 'expense') throw new TypeError('Bütçe kategorisi yedekte bulunamadı.') })
+  const debtRepaymentAllocations = new Map<string, number>()
   validateRows<FinancialDebt>(data.debts, 'Borç/alacak', row => {
     validateDebt(row)
     for (const repayment of row.repayments) {
       const transaction = transactionMap.get(repayment.transactionId)
-      if (!transaction || transaction.deleted_at !== null || transaction.amount.currency !== row.principal.currency) throw new TypeError('Borç geri ödemesi yedekte geçerli bir defter işlemine bağlı olmalı.')
+      if (!transaction) throw new TypeError('Borç geri ödemesi yedekte geçerli bir defter işlemine bağlı olmalı.')
+      validateDebtRepaymentTransaction(row, repayment, transaction)
+      const allocated = (debtRepaymentAllocations.get(repayment.transactionId) ?? 0) + repayment.amount.minorUnits
+      if (!Number.isSafeInteger(allocated) || allocated > transaction.amount.minorUnits) throw new TypeError('Borç geri ödeme eşleştirmeleri defter işlem tutarını aşıyor.')
+      debtRepaymentAllocations.set(repayment.transactionId, allocated)
     }
   })
   validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
