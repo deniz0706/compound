@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getQuickExpenseAccountId, getQuickExpenseTitle } from './quick-expense'
 import { newRecordMetadata } from '../../domain/record'
-import { SYSTEM_CATEGORIES } from '../../domain/category'
+import { SYSTEM_CATEGORIES, type FinancialCategory } from '../../domain/category'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
 
@@ -25,6 +25,8 @@ describe('quick expense defaults', () => {
   })
   it('uses custom or built-in category names without requiring a title field', () => {
     expect(getQuickExpenseTitle(SYSTEM_CATEGORIES.find(item => item.name === 'Market' && item.kind === 'expense')!.id, [])).toBe('Market')
+    const custom: FinancialCategory = { ...newRecordMetadata(), id: 'custom-coffee', name: 'Kahve', kind: 'expense', parentId: null, color: '#000000', icon: 'coffee', sortOrder: 1, archivedAt: null, isSystem: false }
+    expect(getQuickExpenseTitle(custom.id, [custom])).toBe('Kahve')
     expect(getQuickExpenseTitle('', [])).toBe('Harcama')
   })
 })
