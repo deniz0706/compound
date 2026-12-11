@@ -300,3 +300,13 @@
 - Added explicit audit work for payment source-of-truth consolidation, migration/reconciliation, portfolio model and custody relationships, planning workflow overlap, AssetsPanel complexity, CSS duplication, IndexedDB aggregate boundaries, and the opaque `compound-assets.zip` archive.
 - No financial records, source models, or user data were migrated or deleted in this audit increment. The archive is intentionally not deleted until its contents and references can be inspected.
 - This is a correction of scope and a decision checkpoint, not a claim that the product has already been simplified.
+
+
+## Payment surface deduplication — 2026-12-11
+
+- Removed 6.7 KB of repeated payment presentation from `ObligationsPanel`: card-statement due rows, recurring income/expense forecast rows, and a second installment calendar are no longer rendered there because the chronological payment view already presents them.
+- Kept the underlying card statement and recurring schedule records intact, as well as the installment transfer-reconciliation and unreconciliation actions.
+- Removed the separate manual installment paid/pending mutation path. Installment settlement is now controlled through actual bank-to-card transfer reconciliation, avoiding a second editable payment-status path that could disagree with the ledger.
+- Kept legacy installments already marked paid out of the upcoming chronology, with a regression test.
+- Removed now-unused panel props and App wiring. No payment, statement, recurring-template, or installment records were deleted or migrated.
+- Verification: GitHub Actions validation, build, security scan, and PWA deployment were triggered for the code commits; results pending at checkpoint time.
