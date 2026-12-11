@@ -272,7 +272,7 @@ function App() {
     reload
   })
 
-  const retroactiveMatches = retroactiveRule ? transactions.filter(item => item.kind === retroactiveRule.kind && item.categoryId === null && matchCategoryRule(item.title, { kind: item.kind, accountId: item.accountId, amountMinorUnits: item.amount.minorUnits }, [retroactiveRule]) !== null) : []
+  const retroactiveMatches = retroactiveRule ? transactions.filter(item => item.kind === retroactiveRule.kind && item.categoryId === null && !item.debtAllocation && !item.assetTradeAllocation && matchCategoryRule(item.title, { kind: item.kind, accountId: item.accountId, amountMinorUnits: item.amount.minorUnits }, [retroactiveRule]) !== null) : []
 
   const { saveCategoryAutomationRule, applyRetroactiveRule, applyBulkCategory, deleteTransaction } = useTransactionCategorizationActions({
     transactions, entryTitle, entryCategory, entryKind, retroactiveRule, retroactiveMatches,
@@ -288,8 +288,8 @@ function App() {
   useEffect(() => {
     if (ruleSuggestion && !entryCategory && !editingTransactionId) setEntryCategory(ruleSuggestion.categoryId)
   }, [ruleSuggestion?.categoryId, entryCategory, editingTransactionId])
-  const unassignedExpenses = transactions.filter(item => item.kind === 'expense' && item.categoryId === null)
-  const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
+  const unassignedExpenses = transactions.filter(item => item.kind === 'expense' && item.categoryId === null && !item.debtAllocation && !item.assetTradeAllocation)
+  const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null && !item.debtAllocation && !item.assetTradeAllocation)
   const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
   const dueRecurringItems = recurringItems.filter(item => item.status === 'active' && item.nextDueOn <= localDateString())
 
