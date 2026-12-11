@@ -168,3 +168,13 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Refresh asset-screen hierarchy, cards, picker controls, and narrow-screen layout.
 - [x] Make the existing-holding update flow fetch and lock automatic-market prices rather than accepting a manual override.
 - [ ] Add saved-holding market history and 24-hour movement directly to each card; verify on Android and iPhone PWA.
+
+
+## Asset portfolio redesign and display currency — 2026-12-11
+
+- [x] Add a user-selectable portfolio display currency (TRY, USD, EUR, GBP, CHF, JPY) and persist the preference locally without changing saved holding currencies or valuation history.
+- [x] Convert holding cards, category totals, portfolio total, and chart presentation only when an applicable saved FX rate exists; report omitted values rather than inventing a rate.
+- [x] Preserve the TRY and USD portfolio subtotals alongside the selected-currency total.
+- [x] Redesign the portfolio overview, currency control, summary hierarchy, holding-card grid, and responsive mobile layout while retaining filters, account linking, history, charts, refresh, edit, archive, and add flows.
+- [x] Add unit coverage for direct/inverse FX conversion, missing-rate handling, chart conversion, and same-currency aggregation.
+- [ ] Run typecheck, full test suite, production build, and verify the redesigned screen on Android and iPhone PWA.
