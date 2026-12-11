@@ -1,3 +1,11 @@
+## Market refresh cadence and retry backoff — 2026-12-11
+
+- Automatic spot-price refresh now runs on asset-page entry when the last successful refresh is at least 24 hours old.
+- A failed automatic request is retried no more frequently than once per hour, avoiding a five-minute retry loop while a provider is unavailable or rate-limiting requests.
+- Manual refresh remains available and unchanged.
+- Existing quote timestamp checks and unit-price equality checks continue to prevent stale or unchanged quotes from creating duplicate valuation snapshots.
+- Verification: GitHub Actions typecheck, unit tests, production build, and PWA deployment pending.
+
 ## Local sync status visibility — 2026-12-11
 
 - Added a Settings panel for the durable IndexedDB sync outbox and unresolved conflict count.
