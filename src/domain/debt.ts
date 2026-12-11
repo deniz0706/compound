@@ -1,0 +1,83 @@
+import type { Money } from './money'
+import type { RecordMetadata } from './record'
+
+export type DebtDirection = 'payable' | 'receivable'
+export type DebtStatus = 'active' | 'settled'
+
+export interface DebtRepayment {
+  transactionId: string
+  amount: Money
+  paidOn: string
+  principalMinorUnits: number
+  interestMinorUnits: number
+  feeMinorUnits: number
+}
+
+export interface FinancialDebt extends RecordMetadata {
+  direction: DebtDirection
+  title: string
+  counterparty: string
+  principal: Money
+  outstandingPrincipalMinorUnits: number
+  openedOn: string
+  dueOn: string | null
+  annualInterestBasisPoints: number | null
+  totalFeeMinorUnits: number
+  status: DebtStatus
+  repayments: DebtRepayment[]
+  note: string | null
+}
+
+function validDate(value: string): boolean {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value)
+  if (!match) return false
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return date.getUTCFullYear() === Number(match[1]) && date.getUTCMonth() + 1 === Number(match[2]) && date.getUTCDate() === Number(match[3])
+}
+
+function safeNonNegative(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(label + ' sıfır veya pozitif güvenli tam sayı olmalı.')
+}
+
+export function validateDebt(debt: FinancialDebt): void {
+  if (!debt.title.trim() || !debt.counterparty.trim()) throw new TypeError('Borç adı ve karşı taraf gerekli.')
+  if (!['payable', 'receivable'].includes(debt.direction)) throw new TypeError('Borç yönü geçersiz.')
+  if (!['active', 'settled'].includes(debt.status)) throw new TypeError('Borç durumu geçersiz.')
+  if (!validDate(debt.openedOn) || (debt.dueOn !== null && (!validDate(debt.dueOn) || debt.dueOn < debt.openedOn))) throw new TypeError('Borç tarihleri geçersiz.')
+  if (!Number.isSafeInteger(debt.principal.minorUnits) || debt.principal.minorUnits <= 0) throw new RangeError('Ana para pozitif güvenli tam sayı olmalı.')
+  safeNonNegative(debt.outstandingPrincipalMinorUnits, 'Kalan ana para')
+  safeNonNegative(debt.totalFeeMinorUnits, 'Toplam ücret')
+  if (debt.outstandingPrincipalMinorUnits > debt.principal.minorUnits) throw new RangeError('Kalan ana para başlangıç anaparasını aşamaz.')
+  if (debt.annualInterestBasisPoints !== null && (!Number.isSafeInteger(debt.annualInterestBasisPoints) || debt.annualInterestBasisPoints < 0 || debt.annualInterestBasisPoints > 100000)) throw new RangeError('Yıllık faiz oranı geçersiz.')
+  let principalPaid = 0
+  for (const repayment of debt.repayments) {
+    if (!repayment.transactionId.trim() || !validDate(repayment.paidOn) || repayment.amount.currency !== debt.principal.currency) throw new TypeError('Geri ödeme kaydı geçersiz.')
+    if (!Number.isSafeInteger(repayment.amount.minorUnits) || repayment.amount.minorUnits <= 0) throw new RangeError('Geri ödeme tutarı pozitif olmalı.')
+    safeNonNegative(repayment.principalMinorUnits, 'Anapara ödemesi')
+    safeNonNegative(repayment.interestMinorUnits, 'Faiz ödemesi')
+    safeNonNegative(repayment.feeMinorUnits, 'Masraf ödemesi')
+    const components = repayment.principalMinorUnits + repayment.interestMinorUnits + repayment.feeMinorUnits
+    if (!Number.isSafeInteger(components) || components !== repayment.amount.minorUnits) throw new RangeError('Geri ödeme dağılımı toplam tutarla eşleşmeli.')
+    principalPaid += repayment.principalMinorUnits
+    if (!Number.isSafeInteger(principalPaid)) throw new RangeError('Anapara ödeme toplamı güvenli sınırı aşıyor.')
+  }
+  if (debt.principal.minorUnits - principalPaid !== debt.outstandingPrincipalMinorUnits) throw new RangeError('Kalan anapara, geri ödeme geçmişiyle uyuşmuyor.')
+  if ((debt.status === 'settled') !== (debt.outstandingPrincipalMinorUnits === 0)) throw new TypeError('Borç durumu kalan anaparayla uyuşmuyor.')
+  const ids = new Set<string>()
+  for (const repayment of debt.repayments) {
+    if (ids.has(repayment.transactionId)) throw new TypeError('Aynı defter işlemi birden fazla kez eşleştirilemez.')
+    ids.add(repayment.transactionId)
+  }
+}
+
+/** Net-worth sign: payables reduce wealth; receivables increase it. */
+export function calculateDebtNetWorthEffect(debts: FinancialDebt[], currency: Money['currency']): number {
+  let total = 0
+  for (const debt of debts) {
+    validateDebt(debt)
+    if (debt.deleted_at !== null || debt.status !== 'active' || debt.principal.currency !== currency) continue
+    total += debt.direction === 'payable' ? -debt.outstandingPrincipalMinorUnits : debt.outstandingPrincipalMinorUnits
+    if (!Number.isSafeInteger(total)) throw new RangeError('Borç net varlık toplamı güvenli sınırı aşıyor.')
+  }
+  return total
+}
