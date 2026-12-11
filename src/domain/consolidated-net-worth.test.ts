@@ -53,7 +53,7 @@ describe('consolidated net worth', () => {
     const holding: AssetHolding = { ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'gold', name: '24 ayar gram altın', kind: 'gold', instrumentCode: 'gold:gram:24k', unit: 'gram', purity: '24 ayar', note: null }
     const valuation: AssetValuation = { ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'gold-price', holdingId: 'gold', quantityScaled: 2_500_000, unitPrice: { minorUnits: 650000, currency: 'TRY' }, effectiveAt: '2026-01-01T00:00:00.000Z', sourceLabel: 'Kuyumcu' }
     const result = calculateConsolidatedNetWorth([account('cash', 'TRY', 100000)], [], [], 'TRY', new Date('2026-01-07T00:00:00.000Z'), [], [holding], [valuation])
-    expect(result).toMatchObject({ assetsMinorUnits: 1725000, netWorthMinorUnits: 1725000, complete: true, staleCurrencies: ['asset:gold:gram:24k'] })
+    expect(result).toMatchObject({ assetsMinorUnits: 1725000, netWorthMinorUnits: 1725000, complete: true, staleCurrencies: [], staleAssets: ['gold:gram:24k'] })
   })
   it('uses inverse rates and never uses a future quote', () => {
     const old = rate('USD', 'TRY', 3_000_000_000, '2026-01-01T00:00:00.000Z')
