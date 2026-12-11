@@ -2,7 +2,6 @@ import type { FinancialDebt, DebtRepayment } from '../../domain/debt'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { validateTransaction } from '../../domain/transaction'
 import { validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction } from '../../domain/debt'
-import { markDeleted } from '../../domain/record'
 import { getDatabase } from './db'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
 
@@ -124,17 +123,4 @@ export class IndexedDbDebtRepository {
       .sort((a, b) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31') || a.title.localeCompare(b.title, 'tr'))
   }
 
-  async softDelete(id: string, now = new Date()): Promise<void> {
-    throw new TypeError('Borç kayıtları bağlı nakit hareketlerini ve net varlık geçmişini korumak için silinemez; borcu geri ödemelerle kapat.');
-    /* istanbul ignore next */
-    const database = await getDatabase()
-    const tx = database.transaction(['debts', 'syncOutbox'], 'readwrite')
-    const store = tx.objectStore('debts')
-    const debt = await store.get(id)
-    if (!debt || debt.deleted_at !== null) { await tx.done; return }
-    const deleted = markDeleted(debt, now)
-    await store.put(deleted)
-    await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('debts', deleted, debt, now))
-    await tx.done
-  }
 }
