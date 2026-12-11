@@ -1,5 +1,13 @@
 # COMPOUND — Changelog
 
+## Dashboard behavior update — selectable balance account — 2026-12-11
+
+- Replaced the balance card's “Tüm hesaplar” navigation action with an inline account selector.
+- The selector offers all accounts (consolidated TRY net worth) or one active account; selecting an account updates only the balance card without navigating away or filtering other dashboard metrics.
+- Individual balances use the account's own currency. Credit-card accounts are explicitly labelled as card debt, following the domain's positive-liability balance convention.
+- Archived accounts are excluded from the selector; if a selected account is archived/deleted, the display safely falls back to all accounts.
+- Verification: source and documentation commits created; automated CI/build and device visual verification pending.
+
 ## UI checkpoint — dashboard responsive layout and account shortcut — 2026-12-11
 
 - Improved dashboard balance card, section headings, statistic cards, spendable balance strip, lower panels, and net-worth history text wrapping on narrow screens.
