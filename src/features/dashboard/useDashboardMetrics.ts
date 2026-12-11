@@ -18,7 +18,8 @@ export function useDashboardMetrics(
   transactions: FinancialTransaction[],
   exchangeRates: ExchangeRate[],
   obligations: FinancialObligation[],
-  recurringItems: RecurringTransaction[]
+  recurringItems: RecurringTransaction[],
+  debts: FinancialDebt[] = []
 ) {
   const todayKey = localDateString()
   return useMemo(() => {
