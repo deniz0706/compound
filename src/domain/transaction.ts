@@ -99,8 +99,7 @@ export function validateTransaction(transaction: FinancialTransaction): void {
     if (trade.quantityScaled <= 0 || trade.grossMinorUnits <= 0) throw new RangeError('Varlık işlem miktarı ve anapara pozitif olmalı.')
     if (trade.role === 'principal') {
       const expectedKind = trade.side === 'buy' ? 'expense' : 'income'
-      if (transaction.kind !== expectedKind || transaction.amount.minorUnits !== trade.grossMinorUnits ||
-          transaction.amount.currency !== transaction.amount.currency || transaction.categoryId !== null) {
+      if (transaction.kind !== expectedKind || transaction.amount.minorUnits !== trade.grossMinorUnits || transaction.categoryId !== null) {
         throw new TypeError('Varlık işlem anaparası yön, tutar ve kategori kurallarına uymuyor.')
       }
     } else if (transaction.kind !== 'expense' || trade.feeMinorUnits <= 0 ||
