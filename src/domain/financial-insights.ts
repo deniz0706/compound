@@ -31,6 +31,8 @@ export interface FinancialInsightInput {
   savingsRate: number | null
   missingCurrencies?: string[]
   staleCurrencies?: string[]
+  missingAssets?: string[]
+  staleAssets?: string[]
   referenceDate?: Date
 }
 
@@ -165,6 +167,31 @@ export function buildFinancialInsights(input: FinancialInsightInput): FinancialI
         action: 'Döviz & Kurlar bölümünden referans kurlarını yenile.'
       })
     }
+  }
+
+  const missingAssets = [...new Set(input.missingAssets ?? [])]
+  if (missingAssets.length) {
+    insights.push({
+      id: 'missing-asset-valuations',
+      severity: 'warning',
+      priority: 74,
+      title: 'Bazı varlıkların fiyatı girilmemiş',
+      summary: missingAssets.join(', ') + ' için miktar ve geçerli birim fiyat kaydı bulunamadı.',
+      reason: 'Fiyatı bilinmeyen varlıklar net varlığa sıfır değerle eklenmez; toplam eksik olarak işaretlenir.',
+      action: 'Altın & Varlıklar bölümünden ilgili enstrümanın miktarını ve tarihli birim fiyatını kaydet.'
+    })
+  }
+  const staleAssets = [...new Set(input.staleAssets ?? [])]
+  if (staleAssets.length) {
+    insights.push({
+      id: 'stale-asset-valuations',
+      severity: 'info',
+      priority: 29,
+      title: 'Bazı varlık değerlemeleri eski',
+      summary: staleAssets.join(', ') + ' için son fiyat kaydı beş günden eski.',
+      reason: 'Net varlık son kaydedilen miktar ve birim fiyatla hesaplanıyor; piyasa değeri değişmiş olabilir.',
+      action: 'Altın & Varlıklar bölümünden miktar ve fiyat snapshotını güncelle.'
+    })
   }
 
   return insights
