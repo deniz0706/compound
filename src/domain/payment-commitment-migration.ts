@@ -1,5 +1,4 @@
 import type { CardStatementRecord } from './card-statement-record'
-import { getCardStatementPaidMinorUnits } from './card-statement-record'
 import type { FinancialDebt } from './debt'
 import type { PaymentCommitment, PaymentCommitmentOrigin, PaymentSettlement } from './obligation'
 import { getPaymentCommitmentSourceKey } from './obligation'
