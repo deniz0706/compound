@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildPaymentTimeline } from './payment-timeline'
 import type { FinancialAccount } from './account'
 import type { FinancialObligation } from './obligation'
+import type { FinancialDebt } from './debt'
 import type { FinancialTransaction } from './transaction'
 import type { CardStatementRecord } from './card-statement-record'
 
@@ -32,4 +33,20 @@ describe('payment timeline', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0].status).toBe('paid')
   })
+  it('places debt maturities and completed repayments in the same chronology', () => {
+    const debt: FinancialDebt = {
+      id: 'loan', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null,
+      direction: 'payable', title: 'İhtiyaç kredisi', counterparty: 'Banka',
+      principal: { minorUnits: 50000, currency: 'TRY' }, originTransactionId: 'origin',
+      outstandingPrincipalMinorUnits: 30000, openedOn: '2026-01-01', dueOn: '2026-12-25',
+      annualInterestBasisPoints: null, totalFeeMinorUnits: 0, status: 'active',
+      repayments: [{ transactionId: 'repayment', amount: { minorUnits: 20000, currency: 'TRY' }, paidOn: '2026-11-20', principalMinorUnits: 20000, interestMinorUnits: 0, feeMinorUnits: 0 }],
+      note: null
+    }
+    const rows = buildPaymentTimeline({ accounts: [account], obligations: [], debts: [debt], transactions: [], recurring: [], statements: [], today: '2026-12-11' })
+    expect(rows.map(row => row.kind)).toEqual(['debt-repayment', 'debt'])
+    expect(rows[1].amount.minorUnits).toBe(30000)
+    expect(rows[0].status).toBe('paid')
+  })
+
 })
