@@ -74,8 +74,10 @@
 ### Fast expense capture
 - [x] Add a home-screen quick-expense action that opens the existing transaction sheet in quick mode, defaults to the last-used active cash/bank account, and supports amount + optional category + save in 2–3 taps.
 - [x] Use an amount-first flow, last-used/default account, optional category, and category-derived default title; retain full editor for custom details.
-- [ ] Keep the full editor available; quick entry must create the same canonical ledger record and obey the same validation/invariants.
-- [ ] Test defaults, category selection, duplicate taps, cancellation, and offline persistence.
+- [x] Keep the full editor available; quick entry creates the same canonical ledger record through the same repository and validation/invariants.
+- [x] Extract and test last-used active cash/bank account defaults and custom/built-in category-derived titles; disable submission while saving to prevent duplicate taps.
+- [x] Keep cancellation write-free and preserve offline persistence through the existing IndexedDB transaction repository.
+- [ ] Verify the 2–3 tap experience and edge cases on Android and iPhone PWA.
 
 ### Loans, personal debts, and receivables
 - [x] Add the validated general debt/receivable domain model, currency-safe principal balance, liability/receivable direction, repayment allocation invariants, and local IndexedDB v14 store.
