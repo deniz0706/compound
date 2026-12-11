@@ -2,7 +2,7 @@
 
 - [x] Add CoinGecko TRY spot-price adapter for Bitcoin, Ethereum, and Solana.
 - [x] Add XAUS TRY-per-gram spot adapter for 24k gram gold and gram silver.
-- [x] Add a one-tap “Fiyatları güncelle” action in the asset portfolio; append dated valuation snapshots using the latest known quantity.
+- [x] Add a one-tap “Fiyatları güncelle” action and automatically refresh supported assets when the portfolio screen opens; append dated valuation snapshots using the latest known quantity.
 - [x] Preserve old valuation snapshots and label the source on each new snapshot.
 - [x] Reject invalid/non-positive prices and reject metal responses explicitly marked stale.
 - [ ] Verify provider response contracts, TypeScript, full tests, production build, and Android/PWA behavior in CI/device tests.
