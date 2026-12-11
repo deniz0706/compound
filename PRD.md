@@ -73,7 +73,7 @@ A place to record a potential purchase, investment idea, or unexpected opportuni
 - A transparent compound-growth simulator with starting capital, recurring contributions, assumed return, duration, and a projected growth chart. Simulation is illustrative, not a guaranteed return or a portfolio valuation.
 - A home-screen quick-expense workflow designed for common expenses to be entered in 2–3 taps, while retaining the full editor for detailed records.
 - General loans, borrowed/lent personal money, and other debts/receivables beyond credit cards and card installments, with partial repayment and no double counting.
-- Gold and investment holdings with dated quantity and unit-price snapshots; the user enters quantity and unit price, and the app calculates total current value automatically. For supported instruments (BTC/ETH/SOL, 24k gram gold, gram silver), the user can fetch the current unit price; unsupported instruments retain manual unit-price entry. Source and timestamp are stored, and prior snapshots feed net-worth history. Gold is an asset instrument, not an ISO currency; 24k/22k gram and coin types remain distinct.
+- Market-driven investment holdings with dated quantity and unit-price snapshots. Crypto is searched and selected from a CoinGecko catalogue by canonical provider ID (not an ambiguous ticker), with USD quotes, 24-hour movement, and seven-day history. 24k gram gold and gram silver use XAUS USD spot pricing; 24k gram gold and gram silver expose five-trading-day history. Selecting a supported market instrument fills its quote automatically; unsupported BIST/funds/retail coin gold retain explicit manual valuation. Gold remains a physical asset instrument, not an ISO currency; spot prices are not local dealer buy/sell quotes.
 - Inflation-adjusted growth projections that show nominal values alongside real purchasing-power values in today's TRY.
 - Responsive, offline-capable PWA.
 - Export and backup/restore.
@@ -81,7 +81,7 @@ A place to record a potential purchase, investment idea, or unexpected opportuni
 ### v1.5
 - Read-only bank/account transaction synchronization, subject to provider feasibility.
 - Recurring transaction automation.
-- Automatic FX and supported asset-price feeds with source and timestamp. Initial asset feed coverage: BTC/ETH/SOL, XAUS 24k gram gold TRY spot, and gram silver derived from XAUS USD/ounce spot plus the response USD/TRY rate; stale metal/FX data is rejected. Manual asset valuation remains available offline. BIST equities, funds, and retail/coin gold require separately validated providers.
+- Automatic FX and supported asset-price feeds with source and timestamp. Current market feed coverage: searchable CoinGecko crypto assets in USD, XAUS 24k gram gold in USD/gram, and XAUS gram silver derived from USD/troy-ounce spot. Market data refreshes at most once per 24 hours on asset-page entry and while the page remains open; unchanged quotes do not create duplicate valuation snapshots. Portfolio USD and TRY totals use the newest saved USD/TRY rate when available and disclose native-only subtotals otherwise. Manual valuation remains available offline. Background refresh, visible stale-state labels, secure provider-key configuration, BIST equities, funds, and local retail/coin gold remain open.
 - Portfolio and net-worth tracking.
 - Cash-flow forecasts and opportunity tracking.
 
