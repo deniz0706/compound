@@ -243,3 +243,22 @@
   .assets-page .asset-chart figcaption { font-size: .78rem; gap: 6px; }
   .assets-page .asset-chart-note { font-size: .82rem; }
 }
+
+
+.asset-card-market-history {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.asset-card-market-history > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.asset-card-market-history > div:first-child b { font-size: .84rem; }
+.asset-card-market-history > div:first-child small { color: var(--text-secondary, #8b91a0); font-size: .74rem; text-align: right; }
+.asset-card-market-history .asset-chart { margin: 0; }
+.asset-card-market-history .asset-chart-tooltip { min-height: 25px; font-size: .82rem; }
+.asset-card-market-history .asset-chart figcaption { font-size: .72rem; }
+@media (max-width: 420px) {
+  .asset-card-market-history > div:first-child { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .asset-card-market-history > div:first-child small { text-align: left; }
+}
