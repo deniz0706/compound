@@ -58,7 +58,7 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.tags && (transaction.tags.length > 20 || transaction.tags.some(tag => !tag.trim() || tag.length > 30))) throw new TypeError('Transaction tags must contain up to 20 non-empty labels of at most 30 characters.')
   if (transaction.debtAllocation) {
     const allocation = transaction.debtAllocation
-    if (transaction.kind === 'transfer' || !allocation.debtId.trim()) throw new TypeError('Debt allocation requires an income or expense transaction and a debt ID.')
+    if (transaction.kind === 'transfer' || typeof allocation.debtId !== 'string' || !allocation.debtId.trim() || !['payable', 'receivable'].includes(allocation.direction)) throw new TypeError('Debt allocation requires an income or expense transaction and a debt ID.')
     const expectedKind = allocation.stage === 'origination'
       ? allocation.direction === 'payable' ? 'income' : 'expense'
       : allocation.direction === 'payable' ? 'expense' : 'income'
