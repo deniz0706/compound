@@ -229,3 +229,13 @@
 - Extracted the sidebar/navigation shell and route grouping into `src/app/AppSidebar.tsx`. `App.tsx` remains large and still owns business workflows; further extraction is explicitly unfinished.
 - Important limitation: grouping the screens does not yet unify the underlying account/asset ledger. `AssetHolding.accountId` remains informational and consolidated net worth still aggregates account balances and holdings independently. No data-model change is claimed in this checkpoint.
 - Verification: source edits and route-reference inspection only. Automated typecheck, tests, production build, and device verification have not yet been run.
+
+
+## Product simplification — wallet, payments and app decomposition — 2026-12-11
+
+- Added XAU as a supported account currency so a bank gram-gold account can be recorded as an account balance rather than duplicated as a separate asset holding. Added XAU to the manual exchange-rate editor so the balance can be converted for TRY net-worth reporting when a rate is recorded.
+- Added an explicit Assets-page note distinguishing bank-held currency/gold accounts from separately held physical gold, crypto, equities and funds.
+- Collapsed manual exchange-rate maintenance, recurring payment templates, and income-allocation rules into optional sections within their respective product areas to reduce first-screen clutter.
+- Extracted backup export/restore and local data-audit state/actions into `src/app/useBackupManager.ts`; extracted sidebar navigation into `src/app/AppSidebar.tsx`.
+- Payment and wallet capabilities are now grouped in the same product destinations, but their domain records are not yet unified. In particular, `AssetHolding.accountId` remains informational; the net-worth calculation still treats holdings and account balances as independent contributions. This is explicitly open work, not a completed accounting fix.
+- Verification: source-level inspection only. Automated typecheck, tests, production build, and device checks have not been run in this environment.
