@@ -179,3 +179,10 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Add unit coverage for direct/inverse FX conversion, missing-rate handling, chart conversion, and same-currency aggregation.
 - [x] Run typecheck, full test suite, and production build in GitHub Actions; deploy the updated PWA successfully.
 - [ ] Verify the redesigned screen through real Android and iPhone PWA interaction; generate a signed APK in a manual/tag-triggered workflow.
+
+
+## Asset screen accessibility polish — 2026-12-11
+
+- [x] Replace browser-default white account and currency selectors with consistent dark controls, readable option surfaces, and visible keyboard focus.
+- [x] Improve chart tooltip, minimum/maximum labels, and explanatory note contrast, size, spacing, and responsive wrapping.
+- [ ] Verify select menus and chart readability on Android and iPhone PWA.
