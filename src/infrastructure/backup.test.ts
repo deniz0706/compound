@@ -23,8 +23,8 @@ describe('compound backup', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'], 'readwrite')
-    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'] as const) await tx.objectStore(name).clear()
+    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','debts','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'], 'readwrite')
+    for (const name of ['accounts','transactions','budgets','categories','obligations','debts','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
 
@@ -206,7 +206,26 @@ describe('compound backup', () => {
     const fallback = validated.data.categories.find(row => (row as { name: string }).name === 'Eski etiket') as { id: string }
     expect((validated.data.transactions[1] as { categoryId: string }).categoryId).toBe(fallback.id)
     expect(validated.data.categories.some(row => (row as { name: string; isSystem: boolean }).name === 'Market' && (row as { isSystem: boolean }).isSystem)).toBe(true)
-    expect(validated.formatVersion).toBe(7)
+    expect(validated.formatVersion).toBe(8)
+  })
+
+
+  it('normalizes v7 manual obligations into payment commitments without losing their status', async () => {
+    const current = await createCompoundBackup()
+    const legacyObligation = {
+      ...newRecordMetadata(), id: 'legacy-manual-payment', title: 'Eski kira',
+      amount: createMoney(125000, 'TRY'), dueOn: '2026-12-15',
+      accountId: null, status: 'paid' as const, note: null
+    }
+    const legacy = {
+      ...current, formatVersion: 7, databaseVersion: 15,
+      data: { ...current.data, obligations: [legacyObligation] }
+    }
+    const validated = validateCompoundBackup(legacy)
+    expect(validated.data.obligations[0]).toMatchObject({
+      id: legacyObligation.id, status: 'paid',
+      origin: { kind: 'manual' }, sourceKey: 'manual:legacy-manual-payment'
+    })
   })
 
   it('rejects malformed and unsupported backups before writing', async () => {
