@@ -1,27 +1,28 @@
 import type { FinancialObligation } from '../../domain/obligation'
-import { validateObligation } from '../../domain/obligation'
+import { normalizePaymentCommitment, validateObligation } from '../../domain/obligation'
 import { markDeleted } from '../../domain/record'
 import { getDatabase } from './db'
 import { createSyncOutboxEntry, persistLocalMutation } from '../sync/indexeddb-sync-outbox'
 
 export class IndexedDbObligationRepository {
   async save(obligation: FinancialObligation): Promise<void> {
-    validateObligation(obligation)
+    const normalized = normalizePaymentCommitment(obligation)
+    validateObligation(normalized)
     const database = await getDatabase()
-    if (obligation.accountId && obligation.deleted_at === null) {
+    if (normalized.accountId && normalized.deleted_at === null) {
       const tx = database.transaction(['accounts', 'obligations', 'syncOutbox'], 'readwrite')
-      const account = await tx.objectStore('accounts').get(obligation.accountId)
+      const account = await tx.objectStore('accounts').get(normalized.accountId)
       if (!account || account.deleted_at !== null || account.archivedAt != null) throw new TypeError('Ödeme hesabı bulunamadı veya etkin değil.')
-      if (account.openingBalance.currency !== obligation.amount.currency) throw new TypeError('Ödeme ve hesap para birimleri eşleşmiyor.')
+      if (account.openingBalance.currency !== normalized.amount.currency) throw new TypeError('Ödeme ve hesap para birimleri eşleşmiyor.')
       const store = tx.objectStore('obligations')
       const previous = await store.get(obligation.id)
-      const entry = createSyncOutboxEntry('obligations', obligation, previous)
-      await store.put(obligation)
+      const entry = createSyncOutboxEntry('obligations', normalized, previous)
+      await store.put(normalized)
       await tx.objectStore('syncOutbox').add(entry)
       await tx.done
       return
     }
-    await persistLocalMutation('obligations', obligation)
+    await persistLocalMutation('obligations', normalized)
   }
 
   async findActive(): Promise<FinancialObligation[]> {
