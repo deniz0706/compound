@@ -94,6 +94,7 @@ export function calculateConsolidatedNetWorth(
     if (!valuation) { missing.add('asset:' + holding.instrumentCode); continue }
     validateAssetValuation(valuation)
     const value = calculateAssetValuationValue(valuation)
+    if (at.getTime() - Date.parse(valuation.effectiveAt) > 5 * 24 * 60 * 60 * 1000) stale.add('asset:' + holding.instrumentCode)
     let converted = value.minorUnits
     if (value.currency !== reportingCurrency) {
       const rate = findApplicableRate(rates, value.currency, reportingCurrency, at)
