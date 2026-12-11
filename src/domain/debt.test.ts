@@ -45,7 +45,7 @@ describe('general debts', () => {
     expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], { ...ledger, kind: 'income', debtAllocation: { ...ledger.debtAllocation!, stage: 'repayment', direction: 'receivable' } })).toThrow()
     expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], { ...ledger, amount: { minorUnits: 20000, currency: 'TRY' }, debtAllocation: { ...ledger.debtAllocation!, principalMinorUnits: 20000 } })).toThrow()
     const receivable = { ...base, direction: 'receivable' as const, repayments: [{ ...base.repayments[0], principalMinorUnits: 30000 }] }
-    expect(() => validateDebtRepaymentTransaction(receivable, base.repayments[0], { ...ledger, kind: 'income' })).not.toThrow()
+    expect(() => validateDebtRepaymentTransaction(receivable, base.repayments[0], { ...ledger, kind: 'income', debtAllocation: { ...ledger.debtAllocation!, direction: 'receivable' } })).not.toThrow()
   })
 
   it('requires a settled state exactly when principal reaches zero', () => {
