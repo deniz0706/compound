@@ -38,6 +38,7 @@ export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: D
   const [repaymentCategoryId, setRepaymentCategoryId] = useState('')
   const [repaymentDate, setRepaymentDate] = useState(localDateString())
   const [scheduleMonths, setScheduleMonths] = useState('12')
+  const [scheduleFirstPaymentOn, setScheduleFirstPaymentOn] = useState(localDateString())
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -197,12 +198,12 @@ export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: D
         </div>}
         {debt.status === 'active' && debt.annualInterestBasisPoints !== null && <details className="debt-amortization">
           <summary>Ödeme planı tahmini</summary>
-          <label className="debt-schedule-term">Aylık taksit sayısı
+          <div className="form-row debt-schedule-controls"><label>İlk taksit tarihi<input type="date" value={scheduleFirstPaymentOn} onChange={event => setScheduleFirstPaymentOn(event.target.value)} /></label><label>Aylık taksit sayısı
             <input type="number" min="1" max="600" step="1" value={scheduleMonths} onChange={event => setScheduleMonths(event.target.value)} />
-          </label>
+          </label></div>
           {(() => {
             try {
-              const schedule = buildDebtAmortizationSchedule(debt, Number(scheduleMonths), debt.dueOn && debt.dueOn > localDateString() ? debt.dueOn : localDateString())
+              const schedule = buildDebtAmortizationSchedule(debt, Number(scheduleMonths), scheduleFirstPaymentOn)
               return <div className="debt-schedule-table"><div className="debt-schedule-row debt-schedule-head"><span># / Tarih</span><span>Taksit</span><span>Anapara</span><span>Faiz</span><span>Kalan</span></div>{schedule.map(row => <div className="debt-schedule-row" key={row.installmentNumber}><span>{row.installmentNumber} · {row.dueOn}</span><b>{formatMoney(row.payment)}</b><span>{formatMoney(row.principal)}</span><span>{formatMoney(row.interest)}</span><span>{formatMoney(row.remainingPrincipal)}</span></div>)}</div>
             } catch (cause) {
               return <p className="budget-note">{cause instanceof Error ? cause.message : 'Bu koşullarda ödeme planı hesaplanamadı.'}</p>
