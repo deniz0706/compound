@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Archive, Coins, Plus, RefreshCw } from 'lucide-react'
 import type { AssetHolding, AssetValuation, AssetKind } from '../../domain/asset'
 import { calculateAssetValuationValue, parseAssetQuantity } from '../../domain/asset'
-import { createMoney, formatMoney, parseMoneyInput, type CurrencyCode } from '../../domain/money'
+import { formatMoney, parseMoneyInput, type CurrencyCode } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
 
