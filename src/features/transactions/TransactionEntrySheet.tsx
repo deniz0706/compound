@@ -61,7 +61,7 @@ export function TransactionEntrySheet(props: Props) {
     onSplitAmountChange, tags, onTagsChange, installmentEnabled,
     onInstallmentEnabledChange, installmentCount, onInstallmentCountChange,
     installmentFirstDueOn, onInstallmentFirstDueOnChange, destinationAccountId,
-    onDestinationChange, date, onDateChange, onClose, onSubmit
+    onDestinationChange, date, onDateChange, onClose, onSubmit, saving = false
   } = props
   if (!show) return null
   const selectedAccount = accounts.find(account => account.id === accountId)
