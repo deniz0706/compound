@@ -50,6 +50,7 @@ export interface PaymentCommitmentMigrationReport {
   missingTransactionReferences: string[]
   missingAccountReferences: string[]
   sharedTransferReferences: string[]
+  overallocatedTransferReferences: string[]
   summary: { safe: number; review: number; excluded: number }
 }
 
@@ -77,21 +78,35 @@ export function buildPaymentCommitmentMigrationReport(
     existingKeys.add(key)
   }
 
-  const statementTransfers = new Set<string>()
-  for (const statement of activeStatements) for (const payment of statement.payments) statementTransfers.add(payment.transactionId)
-  const installmentTransfers = new Set<string>()
+  const transferUsage = new Map<string, { sources: Set<string>; allocatedMinorUnits: number }>()
+  const recordTransferUsage = (transactionId: string, source: string, amountMinorUnits: number) => {
+    const usage = transferUsage.get(transactionId) ?? { sources: new Set<string>(), allocatedMinorUnits: 0 }
+    usage.sources.add(source)
+    usage.allocatedMinorUnits += amountMinorUnits
+    transferUsage.set(transactionId, usage)
+  }
   let installmentPlans = 0
   let installmentOccurrences = 0
-  for (const purchase of activeTransactions) {
-    if (!purchase.installmentPlan) continue
-    installmentPlans += 1
-    installmentOccurrences += purchase.installmentPlan.installments.length
-    for (const part of purchase.installmentPlan.installments) {
-      for (const payment of part.payments ?? []) installmentTransfers.add(payment.transactionId)
-    }
+  for (const statement of activeStatements) {
+    for (const payment of statement.payments) recordTransferUsage(payment.transactionId, 'statement:' + statement.id, payment.amountMinorUnits)
   }
-  const sharedTransferReferences = [...statementTransfers].filter(id => installmentTransfers.has(id)).sort()
+  for (const purchase of activeTransactions) {
+    const plan = purchase.installmentPlan
+    if (!plan) continue
+    installmentPlans += 1
+    installmentOccurrences += plan.installments.length
+    plan.installments.forEach((part, index) => {
+      for (const payment of part.payments ?? []) {
+        recordTransferUsage(payment.transactionId, 'installment:' + purchase.id + ':' + index, payment.amountMinorUnits)
+      }
+    })
+  }
+  const sharedTransferReferences = [...transferUsage.entries()].filter(([, usage]) => usage.sources.size > 1).map(([id]) => id).sort()
   const sharedTransferSet = new Set(sharedTransferReferences)
+  const overallocatedTransferReferences = [...transferUsage.entries()].filter(([id, usage]) => {
+    const transaction = transactionById.get(id)
+    return Boolean(transaction && usage.allocatedMinorUnits > transaction.amount.minorUnits)
+  }).map(([id]) => id).sort()
   const missingTransactionReferences = new Set<string>()
   const missingAccountReferences = new Set<string>()
   for (const obligation of obligations) {
@@ -267,6 +282,7 @@ export function buildPaymentCommitmentMigrationReport(
     missingTransactionReferences: [...missingTransactionReferences].sort(),
     missingAccountReferences: [...missingAccountReferences].sort(),
     sharedTransferReferences,
+    overallocatedTransferReferences,
     summary
   }
 }
