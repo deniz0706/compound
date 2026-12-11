@@ -55,7 +55,7 @@ function totalPreview(quantityInput: string, unitPriceInput: string, currency: C
 }
 
 function unitFor(kind: AssetKind, presetCode: string, instrumentCode = '') {
-  if (kind === 'other' && ['XAG:GRAM', 'SILVER:GRAM'].includes(instrumentCode.trim().toUpperCase())) return 'gram'
+  if (kind === 'other' && ['XAG:GRAM', 'SILVER:GRAM', 'SILVER', 'GÜMÜŞ', 'GUMUS', 'GRAM GÜMÜŞ', 'GRAM GUMUS'].includes((instrumentCode || presetCode).trim().toUpperCase())) return 'gram'
   if (kind === 'gold') return goldPresets.find(item => item.code === presetCode)?.unit ?? 'adet'
   if (kind === 'crypto') return 'coin'
   if (kind === 'equity' || kind === 'fund') return 'pay'
@@ -117,6 +117,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     setKind(next)
     setName('')
     setCode('')
+    setUnitPriceInput(''); setPriceSource(''); setSource('')
     if (next === 'gold') {
       const presetItem = goldPresets.find(item => item.code === preset) ?? goldPresets[0]
       setName(presetItem.label)
@@ -153,7 +154,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
       const holding: AssetHolding = {
         ...holdingMeta, name: name.trim(), kind,
         instrumentCode: (kind === 'gold' ? selectedGold?.code ?? preset : code.trim() || name.trim()).slice(0, 80),
-        unit: unitFor(kind, preset, code),
+        unit: unitFor(kind, preset, code.trim() || name.trim()),
         purity: kind === 'gold' ? selectedGold?.purity ?? null : null,
         note: note.trim() || null
       }
