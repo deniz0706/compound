@@ -63,4 +63,4 @@
 - Reworked the overview into a clear portfolio-value hero, currency control, compact reference totals, and responsive two-column holding cards that collapse to one column on smaller screens.
 - Preserved existing add/search, automatic pricing, refresh, filters, account linking, per-holding changes, edit, archive, history, and chart range flows.
 - Added domain tests for direct/inverse conversions, missing rates, chart conversion, and currency-safe aggregation.
-- Verification pending GitHub Actions; no device-test result is claimed yet.
+- Verification completed successfully in GitHub Actions: `npm install`, `npm test`, and `npm run build` all passed. GitHub Pages deployment succeeded at https://deniz0706.github.io/compound/. Android APK job was skipped because this push did not meet its manual-dispatch/tag trigger; no device-test result is claimed.
