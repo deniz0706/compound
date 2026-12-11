@@ -79,6 +79,7 @@
 
 ### Loans, personal debts, and receivables
 - [x] Add the validated general debt/receivable domain model, currency-safe principal balance, liability/receivable direction, repayment allocation invariants, and local IndexedDB v14 store.
+- [x] Validate linked repayment transaction direction (payable → expense, receivable → income), currency, available transaction amount, and aggregate allocations across debts in repository, backup restore, and data audit.
 - [ ] Add a general debt model beyond credit cards and card installments to the user-facing workflow: loans, borrowed money, money lent to others, and other private debts.
 - [ ] Support counterparty, principal, currency, dates, optional interest/fees, payment schedule, partial repayments, and outstanding balance.
 - [ ] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
