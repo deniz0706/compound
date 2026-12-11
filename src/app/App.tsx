@@ -1363,9 +1363,11 @@ function App() {
                 const code = supportedMarketCode(holding.instrumentCode)
                 const price = prices.find(item => item.instrumentCode === code)
                 if (!latest || !price) continue
+                const nextMinorUnits = marketPriceToMinorUnits(price.price)
+                if (latest.unitPrice.currency === price.currency && latest.unitPrice.minorUnits === nextMinorUnits) continue
                 await assetRepo.addValuation({
                   ...newRecordMetadata(), holdingId: holding.id, quantityScaled: latest.quantityScaled,
-                  unitPrice: { minorUnits: marketPriceToMinorUnits(price.price), currency: 'TRY' },
+                  unitPrice: { minorUnits: nextMinorUnits, currency: price.currency },
                   effectiveAt: price.observedAt, sourceLabel: price.source
                 })
                 updated++
