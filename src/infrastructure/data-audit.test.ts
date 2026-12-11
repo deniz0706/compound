@@ -34,7 +34,7 @@ describe('auditLocalData', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const names = ['accounts','transactions','budgets','categories','obligations','debts','allocationRules','capitalGoals','recurringTransactions','exchangeRates','cardStatements'] as const
+    const names = ['accounts','transactions','budgets','categories','obligations','debts','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','cardStatements'] as const
     const tx = db.transaction(names as never, 'readwrite')
     for (const name of names) await tx.objectStore(name as never).clear()
     await tx.done
