@@ -1342,6 +1342,12 @@ function App() {
               await assetRepo.archiveHolding(id)
               await reload()
             }}
+            onFetchMarketPrice={async (instrumentCode: string) => {
+              const code = supportedMarketCode(instrumentCode)
+              if (!code) return null
+              const prices = await fetchSupportedMarketPrices([code])
+              return prices.find(item => item.instrumentCode === code) ?? null
+            }}
             onRefreshPrices={async () => {
               const supported = assetHoldings.filter(item => item.deleted_at === null && supportedMarketCode(item.instrumentCode))
               if (!supported.length) throw new Error('Otomatik fiyat desteği olan bir varlık bulunamadı. Şimdilik BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş destekleniyor.')
