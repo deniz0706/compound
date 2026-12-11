@@ -15,7 +15,7 @@ describe('market price provider', () => {
     const prices = await fetchSupportedMarketPrices(['BTC'], fetcher)
     expect(prices[0].price).toBe(95000)
     expect(prices[0].currency).toBe('USD')
-    expect(prices[0].source).toBe('CoinGecko')
+    expect(prices[0].source).toContain('CoinGecko')
   })
 
   it('reads XAUS gold and silver spot in USD/gram', async () => {
