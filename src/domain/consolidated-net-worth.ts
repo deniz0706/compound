@@ -13,6 +13,8 @@ export interface ConsolidatedNetWorth {
   netWorthMinorUnits: number
   missingCurrencies: string[]
   staleCurrencies: string[]
+  missingAssets: string[]
+  staleAssets: string[]
   complete: boolean
 }
 
@@ -47,6 +49,8 @@ export function calculateConsolidatedNetWorth(
   let liabilitiesMinorUnits = 0
   const missing = new Set<string>()
   const stale = new Set<string>()
+  const missingAssets = new Set<string>()
+  const staleAssets = new Set<string>()
   for (const account of accounts) {
     if (account.deleted_at !== null || account.created_at > at.toISOString()) continue
     const nativeBalance = calculateAccountBalance(account, transactions.filter(item => item.occurredAt <= at.toISOString()))
@@ -91,10 +95,10 @@ export function calculateConsolidatedNetWorth(
     const valuation = assetValuations
       .filter(item => item.deleted_at === null && item.holdingId === holding.id && item.effectiveAt <= at.toISOString())
       .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.updated_at.localeCompare(a.updated_at))[0]
-    if (!valuation) { missing.add('asset:' + holding.instrumentCode); continue }
+    if (!valuation) { missingAssets.add(holding.instrumentCode); continue }
     validateAssetValuation(valuation)
     const value = calculateAssetValuationValue(valuation)
-    if (at.getTime() - Date.parse(valuation.effectiveAt) > 5 * 24 * 60 * 60 * 1000) stale.add('asset:' + holding.instrumentCode)
+    if (at.getTime() - Date.parse(valuation.effectiveAt) > 5 * 24 * 60 * 60 * 1000) staleAssets.add(holding.instrumentCode)
     let converted = value.minorUnits
     if (value.currency !== reportingCurrency) {
       const rate = findApplicableRate(rates, value.currency, reportingCurrency, at)
@@ -107,5 +111,5 @@ export function calculateConsolidatedNetWorth(
   }
   const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
   if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
-  return { currency: reportingCurrency, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), staleCurrencies: [...stale].sort(), complete: missing.size === 0 }
+  return { currency: reportingCurrency, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), staleCurrencies: [...stale].sort(), missingAssets: [...missingAssets].sort(), staleAssets: [...staleAssets].sort(), complete: missing.size === 0 && missingAssets.size === 0 }
 }
