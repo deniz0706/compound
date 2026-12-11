@@ -1,5 +1,20 @@
 # COMPOUND — Changelog
-## Implementation checkpoint — automatic inflation assumptions in growth simulator — 2026-12-11
+## Implementation checkpoint — simplified assets and portfolio valuation UX — 2026-12-11
+
+- [x] Rename the section's user-facing framing from “Altın ve varlıklar” to “Varlıklarım”; gold is one asset type rather than the organizing concept.
+- [x] Make equity the default asset type and present equities, funds, crypto, gold, and other assets in one consistent flow.
+- [x] Replace confusing unit-price entry with the user's intuitive inputs: quantity and total current value. The app derives the stored unit price internally for historical quantity × unit-price valuation.
+- [x] Hide technical unit labels, purity fields, and instrument metadata from non-gold users; infer common quantity units from asset type.
+- [x] Keep gold presets available only after the user selects gold.
+- [x] Make valuation source and notes optional advanced details rather than required-looking form fields.
+- [x] Change valuation updates to ask for the new total value, preserving the prior dated valuation snapshot.
+- [x] Explain the key accounting boundary in plain language: this is a portfolio valuation view, not a bank/investment account; do not record the same money in both places.
+- [ ] Verify TypeScript, full tests, production build, and PWA deployment in GitHub Actions.
+- [ ] Review the new add/update flow on Android and iPhone PWA.
+
+**Behavior boundary:** The storage model remains quantity × unit price with dated snapshots; only the user-facing workflow changes. Purchases/sales are still not linked to ledger cash movements, and automatic market prices are not provided.
+
+\n## Implementation checkpoint — automatic inflation assumptions in growth simulator — 2026-12-11
 
 - [x] Replace the zero-inflation default with a prefilled TCMB-based scenario; users no longer need to know an annual inflation rate to get a real-value estimate.
 - [x] Add a clear source/method label and link to the TCMB Inflation Report 2026-IV (published 12 November 2026).
