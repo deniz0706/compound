@@ -36,6 +36,16 @@ The first implementation gate has been completed against the current source tree
 
 The existing ledger stores only `income`, `expense`, and `transfer` kinds. The first implementation must therefore use explicit asset-trade metadata on the principal row and a separate ordinary expense row for a non-zero fee, both sharing one stable trade ID and explicit roles. Generic transaction APIs must not be allowed to mutate either row independently. Account balance calculations continue to consume the principal row; recognized income/expense calculations exclude it and include the fee row.
 
+## Domain ledger contract
+
+The first domain contract now represents each trade as a linked principal row and, when fees are non-zero, a separate fee row. Both carry the same stable trade ID, holding ID, side, quantity, gross principal, and fee amount; the role distinguishes the principal from the fee.
+
+- Buy principal is an expense-kind cash movement; sell principal is income-kind. Both retain their full cash amount but are excluded from recognized income/expense.
+- A non-zero fee is a separate expense-kind row and remains recognized by existing budget/statistics helpers.
+- Trade rows cannot use category splits, installments, recurring-template links, debt allocation, or statement-import metadata.
+- Generic transaction save, bulk save/import, and soft-delete reject trade-linked rows until a dedicated atomic trade repository operation exists. This prevents partially writing or deleting a trade through legacy paths.
+- Cross-row pairing, holding quantity history, account balance checks, atomic IndexedDB persistence, and compensating corrections remain repository-level work and are not yet implemented.
+
 ## Accounting decision
 
 Represent a purchase or sale as a dedicated **asset trade** operation that atomically writes a principal ledger movement, an optional fee expense movement, and one holding quantity snapshot. Both ledger rows share a stable trade ID and are protected as one linked operation. The principal row changes cash but is excluded from realized income/expense, category spending, budgets, and savings-rate calculations. Fees are a separate ordinary expense row, so a sale's fee remains an expense even though its principal is a cash inflow. Any realized gain/loss is not inferred from market valuation and must be modelled explicitly in a later accounting decision.
