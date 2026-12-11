@@ -87,6 +87,8 @@ export function useFinancialData(
     exchangeRates,
     transactions,
     debts,
+    assetHoldings,
+    assetValuations,
     budgets,
     obligations,
     allocationRule,
