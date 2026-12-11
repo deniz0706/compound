@@ -29,10 +29,15 @@ export interface FinancialDebt extends RecordMetadata {
 }
 
 function validDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return false
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
-  return date.getUTCFullYear() === Number(match[1]) && date.getUTCMonth() + 1 === Number(match[2]) && date.getUTCDate() === Number(match[3])
+  if (typeof value !== 'string') return false
+  const parts = value.split('-')
+  if (parts.length !== 3 || parts.some(part => !/^\d+$/.test(part))) return false
+  const [year, month, day] = parts.map(Number)
+  if (parts[0].length !== 4 || parts[1].length !== 2 || parts[2].length !== 2) return false
+  const date = new Date(0)
+  date.setUTCHours(0, 0, 0, 0)
+  date.setUTCFullYear(year, month - 1, day)
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day
 }
 
 function safeNonNegative(value: number, label: string): void {
