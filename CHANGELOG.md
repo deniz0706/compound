@@ -53,3 +53,14 @@
 - Existing supported-market holdings now fetch a fresh quote when the update form opens; their unit-price field is read-only and saving stays disabled if the quote fails.
 - Added the selected instrument's native USD quote and an approximate TRY equivalent where an applicable saved FX rate exists.
 - Verification pending GitHub Actions.
+
+
+## Asset portfolio redesign and selectable display currency — 2026-12-11
+
+- Added a persisted display-currency selector for TRY, USD, EUR, GBP, CHF, and JPY. This changes presentation only; each holding keeps its native valuation currency and historical records.
+- Portfolio total, asset cards, category subtotals, and chart presentation follow the selected currency when an applicable saved FX rate exists. Missing conversions are disclosed and excluded rather than estimated without a rate.
+- Kept the TRY and USD portfolio subtotals visible as secondary reference totals.
+- Reworked the overview into a clear portfolio-value hero, currency control, compact reference totals, and responsive two-column holding cards that collapse to one column on smaller screens.
+- Preserved existing add/search, automatic pricing, refresh, filters, account linking, per-holding changes, edit, archive, history, and chart range flows.
+- Added domain tests for direct/inverse conversions, missing rates, chart conversion, and currency-safe aggregation.
+- Verification pending GitHub Actions; no device-test result is claimed yet.
