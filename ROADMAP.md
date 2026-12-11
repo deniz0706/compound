@@ -104,7 +104,7 @@
 - [x] Simplify the portfolio UI around asset type, owned quantity, and unit price; calculate and display total current value automatically using exact quantity × unit-price arithmetic.
 - [x] Add a searchable CoinGecko crypto catalogue with canonical provider ID, name, symbol, logo, live USD quote, and 24-hour percentage movement; selecting a result fills the identity and price automatically. Gold 24k gram selection also fetches its USD spot price automatically; a full metal catalogue remains open.
 - [x] Store new crypto, 24k gram gold, and gram-silver spot unit prices in USD rather than forcing crypto into TRY. Portfolio-wide USD + TRY totals are now calculated from native USD/TRY holdings using the newest saved USD/TRY rate when available; without a saved rate, each total falls back to its native-currency subtotal. Dated FX provenance/freshness labels remain open.
-- [ ] Show 24-hour absolute/percentage movement and seven-day history on saved portfolio holding cards, not only during selection. The picker currently shows CoinGecko 24-hour percentage movement and a seven-day crypto chart; 24k gold and gram silver have five-trading-day XAUS charts. Per-card charts remain open.
+- [x] Show 24-hour absolute/percentage movement and available recent market history (up to seven days) directly on saved portfolio holding cards; metal history reflects the provider's shorter available window.
 - [ ] Refresh market data automatically on portfolio entry and at a sensible daily cadence, with explicit manual refresh, caching, rate-limit handling, and no duplicate valuation snapshots when price/quantity has not materially changed.
 - [ ] Select separate reliable providers for crypto market discovery/history and physical gold/silver spot + historical prices; verify API terms, limits, timestamp semantics, and currency conversion before enabling each instrument. Do not use tokenized-gold prices as physical retail-gold quotes.
 - [x] Keep manual valuation as a fallback for instruments without a verified feed; distinguish global spot prices from local retail buy/sell prices and premiums.
@@ -168,7 +168,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Show native-currency holding values with their TRY equivalent, and TRY holdings with USD equivalent when the corresponding saved FX quote exists.
 - [x] Refresh asset-screen hierarchy, cards, picker controls, and narrow-screen layout.
 - [x] Make the existing-holding update flow fetch and lock automatic-market prices rather than accepting a manual override.
-- [ ] Add saved-holding market history and 24-hour movement directly to each card; verify on Android and iPhone PWA.
+- [x] Add saved-holding market history and 24-hour movement directly to each card; real-device visual verification remains tracked separately.
 
 
 ## Asset portfolio redesign and display currency — 2026-12-11
