@@ -226,7 +226,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
     }
   }
 
-  const holdingIds = new Set(active<AssetHolding>('assetHoldings').map(item => item.id))
+  const holdingIds = new Set(rows<AssetHolding>('assetHoldings').map(item => item.id))
   for (const valuation of active<AssetValuation>('assetValuations')) {
     if (!holdingIds.has(valuation.holdingId)) add('error', 'orphan-asset-valuation', 'assetValuations', valuation.id, 'Varlık fiyat kaydı etkin bir varlığa bağlı değil.')
   }
