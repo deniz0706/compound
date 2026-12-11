@@ -1,3 +1,15 @@
+## Implementation checkpoint — first automatic market-price refresh — 2026-12-11
+
+- [x] Add CoinGecko TRY spot-price adapter for Bitcoin, Ethereum, and Solana.
+- [x] Add XAUS TRY-per-gram spot adapter for 24k gram gold and gram silver.
+- [x] Add a one-tap “Fiyatları güncelle” action in the asset portfolio; append dated valuation snapshots using the latest known quantity.
+- [x] Preserve old valuation snapshots and label the source on each new snapshot.
+- [x] Reject invalid/non-positive prices and reject metal responses explicitly marked stale.
+- [ ] Verify provider response contracts, TypeScript, full tests, production build, and Android/PWA behavior in CI/device tests.
+- [ ] Add BIST/fund and retail/coin gold price sources after licensing, accuracy, and terms review.
+
+**Coverage boundary:** Automatic pricing currently supports BTC/ETH/SOL, 24k gram gold spot, and gram silver spot. Coin/22k retail gold, BIST equities, funds, and other assets remain manual. Spot prices are indicative and exclude dealer spreads/premiums. Refresh is user-triggered; no background schedule is implemented.
+
 # COMPOUND — Changelog
 ## Implementation checkpoint — simplified assets and portfolio valuation UX — 2026-12-11
 
