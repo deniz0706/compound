@@ -1,5 +1,6 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import type { FinancialObligation } from '../../domain/obligation'
+import type { FinancialTransaction } from '../../domain/transaction'
 import type { CurrencyCode } from '../../domain/money'
 import { parseMoneyInput } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
