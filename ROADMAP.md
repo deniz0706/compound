@@ -158,3 +158,13 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Add the searchable asset selection flow, saved-holding value charts, and responsive assets styling.
 - [x] Move backup transaction indexing before debt validation to prevent the restore TDZ failure.
 - [x] Verify with npm run typecheck and npm test in GitHub Actions.
+
+
+## Asset screen usability follow-up — 2026-12-11
+
+- [x] Prevent automatic-market assets (crypto, supported gold/silver) from being saved with a manually typed unit price when the provider quote fails.
+- [x] Present the automatic quote as read-only in the add flow and show its approximate TRY equivalent when a saved FX quote exists.
+- [x] Show native-currency holding values with their TRY equivalent, and TRY holdings with USD equivalent when the corresponding saved FX quote exists.
+- [x] Refresh asset-screen hierarchy, cards, picker controls, and narrow-screen layout.
+- [ ] Make the existing-holding update flow fetch and lock automatic-market prices rather than accepting a manual override.
+- [ ] Add saved-holding market history and 24-hour movement directly to each card; verify on Android and iPhone PWA.
