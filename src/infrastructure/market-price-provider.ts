@@ -71,6 +71,6 @@ export function supportedMarketCode(instrumentCode: string): string | null {
   const code = instrumentCode.trim().toUpperCase()
   if (cryptoIds[code]) return code
   if (code === 'GOLD:GRAM:24K' || code === 'XAU:GRAM') return 'GOLD:GRAM:24K'
-  if (code === 'XAG:GRAM' || code === 'SILVER:GRAM') return 'XAG:GRAM'
+  if (['XAG:GRAM', 'SILVER:GRAM', 'SILVER', 'GÜMÜŞ', 'GUMUS', 'GRAM GÜMÜŞ', 'GRAM GUMUS'].includes(code)) return 'XAG:GRAM'
   return null
 }
