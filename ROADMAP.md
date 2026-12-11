@@ -115,7 +115,7 @@
   - [ ] Implement the accounting and integrity model in `docs/asset-trade-accounting-design.md` (dedicated trade metadata, fees, buy/sell quantity changes, closed positions, atomic persistence, idempotency, and compensating corrections).
     - [x] Inventory recognized income/expense calculations, account/net-worth consumers, transaction mutation paths, asset persistence, backup/audit, and sync integration points; findings are recorded in the design document.
     - [x] Add dedicated trade ledger metadata, per-row principal/fee role validation, recognized-amount behavior, and domain regression tests.
-    - [ ] Add cross-row principal/fee pairing invariants and atomic repository enforcement.
+    - [x] Add cross-row principal/fee pairing invariants and atomic IndexedDB repository enforcement with idempotency and rollback regression tests.
   - [ ] Update every income/expense, budget, savings-rate, category, cash-flow, and historical net-worth calculation to use recognized amounts consistently.
   - [ ] Extend backup/restore, data audit, generic edit/delete/import/undo protections, sync outbox, Supabase constraints/RPC, and conflict handling for linked trades.
   - [ ] Add buy/sell UI with account, quantity, execution price, fees, timestamp, and an explicit settlement preview.
