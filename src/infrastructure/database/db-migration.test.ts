@@ -112,6 +112,7 @@ describe('IndexedDB payment commitment migration', () => {
         database.createObjectStore('transactions', { keyPath: 'id' })
         database.createObjectStore('budgets', { keyPath: 'id' })
         database.createObjectStore('categories', { keyPath: 'id' })
+        database.createObjectStore('obligations', { keyPath: 'id' })
         database.createObjectStore('recurringTransactions', { keyPath: 'id' })
       }
     })
