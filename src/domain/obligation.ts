@@ -5,13 +5,64 @@ import type { RecurringForecastOccurrence } from './recurring-transaction'
 
 export type ObligationStatus = 'pending' | 'paid' | 'cancelled'
 
-export interface FinancialObligation extends RecordMetadata {
+export type PaymentCommitmentOrigin =
+  | { kind: 'manual' }
+  | { kind: 'card-statement'; statementId: string }
+  | { kind: 'installment'; purchaseTransactionId: string; installmentIndex: number }
+  | { kind: 'debt'; debtId: string }
+  | { kind: 'recurring'; templateId: string; dueOn: string }
+
+export interface PaymentSettlement {
+  transactionId: string
+  amount: Money
+  paidAt: string
+}
+
+/** Canonical dated payment expectation; legacy records without origin remain manual obligations. */
+export interface PaymentCommitment extends RecordMetadata {
   title: string
   amount: Money
   dueOn: string
   accountId: string | null
   status: ObligationStatus
   note: string | null
+  /** Absent on legacy records; interpreted as a user-created manual commitment. */
+  origin?: PaymentCommitmentOrigin
+  /** Actual ledger transfers allocated to this commitment. */
+  settlements?: PaymentSettlement[]
+  /** Explicit manual confirmation, kept distinct from transaction-backed settlement. */
+  manualSettledAt?: string | null
+}
+
+export type FinancialObligation = PaymentCommitment
+
+function isValidIsoDate(value: string): boolean {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value)
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null
+  return Boolean(match && date && date.getUTCFullYear() === Number(match[1]) &&
+    date.getUTCMonth() + 1 === Number(match[2]) && date.getUTCDate() === Number(match[3]))
+}
+
+/** Stable identity for an originating scheduled event; manual legacy records key off their record ID. */
+export function getPaymentCommitmentSourceKey(commitment: PaymentCommitment): string {
+  const origin = commitment.origin ?? { kind: 'manual' as const }
+  switch (origin.kind) {
+    case 'manual': return 'manual:' + commitment.id
+    case 'card-statement': return 'card-statement:' + origin.statementId
+    case 'installment': return 'installment:' + origin.purchaseTransactionId + ':' + origin.installmentIndex
+    case 'debt': return 'debt:' + origin.debtId
+    case 'recurring': return 'recurring:' + origin.templateId + ':' + origin.dueOn
+  }
+}
+
+export function getPaymentCommitmentSettledMinorUnits(commitment: PaymentCommitment): number {
+  return (commitment.settlements ?? []).reduce((sum, settlement) => sum + settlement.amount.minorUnits, 0)
+}
+
+export function getPaymentCommitmentStatus(commitment: PaymentCommitment): ObligationStatus {
+  if (commitment.status === 'cancelled') return 'cancelled'
+  if (commitment.manualSettledAt || commitment.status === 'paid') return 'paid'
+  return getPaymentCommitmentSettledMinorUnits(commitment) >= commitment.amount.minorUnits ? 'paid' : 'pending'
 }
 
 export function validateObligation(obligation: FinancialObligation): void {
@@ -25,6 +76,55 @@ export function validateObligation(obligation: FinancialObligation): void {
     throw new RangeError('Obligation amount must be a positive safe integer.')
   }
   if (!['pending', 'paid', 'cancelled'].includes(obligation.status)) throw new TypeError('Invalid obligation status.')
+  const origin = obligation.origin
+  if (origin) {
+    switch (origin.kind) {
+      case 'manual': break
+      case 'card-statement':
+        if (!origin.statementId.trim()) throw new TypeError('Card statement origin requires a statement ID.')
+        break
+      case 'installment':
+        if (!origin.purchaseTransactionId.trim() || !Number.isInteger(origin.installmentIndex) || origin.installmentIndex < 0) {
+          throw new TypeError('Installment origin requires a purchase ID and non-negative index.')
+        }
+        break
+      case 'debt':
+        if (!origin.debtId.trim()) throw new TypeError('Debt origin requires a debt ID.')
+        break
+      case 'recurring':
+        if (!origin.templateId.trim() || !isValidIsoDate(origin.dueOn)) throw new TypeError('Recurring origin requires a template ID and valid occurrence date.')
+        break
+      default: throw new TypeError('Invalid payment commitment origin.')
+    }
+  }
+  if (obligation.manualSettledAt !== undefined && obligation.manualSettledAt !== null &&
+      !Number.isFinite(Date.parse(obligation.manualSettledAt))) {
+    throw new TypeError('Manual settlement timestamp is invalid.')
+  }
+  if (obligation.settlements !== undefined && !Array.isArray(obligation.settlements)) {
+    throw new TypeError('Payment settlements must be a list.')
+  }
+  const transactionIds = new Set<string>()
+  let settled = 0
+  for (const settlement of obligation.settlements ?? []) {
+    if (!settlement.transactionId?.trim() || transactionIds.has(settlement.transactionId)) {
+      throw new TypeError('A payment commitment cannot reference the same transaction twice.')
+    }
+    transactionIds.add(settlement.transactionId)
+    if (!Number.isSafeInteger(settlement.amount.minorUnits) || settlement.amount.minorUnits <= 0 ||
+        settlement.amount.currency !== obligation.amount.currency || !Number.isFinite(Date.parse(settlement.paidAt))) {
+      throw new TypeError('Payment settlement amount, currency or timestamp is invalid.')
+    }
+    settled += settlement.amount.minorUnits
+    if (!Number.isSafeInteger(settled)) throw new RangeError('Payment settlement total exceeds the safe integer range.')
+  }
+  if (settled > obligation.amount.minorUnits) throw new RangeError('Payment settlements cannot exceed the commitment amount.')
+  if (settled === obligation.amount.minorUnits && obligation.status !== 'paid') {
+    throw new TypeError('A fully settled commitment must be marked paid.')
+  }
+  if (obligation.status === 'cancelled' && (settled > 0 || obligation.manualSettledAt)) {
+    throw new TypeError('A cancelled commitment cannot also be settled.')
+  }
 }
 
 export interface CurrencyPosition {
