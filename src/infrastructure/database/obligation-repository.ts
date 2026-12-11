@@ -11,16 +11,22 @@ export class IndexedDbObligationRepository {
     const database = await getDatabase()
     if (normalized.accountId && normalized.deleted_at === null) {
       const tx = database.transaction(['accounts', 'obligations', 'syncOutbox'], 'readwrite')
-      const account = await tx.objectStore('accounts').get(normalized.accountId)
-      if (!account || account.deleted_at !== null || account.archivedAt != null) throw new TypeError('Ödeme hesabı bulunamadı veya etkin değil.')
-      if (account.openingBalance.currency !== normalized.amount.currency) throw new TypeError('Ödeme ve hesap para birimleri eşleşmiyor.')
-      const store = tx.objectStore('obligations')
-      const previous = await store.get(obligation.id)
-      const entry = createSyncOutboxEntry('obligations', normalized, previous)
-      await store.put(normalized)
-      await tx.objectStore('syncOutbox').add(entry)
-      await tx.done
-      return
+      const done = tx.done
+      try {
+        const account = await tx.objectStore('accounts').get(normalized.accountId)
+        if (!account || account.deleted_at !== null || account.archivedAt != null) throw new TypeError('Ödeme hesabı bulunamadı veya etkin değil.')
+        if (account.openingBalance.currency !== normalized.amount.currency) throw new TypeError('Ödeme ve hesap para birimleri eşleşmiyor.')
+        const store = tx.objectStore('obligations')
+        const previous = await store.get(obligation.id)
+        const entry = createSyncOutboxEntry('obligations', normalized, previous)
+        await store.put(normalized)
+        await tx.objectStore('syncOutbox').add(entry)
+        await done
+        return
+      } catch (cause) {
+        await done.catch(() => undefined)
+        throw cause
+      }
     }
     await persistLocalMutation('obligations', normalized)
   }
