@@ -1,3 +1,12 @@
+## Debt interest estimates — 2026-12-11
+
+- Added a deterministic simple-interest estimator based on outstanding principal, annual basis-point rate, elapsed calendar days, and the opening/latest repayment date.
+- Debt cards now show estimated accrued interest through today and, when applicable, an estimate through the due date.
+- Calculations use integer-safe BigInt arithmetic and round to the currency's minor unit.
+- Estimates are explicitly distinguished from contractual amortization, compounding, lender fees, and payment schedules; no automatic interest is posted to the ledger.
+- Added regression tests for elapsed-day calculations, resetting the accrual period after repayment, zero-rate/unknown-rate debts, and invalid dates.
+- Verification: GitHub Actions typecheck, unit tests, production build, and APK workflow pending.
+
 ## Saved holding market history — 2026-12-11
 
 - Added a per-holding market-price history chart to saved asset cards, using the provider's available recent history (up to seven days for crypto; the metal provider currently supplies a shorter window).
