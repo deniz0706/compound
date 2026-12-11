@@ -1,4 +1,16 @@
 # COMPOUND — Changelog
+## Implementation checkpoint — inflation-aware growth simulator — 2026-12-11
+
+- [x] Add an optional annual inflation assumption independently from nominal annual return.
+- [x] Calculate nominal balances with monthly effective return and end-of-month contributions.
+- [x] Deflate each future balance by the cumulative monthly inflation index to show purchasing power in today's TRY.
+- [x] Deflate monthly contributions at their respective contribution dates and show real contributions and real gain separately.
+- [x] Display nominal projected value, today's-TRY real value, nominal contributions/return, and inflation-adjusted contributions/real gain.
+- [x] Add regression coverage for zero inflation, zero return, equal return and inflation, multi-year purchasing power, and invalid inflation assumptions.
+- [ ] Validate the simulator's usability and labels on Android and iPhone PWA.
+
+**Behavior boundary:** Inflation is a user-entered scenario assumption, not a live inflation forecast. A zero default means no inflation adjustment until the user supplies an assumption. Results remain hypothetical and do not write to accounts or goals.
+
 ## Implementation checkpoint — manual gold and investment holdings — 2026-12-11
 
 - [x] Add separate asset-instrument and dated valuation models; quantity is fixed to six decimal places and value is calculated with integer arithmetic.
