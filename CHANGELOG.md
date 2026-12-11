@@ -470,3 +470,12 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Update the foundation validation and reminder platform-testing status in `ROADMAP.md`.
 
 **Scope note:** This records the user's general confirmation of Android and PWA testing. Signed release-APK generation, in-place upgrade/data-preservation validation, and Android ↔ iPhone cloud synchronization remain separate requirements and are not marked complete by this update.
+
+
+## Android release and upgrade validation — 2026-12-11
+
+- [x] Record user confirmation that signed Android APK generation with the stable package ID and release signing key is complete.
+- [x] Record user confirmation that signed APKs are produced as required release artifacts.
+- [x] Record user confirmation that a new APK updates the previous installation in place without losing local data.
+- [ ] Android ↔ iPhone authenticated cloud synchronization remains incomplete.
+
