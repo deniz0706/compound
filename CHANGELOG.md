@@ -154,3 +154,11 @@
 - Decision: keep current adapters unchanged; no new provider is enabled. CoinGecko Demo is suitable for development/testing but does not grant commercial-use rights; public commercial display requires an eligible paid plan and attribution. Physical-metal candidates need contract/source/timestamp/retail-vs-spot validation. BIST data must be obtained through a licensed vendor.
 - Roadmap provider-selection item remains open pending a provider account/contract and verification of usage rights, price semantics, history, timestamps, costs, and key handling.
 - Sources and current published plan details are linked in the review document. Automated checks not applicable to this documentation-only change.
+
+## Asset trade accounting design — 2026-12-11
+
+- Added `docs/asset-trade-accounting-design.md` defining how purchases and sales should change cash and holding quantity exactly once without treating trade principal as ordinary income or expense.
+- Specified atomic IndexedDB persistence, stable trade linkage, idempotency, compensating corrections, fee recognition, zero-quantity closed positions, historical net-worth behavior, and backward-compatible sync/backup requirements.
+- Expanded the asset-trade roadmap item into implementation gates covering every analytics calculation, mutation path, backup/audit, and Supabase sync contract.
+- No trade UI or ledger behavior has been changed yet. This is an architecture/design checkpoint only; implementation remains open.
+- Verification: documentation-only change; automated checks not run.
