@@ -76,7 +76,7 @@ const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'budgets', label: 'Bütçe', icon: CreditCard },
   { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
   { id: 'debts', label: 'Borçlar & Alacaklar', icon: Landmark },
-  { id: 'assets', label: 'Altın & Varlıklar', icon: Gem },
+  { id: 'assets', label: 'Varlıklar', icon: Gem },
   { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
   { id: 'allocation', label: 'Para dağılımı', icon: Percent },
   { id: 'goals', label: 'Sermaye hedefleri', icon: Target },
