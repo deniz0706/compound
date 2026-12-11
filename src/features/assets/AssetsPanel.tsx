@@ -3,6 +3,7 @@ import { Archive, Coins, Plus, RefreshCw, Wallet } from 'lucide-react'
 import type { AssetHolding, AssetValuation, AssetKind } from '../../domain/asset'
 import { calculateAssetValuationValue, calculateAssetValue, parseAssetQuantity, ASSET_QUANTITY_SCALE } from '../../domain/asset'
 import { formatMoney, parseMoneyInput, type CurrencyCode, type Money } from '../../domain/money'
+import { convertMoney, type ExchangeRate } from '../../domain/exchange-rate'
 import { supportedMarketCode, type MarketPrice, type CryptoMarketInstrument, type MarketHistoryPoint } from '../../infrastructure/market-price-provider'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
@@ -10,6 +11,7 @@ import { localDateTimeString } from '../../domain/date'
 interface Props {
   holdings: AssetHolding[]
   valuations: AssetValuation[]
+  exchangeRates: ExchangeRate[]
   onCreate: (holding: AssetHolding, valuation: AssetValuation) => Promise<void>
   onAddValuation: (valuation: AssetValuation) => Promise<void>
   onArchive: (id: string) => Promise<void>
@@ -65,7 +67,7 @@ function unitFor(kind: AssetKind, presetCode: string, instrumentCode = '') {
   return 'adet'
 }
 
-export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive, onRefreshPrices, onFetchMarketPrice, onSearchCrypto, onFetchCryptoHistory, onFetchMetalHistory }: Props) {
+export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onAddValuation, onArchive, onRefreshPrices, onFetchMarketPrice, onSearchCrypto, onFetchCryptoHistory, onFetchMetalHistory }: Props) {
   const [showCreate, setShowCreate] = useState(false)
   const [kind, setKind] = useState<AssetKind>('equity')
   const [preset, setPreset] = useState(goldPresets[0].code)
@@ -103,10 +105,19 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
 
   const active = holdings.filter(item => item.deleted_at === null)
   const latestRows = useMemo(() => active.map(holding => ({ holding, valuation: latestFor(holding, valuations) })), [active, valuations])
-  const totalTry = latestRows.reduce((sum, row) => {
-    if (!row.valuation || row.valuation.unitPrice.currency !== 'TRY') return sum
-    return sum + calculateAssetValuationValue(row.valuation).minorUnits
-  }, 0)
+  const latestUsdTry = [...exchangeRates].filter(rate => (rate.baseCurrency === 'USD' && rate.quoteCurrency === 'TRY') || (rate.baseCurrency === 'TRY' && rate.quoteCurrency === 'USD')).sort((a,b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
+  const portfolioTotals = latestRows.reduce((totals, row) => {
+    if (!row.valuation) return totals
+    const value = calculateAssetValuationValue(row.valuation)
+    if (value.currency === 'TRY') {
+      totals.tryMinor += value.minorUnits
+      if (latestUsdTry) { try { totals.usdMinor += convertMoney(value, latestUsdTry).minorUnits } catch { /* keep native subtotal */ } }
+    } else if (value.currency === 'USD') {
+      totals.usdMinor += value.minorUnits
+      if (latestUsdTry) { try { totals.tryMinor += convertMoney(value, latestUsdTry).minorUnits } catch { /* keep native subtotal */ } }
+    }
+    return totals
+  }, { tryMinor: 0, usdMinor: 0 })
   const goldCount = active.filter(item => item.kind === 'gold').length
 
   const refreshPrices = async () => {
@@ -224,7 +235,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     </div>
     <div className="stat-grid">
       <article className="stat-card"><div className="stat-icon income"><Wallet size={18}/></div><span>Takip edilen varlık</span><strong>{active.length}</strong><small>Altın, hisse, fon ve diğerleri</small></article>
-      <article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>TRY olarak bilinen toplam</span><strong>{formatMoney({minorUnits:totalTry,currency:'TRY'})}</strong><small>{goldCount} altın kaydı · dövizli değerler ayrıca gösterilir</small></article>
+      <article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · TRY</span><strong>{formatMoney({minorUnits:portfolioTotals.tryMinor,currency:'TRY'})}</strong><small>{latestUsdTry ? 'USD varlıklar güncel kayıtlı kurla çevrildi' : 'TRY varlıkların bilinen toplamı; USD dönüşümü için kur kaydı yok'}</small></article><article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · USD</span><strong>{formatMoney({minorUnits:portfolioTotals.usdMinor,currency:'USD'})}</strong><small>{latestUsdTry ? 'TRY varlıklar güncel kayıtlı kurla çevrildi' : 'USD varlıkların bilinen toplamı; TRY dönüşümü için kur kaydı yok'}</small></article>
     </div>
 
     {showCreate && <form className="entry-form" onSubmit={event => void create(event)}>
