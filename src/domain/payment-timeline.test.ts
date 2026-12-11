@@ -30,7 +30,7 @@ describe('payment timeline', () => {
       statementClosingDay: 5, paymentDueDay: 15, minimumPaymentPercent: 20
     }
     const purchase: FinancialTransaction = {
-      ...transaction, id: 'card-purchase', accountId: card.id,
+      ...transaction, id: 'card-purchase', accountId: card.id, installmentPlan: undefined,
       amount: { minorUnits: 50000, currency: 'TRY' }, occurredAt: '2026-12-02T12:00:00.000Z'
     }
     const rows = buildPaymentTimeline({ accounts: [account, card], obligations: [], debts: [], transactions: [purchase], recurring: [], statements: [], today: '2026-12-11' })
