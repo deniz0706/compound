@@ -52,12 +52,18 @@ export function validateAssetValuation(valuation: AssetValuation): void {
 }
 
 /** Value = quantity × unit price, rounded to the nearest currency minor unit. */
-export function calculateAssetValuationValue(valuation: AssetValuation): Money {
-  validateAssetValuation(valuation)
-  const numerator = BigInt(valuation.quantityScaled) * BigInt(valuation.unitPrice.minorUnits)
+export function calculateAssetValue(quantityScaled: number, unitPrice: Money): Money {
+  if (!Number.isSafeInteger(quantityScaled) || quantityScaled <= 0) throw new RangeError('Varlık miktarı sıfırdan büyük ve güvenli sayı aralığında olmalı.')
+  if (!Number.isSafeInteger(unitPrice.minorUnits) || unitPrice.minorUnits < 0) throw new RangeError('Birim fiyat geçersiz.')
+  const numerator = BigInt(quantityScaled) * BigInt(unitPrice.minorUnits)
   const rounded = (numerator + BigInt(ASSET_QUANTITY_SCALE) / 2n) / BigInt(ASSET_QUANTITY_SCALE)
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Varlık değeri güvenli sayı sınırını aşıyor.')
-  return { minorUnits: Number(rounded), currency: valuation.unitPrice.currency }
+  return { minorUnits: Number(rounded), currency: unitPrice.currency }
+}
+
+export function calculateAssetValuationValue(valuation: AssetValuation): Money {
+  validateAssetValuation(valuation)
+  return calculateAssetValue(valuation.quantityScaled, valuation.unitPrice)
 }
 
 export function parseAssetQuantity(input: string): number {
