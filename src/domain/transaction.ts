@@ -8,6 +8,7 @@ export interface TransactionSplit { categoryId: string | null; amountMinorUnits:
 
 export interface DebtTransactionAllocation {
   debtId: string
+  stage: 'origination' | 'repayment'
   direction: 'payable' | 'receivable'
   principalMinorUnits: number
   interestMinorUnits: number
@@ -58,8 +59,10 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.debtAllocation) {
     const allocation = transaction.debtAllocation
     if (transaction.kind === 'transfer' || !allocation.debtId.trim()) throw new TypeError('Debt allocation requires an income or expense transaction and a debt ID.')
-    if ((allocation.direction === 'payable' && transaction.kind !== 'expense') ||
-        (allocation.direction === 'receivable' && transaction.kind !== 'income')) throw new TypeError('Debt allocation direction must match the transaction kind.')
+    const expectedKind = allocation.stage === 'origination'
+      ? allocation.direction === 'payable' ? 'income' : 'expense'
+      : allocation.direction === 'payable' ? 'expense' : 'income'
+    if (!['origination', 'repayment'].includes(allocation.stage) || transaction.kind !== expectedKind) throw new TypeError('Debt allocation stage and direction must match the transaction kind.')
     for (const value of [allocation.principalMinorUnits, allocation.interestMinorUnits, allocation.feeMinorUnits]) {
       if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('Debt allocation components must be non-negative safe integers.')
     }
@@ -84,6 +87,7 @@ export function validateTransaction(transaction: FinancialTransaction): void {
 export function getRecognizedTransactionAmountMinorUnits(transaction: FinancialTransaction): number {
   if (transaction.deleted_at !== null) return 0
   if (!transaction.debtAllocation) return transaction.amount.minorUnits
+  if (transaction.debtAllocation.stage === 'origination') return 0
   const recognized = transaction.debtAllocation.interestMinorUnits + transaction.debtAllocation.feeMinorUnits
   if (!Number.isSafeInteger(recognized)) throw new RangeError('Recognized debt movement exceeds the safe integer range.')
   return recognized
