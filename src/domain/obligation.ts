@@ -37,7 +37,7 @@ export interface PaymentCommitment extends RecordMetadata {
 export type FinancialObligation = PaymentCommitment
 
 function isValidIsoDate(value: string): boolean {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value)
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null
   return Boolean(match && date && date.getUTCFullYear() === Number(match[1]) &&
     date.getUTCMonth() + 1 === Number(match[2]) && date.getUTCDate() === Number(match[3]))
@@ -101,6 +101,7 @@ export function validateObligation(obligation: FinancialObligation): void {
       !Number.isFinite(Date.parse(obligation.manualSettledAt))) {
     throw new TypeError('Manual settlement timestamp is invalid.')
   }
+  if (obligation.manualSettledAt && obligation.status !== 'paid') throw new TypeError('A manually confirmed commitment must be marked paid.')
   if (obligation.settlements !== undefined && !Array.isArray(obligation.settlements)) {
     throw new TypeError('Payment settlements must be a list.')
   }
