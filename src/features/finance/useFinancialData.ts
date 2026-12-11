@@ -53,12 +53,14 @@ export function useFinancialData(
         allocationRepository.findActive(),
         capitalGoalRepository.findActive(),
         recurringRepository.findActive(),
-        exchangeRateRepository.findActive()
+        exchangeRateRepository.findActive(),
+        debtRepository.findActive()
       ])
       await reloadCategories()
       setAccounts(nextAccounts)
       setExchangeRates(nextExchangeRates)
-      setTransactions(nextTransactions)\n      setDebts(nextDebts)
+      setTransactions(nextTransactions)
+      setDebts(nextDebts)
       setBudgets(nextBudgets)
       setObligations(nextObligations)
       setCapitalGoals(nextCapitalGoals)
@@ -75,6 +77,7 @@ export function useFinancialData(
     accounts,
     exchangeRates,
     transactions,
+    debts,
     budgets,
     obligations,
     allocationRule,
