@@ -23,6 +23,7 @@ interface OverviewPanelProps {
   inAppReminders: { id: string; date: string; body: string }[]
   showInAppReminders: boolean
   onOpenTransactions: () => void
+  onQuickExpense: () => void
   selectedBalanceAccountId: string
   onBalanceAccountChange: (accountId: string) => void
   onOpenGoals: () => void
@@ -33,7 +34,7 @@ interface OverviewPanelProps {
 export function OverviewPanel({
   metrics, accounts, transactions, capitalGoals, categories, financialInsights,
   recentTransactions, inAppReminders, showInAppReminders,
-  selectedBalanceAccountId, onBalanceAccountChange, onOpenTransactions, onOpenGoals, onDeleteTransaction, onEditTransaction
+  selectedBalanceAccountId, onBalanceAccountChange, onOpenTransactions, onQuickExpense, onOpenGoals, onDeleteTransaction, onEditTransaction
 }: OverviewPanelProps) {
   const {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, monthIncome, monthExpense,
@@ -56,7 +57,7 @@ export function OverviewPanel({
       <div className="balance-foot"><span className="balance-dot" /> {selectedBalanceAccount ? selectedBalanceAccount.type === 'credit' ? 'Kredi kartı borç bakiyesi' : selectedBalanceAccount.institution || selectedBalanceAccount.name : !consolidatedNetWorth.complete ? 'Eksik kur: ' + consolidatedNetWorth.missingCurrencies.join(', ') : consolidatedNetWorth.staleCurrencies.length ? 'Eski kur verisi: ' + consolidatedNetWorth.staleCurrencies.join(', ') + ' · Kurları yenile' : (accounts.filter(account=>account.archivedAt==null).length ? accounts.filter(account=>account.archivedAt==null).length + ' aktif hesap takip ediliyor' : 'Henüz hesap eklenmedi')}</div>
       <div className="balance-decoration decoration-one" /><div className="balance-decoration decoration-two" />
     </section>
-    <div className="section-heading"><div><h2>Özet</h2><p>Bu ayki finansal hareketlerin</p></div><span className="text-button">Bu ay</span></div>
+    <div className="quick-expense-launch"><div><b>Harcama mı yaptın?</b><span>Unutmadan birkaç dokunuşla kaydet.</span></div><button type="button" className="primary-button" onClick={onQuickExpense}>+ Hızlı harcama</button></div><div className="section-heading"><div><h2>Özet</h2><p>Bu ayki finansal hareketlerin</p></div><span className="text-button">Bu ay</span></div>
     <div className="stat-grid">
       <article className="stat-card"><div className="stat-icon income"><ArrowDownLeft size={18} /></div><span>Gelir</span><strong>{formatMoney(createMoney(monthIncome, 'TRY'))}</strong><small>Bu ay</small></article>
       <article className="stat-card"><div className="stat-icon expense"><ArrowUpRight size={18} /></div><span>Gider</span><strong>{formatMoney(createMoney(monthExpense, 'TRY'))}</strong><small>Bu ay</small></article>
