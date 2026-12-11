@@ -8,6 +8,8 @@ import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, t
 import { newRecordMetadata } from '../domain/record'
 import type { AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
+import type { FinancialDebt, DebtRepayment } from '../domain/debt'
+import type { AssetHolding, AssetValuation } from '../domain/asset'
 import type { RecurringTransaction } from '../domain/recurring-transaction'
 import type { CapitalGoalKind } from '../domain/capital-goal'
 import { SYSTEM_CATEGORIES, type CategoryKind } from '../domain/category'
