@@ -142,6 +142,16 @@ describe('auditLocalData', () => {
     expect(report.issues.some(issue => issue.code === 'invalid-installment-payment' && issue.recordId === 'installment-audit-purchase')).toBe(true)
   })
 
+  it('does not flag retained valuation history for an archived holding as orphaned', async () => {
+    const db = await getDatabase()
+    const holding = { ...metadata, id: 'archived-gold', name: 'Gram altın', kind: 'gold' as const, instrumentCode: 'gold:gram:24k', unit: 'gram', purity: '24 ayar', note: null, deleted_at: '2026-12-11T00:00:00.000Z' }
+    const valuation = { ...metadata, id: 'archived-gold-price', holdingId: holding.id, quantityScaled: 1_000_000, unitPrice: { minorUnits: 600000, currency: 'TRY' }, effectiveAt: '2026-12-10T00:00:00.000Z', sourceLabel: 'Manual' }
+    await db.put('assetHoldings', holding)
+    await db.put('assetValuations', valuation)
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'orphan-asset-valuation')).toBe(false)
+  })
+
   it('detects duplicate recurring occurrences and duplicate exchange snapshots', async () => {
     const db = await getDatabase()
     const recurringBase = {
