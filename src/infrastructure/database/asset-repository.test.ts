@@ -36,6 +36,17 @@ describe('IndexedDbAssetRepository', () => {
     expect((await db.getAll('syncOutbox')).map(item => item.recordType).sort()).toEqual(['assetHoldings', 'assetValuations'])
   })
 
+  it('rejects linking a portfolio holding to an XAU balance account', async () => {
+    const repository = new IndexedDbAssetRepository()
+    const db = await getDatabase()
+    const goldAccount: FinancialAccount = { ...account, id: 'bank-gold', name: 'Banka gram altın', openingBalance: { minorUnits: 2500, currency: 'XAU' } }
+    await db.add('accounts', goldAccount)
+    const duplicatedHolding = { ...holding, accountId: goldAccount.id }
+    await expect(repository.createWithValuation(duplicatedHolding, valuation)).rejects.toThrow(/XAU/)
+    expect(await db.getAll('assetHoldings')).toEqual([])
+    expect(await db.getAll('assetValuations')).toEqual([])
+  })
+
   it('rejects a valuation for a missing holding without persisting it', async () => {
     const repository = new IndexedDbAssetRepository()
     await expect(repository.addValuation({ ...valuation, holdingId: 'missing' })).rejects.toThrow()
