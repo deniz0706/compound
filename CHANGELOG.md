@@ -6,7 +6,7 @@
 - Bumped backup format to v8 / database version 16. v1–v7 backups are normalized before validation and restore; validation now rejects missing or duplicate commitment source identities.
 - Kept the existing `obligations` sync record type and Supabase allowlist unchanged. The `FinancialObligation` TypeScript alias remains for compatibility.
 - Added migration, duplicate-source, and v7-backup regression coverage. This migration only establishes identity for existing manual obligations; it does not yet materialize card statement, installment, debt or recurring occurrences as canonical commitments.
-- Verification: GitHub Actions verification run [48850054453](https://github.com/deniz0706/compound/actions/runs/48850054453) is running against the final repository write-path fix; tests passed and production build was still running at checkpoint time. Earlier run [48849978251](https://github.com/deniz0706/compound/actions/runs/48849978251) passed 58 test files / 385 tests and production build before the final defensive transaction handling adjustment.
+- Verification: final code commit `1ffc42477f919bb6d3ad5a197c4c09db8e15de3e` passed GitHub Actions run [48850054453](https://github.com/deniz0706/compound/actions/runs/48850054453): 58 test files / 385 tests passed and TypeScript + production build passed. The signed-APK job was skipped by workflow conditions. The final documentation commit has a fresh verification run in progress; security scan passed and PWA deployment is still running.
 
 ## Payment commitment domain contract — 2026-12-11
 
