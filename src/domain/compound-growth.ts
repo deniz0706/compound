@@ -4,6 +4,7 @@ export interface CompoundGrowthInput {
   annualReturnPercent: number
   years: number
   annualInflationPercent?: number
+  annualInflationRates?: number[]
 }
 
 export interface CompoundGrowthPoint {
@@ -18,11 +19,20 @@ export interface CompoundGrowthPoint {
 
 /**
  * Illustrative monthly compounding model.
- * The annual rate is an effective annual rate converted to an equivalent
+ * The annual return is an effective annual rate converted to an equivalent
  * monthly rate. Contributions are added at the end of each month.
+ * When supplied, annualInflationRates contains one effective annual inflation
+ * assumption per projection year; the last rate is carried forward.
  */
 export function simulateCompoundGrowth(input: CompoundGrowthInput): CompoundGrowthPoint[] {
-  const { initialCapitalMinorUnits, monthlyContributionMinorUnits, annualReturnPercent, years, annualInflationPercent = 0 } = input
+  const {
+    initialCapitalMinorUnits,
+    monthlyContributionMinorUnits,
+    annualReturnPercent,
+    years,
+    annualInflationPercent = 0,
+    annualInflationRates
+  } = input
   if (!Number.isSafeInteger(initialCapitalMinorUnits) || initialCapitalMinorUnits < 0) {
     throw new RangeError('Başlangıç sermayesi negatif olmayan güvenli bir tam sayı olmalı.')
   }
@@ -34,6 +44,12 @@ export function simulateCompoundGrowth(input: CompoundGrowthInput): CompoundGrow
   }
   if (!Number.isFinite(annualInflationPercent) || annualInflationPercent < 0 || annualInflationPercent > 100) {
     throw new RangeError('Yıllık enflasyon varsayımı %0 ile %100 arasında olmalı.')
+  }
+  if (annualInflationRates && (
+    annualInflationRates.length === 0 ||
+    annualInflationRates.some(rate => !Number.isFinite(rate) || rate < 0 || rate > 100)
+  )) {
+    throw new RangeError('Yıllık enflasyon patikasındaki tüm oranlar %0 ile %100 arasında olmalı.')
   }
   if (!Number.isInteger(years) || years < 1 || years > 100) {
     throw new RangeError('Süre 1 ile 100 yıl arasında tam sayı olmalı.')
@@ -53,11 +69,16 @@ export function simulateCompoundGrowth(input: CompoundGrowthInput): CompoundGrow
   }]
 
   let realContributed = initialCapitalMinorUnits
-  const monthlyInflationRate = (1 + annualInflationPercent / 100) ** (1 / 12) - 1
+  let inflationIndex = 1
   for (let month = 1; month <= months; month += 1) {
     balance = balance * (1 + monthlyRate) + monthlyContributionMinorUnits
     const contributed = initialCapitalMinorUnits + monthlyContributionMinorUnits * month
-    const inflationIndex = (1 + monthlyInflationRate) ** month
+    const yearIndex = Math.floor((month - 1) / 12)
+    const annualInflation = annualInflationRates
+      ? annualInflationRates[Math.min(yearIndex, annualInflationRates.length - 1)]
+      : annualInflationPercent
+    const monthlyInflationRate = (1 + annualInflation / 100) ** (1 / 12) - 1
+    inflationIndex *= 1 + monthlyInflationRate
     realContributed += monthlyContributionMinorUnits / inflationIndex
     const roundedBalance = Math.round(balance)
     const realBalance = Math.round(balance / inflationIndex)
