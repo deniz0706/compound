@@ -186,3 +186,12 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Replace browser-default white account and currency selectors with consistent dark controls, readable option surfaces, and visible keyboard focus.
 - [x] Improve chart tooltip, minimum/maximum labels, and explanatory note contrast, size, spacing, and responsive wrapping.
 - [ ] Verify select menus and chart readability on Android and iPhone PWA.
+
+
+## Quick transaction flow — 2026-12-11
+
+- [x] Show expense, income, and transfer type controls in quick mode rather than locking the flow to its initial kind.
+- [x] Surface the user's most-used categories as one-tap chips, ranked by usage and recency, with the full category picker retained as fallback.
+- [x] Show the preselected account in the quick-entry heading and distinguish quick save from the full form.
+- [x] Keep repeat-last as a prefill action and preserve the full form for tags, splits, installments, destination account, and explicit date/account editing.
+- [ ] Verify keyboard, touch targets, and full transaction persistence in PWA/Android; run automated checks.
