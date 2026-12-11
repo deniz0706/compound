@@ -4,8 +4,13 @@
 ## Product simplification
 - [x] Remove the fragile paste-in bank SMS parser and its UI; retain explicit transaction entry and CSV import.
 - [ ] Audit every remaining feature for user value, duplication, data-model complexity, and maintenance cost before deciding whether to keep, merge, redesign, or remove it.
-- [ ] Reduce navigation to a small set of user-facing destinations without deleting useful underlying capabilities.
-- [ ] Rework the account/asset/transaction model so balances and portfolio values are represented once.
+- [x] Consolidate primary navigation into Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis; keep existing capabilities accessible inside their relevant product area.
+- [x] Group accounts, portfolio and exchange-rate management in Wallet & Assets; group budgets, allocation, goals and optional growth simulation in Planning; group obligations, debt and recurring schedules in Payments.
+- [x] Extract the sidebar/navigation shell from the main App component.
+- [ ] Continue decomposing App.tsx business state and workflows into focused hooks/controllers; current extraction only isolates navigation.
+- [ ] Rework the account/asset/transaction model so balances and portfolio values are represented once; the current informational `accountId` link and independent net-worth aggregation are not yet a correct unified ledger.
+- [ ] Unify payment obligations, card statements, installment schedules and debt repayments into one chronological payment experience while retaining their distinct accounting records.
+- [ ] Audit and reduce planning overlap; preserve goal transfers and budget controls, but remove or redesign duplicated allocation workflows after dependency review.
 
 **Status:** Initial plan; scope may change after technical validation.
 
