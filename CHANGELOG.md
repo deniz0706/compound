@@ -136,3 +136,13 @@
 - Quick mode now identifies the preselected account, uses a clearer quick-save action, and keeps repeat-last as a prefill rather than silently saving a duplicate.
 - The full form remains available for detailed title, account/date, tags, category splits, installments, and transfer destination workflows.
 - Verification: source and documentation updated; typecheck, tests, production build, and device interaction remain pending.
+
+
+## Configurable debt repayment forecast — 2026-12-11
+
+- Added a monthly fixed-payment amortization preview configurable from 1 to 600 installments.
+- Showed installment date, payment, principal, estimated interest, and remaining principal for each period.
+- Rounded each installment to the currency's stored minor unit and adjusted the final installment to close the remaining principal exactly.
+- Kept the projection separate from ledger transactions; it does not post payments or claim to reproduce lender-specific taxes, insurance, compounding, or fees.
+- Added coverage for zero-interest schedules, month-end date clamping, exact principal closure, and invalid inputs.
+- Automated verification is pending.
