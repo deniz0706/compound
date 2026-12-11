@@ -23,7 +23,7 @@ export function useDashboardMetrics(
   const todayKey = localDateString()
   return useMemo(() => {
     const activeAccounts = accounts.filter(account => account.deleted_at === null && account.archivedAt == null)
-    const consolidatedNetWorth = calculateConsolidatedNetWorth(activeAccounts, transactions, exchangeRates, 'TRY')
+    const consolidatedNetWorth = calculateConsolidatedNetWorth(activeAccounts, transactions, exchangeRates, 'TRY', new Date(), debts)
     const netWorth = consolidatedNetWorth.netWorthMinorUnits
     const totalCardDebt = activeAccounts
       .filter(account => account.type === 'credit' && account.openingBalance.currency === 'TRY')
@@ -56,7 +56,7 @@ export function useDashboardMetrics(
       createMoney(monthIncome, 'TRY'),
       monthTransactions.filter(item => item.kind === 'expense').map(item => createMoney(getRecognizedTransactionAmountMinorUnits(item), 'TRY'))
     )
-    const netWorthHistory = calculateNetWorthHistory(activeAccounts, transactions, 'TRY', new Date(), 6, exchangeRates)
+    const netWorthHistory = calculateNetWorthHistory(activeAccounts, transactions, 'TRY', new Date(), 6, exchangeRates, debts)
     const forecastStart = new Date()
     const forecastEnd = new Date(forecastStart)
     forecastEnd.setDate(forecastEnd.getDate() + 90)
@@ -88,5 +88,5 @@ export function useDashboardMetrics(
       nextIncome,
       dailySpendable
     }
-  }, [accounts, transactions, exchangeRates, obligations, recurringItems, todayKey])
+  }, [accounts, transactions, exchangeRates, obligations, recurringItems, debts, todayKey])
 }
