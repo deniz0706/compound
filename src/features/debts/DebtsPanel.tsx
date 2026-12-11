@@ -3,18 +3,20 @@ import { ArrowDownLeft, ArrowUpRight, Plus, X } from 'lucide-react'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialDebt, DebtRepayment } from '../../domain/debt'
 import type { FinancialTransaction } from '../../domain/transaction'
-import { createMoney, formatMoney, parseMoneyInput, type CurrencyCode } from '../../domain/money'
+import type { FinancialCategory } from '../../domain/category'
+import { createMoney, formatMoney, parseMoneyInput } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateNoonIso, localDateString } from '../../domain/date'
 
 interface DebtsPanelProps {
   debts: FinancialDebt[]
   accounts: FinancialAccount[]
+  categories: FinancialCategory[]
   onCreate: (debt: FinancialDebt, origin: FinancialTransaction) => Promise<void>
   onRepay: (debt: FinancialDebt, repayment: DebtRepayment, transaction: FinancialTransaction) => Promise<void>
 }
 
-export function DebtsPanel({ debts, accounts, onCreate, onRepay }: DebtsPanelProps) {
+export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: DebtsPanelProps) {
   const cashAccounts = useMemo(() => accounts.filter(item =>
     item.deleted_at === null && item.archivedAt == null && item.type !== 'credit'
   ), [accounts])
@@ -33,6 +35,7 @@ export function DebtsPanel({ debts, accounts, onCreate, onRepay }: DebtsPanelPro
   const [repaymentInterest, setRepaymentInterest] = useState('')
   const [repaymentFee, setRepaymentFee] = useState('')
   const [repaymentAccountId, setRepaymentAccountId] = useState('')
+  const [repaymentCategoryId, setRepaymentCategoryId] = useState('')
   const [repaymentDate, setRepaymentDate] = useState(localDateString())
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -135,7 +138,7 @@ export function DebtsPanel({ debts, accounts, onCreate, onRepay }: DebtsPanelPro
         kind: debt.direction === 'payable' ? 'expense' : 'income',
         amount: repayment.amount,
         title: debt.direction === 'payable' ? 'Borç geri ödemesi · ' + debt.title : 'Alacak tahsilatı · ' + debt.title,
-        categoryId: null,
+        categoryId: repaymentCategoryId || null,
         accountId: account.id,
         destinationAccountId: null,
         occurredAt: localDateNoonIso(repaymentDate),
@@ -151,7 +154,7 @@ export function DebtsPanel({ debts, accounts, onCreate, onRepay }: DebtsPanelPro
       }
       await onRepay(updatedDebt, repayment, transaction)
       setRepayingDebtId('')
-      setRepaymentPrincipal(''); setRepaymentInterest(''); setRepaymentFee('')
+      setRepaymentPrincipal(''); setRepaymentInterest(''); setRepaymentFee(''); setRepaymentCategoryId('')
       setMessage(remaining === 0 ? 'Borç tamamen kapatıldı.' : 'Geri ödeme kaydedildi.')
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Geri ödeme kaydedilemedi.')
@@ -190,7 +193,7 @@ export function DebtsPanel({ debts, accounts, onCreate, onRepay }: DebtsPanelPro
         {repayingDebtId === debt.id && <form className="entry-form" onSubmit={event => void postRepayment(debt, event)}>
           <div className="form-heading"><div><h3>{debt.direction === 'payable' ? 'Borç geri ödemesi' : 'Alacak tahsilatı'}</h3><p>Kalan anapara: {formatMoney(createMoney(debt.outstandingPrincipalMinorUnits, debt.principal.currency))}</p></div><button type="button" className="icon-button" onClick={() => setRepayingDebtId('')}><X size={17} /></button></div>
           <div className="form-row"><label>Anapara<input inputMode="decimal" value={repaymentPrincipal} onChange={event => setRepaymentPrincipal(event.target.value)} placeholder="0,00" required /></label><label>Faiz<input inputMode="decimal" value={repaymentInterest} onChange={event => setRepaymentInterest(event.target.value)} placeholder="0,00" /></label><label>Masraf<input inputMode="decimal" value={repaymentFee} onChange={event => setRepaymentFee(event.target.value)} placeholder="0,00" /></label></div>
-          <div className="form-row"><label>Hesap<select value={repaymentAccountId} onChange={event => setRepaymentAccountId(event.target.value)} required><option value="">Hesap seç</option>{cashAccounts.filter(account => account.openingBalance.currency === debt.principal.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>İşlem tarihi<input type="date" value={repaymentDate} onChange={event => setRepaymentDate(event.target.value)} required /></label></div>
+          <div className="form-row"><label>Kategori (faiz/masraf için)<select value={repaymentCategoryId} onChange={event => setRepaymentCategoryId(event.target.value)}><option value="">Kategorisiz</option>{categories.filter(category => category.deleted_at === null && category.kind === (debt.direction === 'payable' ? 'expense' : 'income')).map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Hesap<select value={repaymentAccountId} onChange={event => setRepaymentAccountId(event.target.value)} required><option value="">Hesap seç</option>{cashAccounts.filter(account => account.openingBalance.currency === debt.principal.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label><label>İşlem tarihi<input type="date" value={repaymentDate} onChange={event => setRepaymentDate(event.target.value)} required /></label></div>
           <p className="budget-note">Anapara gelir/gider sayılmaz. Yalnızca faiz ve masraf istatistiklere gider; toplam para hareketi hesap bakiyene tam olarak yansır.</p>
           <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setRepayingDebtId('')}>Vazgeç</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Hareketi kaydet'}</button></div>
         </form>}
