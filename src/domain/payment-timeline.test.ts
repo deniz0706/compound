@@ -23,6 +23,23 @@ describe('payment timeline', () => {
     expect(rows.find(row => row.kind === 'card-statement')?.amount.minorUnits).toBe(3000)
   })
 
+  it('adds an estimated card due when no bank-reported statement has been saved', () => {
+    const card: FinancialAccount = {
+      ...account, id: 'card', name: 'Kredi kartı', type: 'credit',
+      openingBalance: { minorUnits: 0, currency: 'TRY' },
+      statementClosingDay: 5, paymentDueDay: 15, minimumPaymentPercent: 20
+    }
+    const purchase: FinancialTransaction = {
+      ...transaction, id: 'card-purchase', accountId: card.id,
+      amount: { minorUnits: 50000, currency: 'TRY' }, occurredAt: '2026-12-02T12:00:00.000Z'
+    }
+    const rows = buildPaymentTimeline({ accounts: [account, card], obligations: [], debts: [], transactions: [purchase], recurring: [], statements: [], today: '2026-12-11' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0].date).toBe('2027-01-15')
+    expect(rows[0].amount.minorUnits).toBe(10000)
+    expect(rows[0].subtitle).toContain('Tahmini asgari')
+  })
+
   it('does not duplicate a recurring forecast already represented by a manual obligation', () => {
     const rows = buildPaymentTimeline({ accounts: [account], obligations: [obligation], debts: [], transactions: [], recurring: [{ templateId: 'r', title: 'Kira', kind: 'expense', amount: obligation.amount, accountId: 'bank', destinationAccountId: null, dueOn: obligation.dueOn, frequency: 'monthly' }], statements: [], today: '2026-12-11' })
     expect(rows.filter(row => row.date === obligation.dueOn)).toHaveLength(1)
