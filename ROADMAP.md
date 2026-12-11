@@ -100,6 +100,7 @@
 - [x] Calculate value from quantity × matching unit price using fixed-precision integer arithmetic; gold remains an asset instrument, not an ISO currency.
 - [x] Include valued holdings in current and six-month historical net worth, with FX conversion and stale-price/missing-price warnings.
 - [x] Persist holdings and valuations offline in IndexedDB v15; include them in backup v7, data audit, and sync outbox contracts.
+- [x] Simplify the portfolio UI around asset type, owned quantity, and total current value; derive unit price internally and show gold-specific presets only for gold.
 - [ ] Link asset purchases and sales to ledger transfers so acquisition/disposal accounting is automatic and cannot double-count cash or investment accounts. Current manual holdings are standalone valuations; do not also include the same value in account balances.
 - [ ] Add supported automatic price feeds; manual valuation remains available offline.
 
