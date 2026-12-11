@@ -90,3 +90,6 @@
   .assets-page .asset-card > .panel-title { display: grid; grid-template-columns: 1fr; }
   .assets-page .asset-card > .panel-title strong { text-align: left; }
 }
+
+.asset-live-quote { display: grid; gap: 3px; text-align: right; }
+.asset-live-quote small { opacity: .72; font-size: .78rem; }
