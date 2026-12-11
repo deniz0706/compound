@@ -274,3 +274,19 @@
 - GitHub Actions on code commit `2a3c9a7fd86540305389ff1ee946b0b3b62d0f2e`: **58 test files passed, 375 tests passed; production TypeScript/Vite build passed.**
 - Dependency vulnerability audit and repository-history secret scan passed.
 - Merged into `main` via squash commit `aff2b9b5c60025d5a6bbade037b9387a65eed9c4`. The GitHub Pages PWA deployment completed successfully. Manual browser/device verification is still pending.
+
+
+## Financial integrity guards and App decomposition — 2026-12-11
+
+- Added dataset-level asset-trade validation: each active trade must have exactly one principal row and, when its metadata declares a fee, exactly one matching fee row. Orphan fee rows, missing fee rows, duplicate partners, and mismatched pairs are rejected.
+- Backup validation now rejects incomplete trade pairs and trade rows referring to a missing holding. The read-only local data audit reports the same integrity failures instead of silently accepting a partial trade.
+- Added a review warning when a positive XAU bank balance and a separate, unlinked 24k gram-gold holding coexist. The warning explicitly asks the user to compare quantities; it does not merge or delete records automatically.
+- Extracted exchange-rate workflows, allocation-rule/manual-and-income-triggered execution, and transaction categorization/retroactive/bulk actions from `App.tsx` into focused hooks under `src/features/`. Linked debt and asset-trade ledger rows are excluded from ordinary category batch actions because their ledger invariants prohibit generic edits.
+- Reduced `App.tsx` from 64,583 to 58,681 characters and from 1,114 to 987 lines while retaining it as the application composition root.
+- Updated `ROADMAP.md` and `docs/asset-trade-accounting-design.md` to distinguish completed local protections from remaining remote-sync and accounting work.
+
+### Verification
+
+- GitHub Actions on code commit `6794cfec6a8eb272682a1789dec84c17b53ab0d7`: **58 test files passed, 379 tests passed, production TypeScript/Vite build passed.**
+- Dependency vulnerability audit and repository-history secret scan passed.
+- No manual PWA/browser or device verification has been performed for this increment.
