@@ -79,7 +79,7 @@
 
 ### Loans, personal debts, and receivables
 - [x] Add the validated general debt/receivable domain model, currency-safe principal balance, liability/receivable direction, repayment allocation invariants, and local IndexedDB v14 store.
-- [x] Validate linked repayment transaction direction, exact transaction IDs, currency, amount, and aggregate allocations across debts in repository, backup restore, and data audit.
+- [x] Validate linked repayment transaction direction, exact transaction IDs, unique origination links, chronological dates, currency, amount, and aggregate allocations across debts in repository, backup restore, and data audit.
 - [x] Add explicit ledger metadata for debt origination and repayment, keeping principal outside realized income/expense while recognizing interest and fees.
 - [x] Apply recognized debt amounts to dashboard cash-flow metrics, statistics, category breakdowns, and budget consumption.
 - [x] Include outstanding payables and receivables in consolidated net worth and historical net-worth calculations, with date-aware principal balances and FX completeness handling.
