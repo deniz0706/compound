@@ -211,3 +211,11 @@
 - Added regression cases for buy/sell settlement, fractional quantities, high-precision token prices, invalid currencies/fees, and invalid timestamps.
 - The ledger/repository/UI integration is still open; this domain foundation alone does not change account balances or portfolio holdings.
 - GitHub Actions verification pending.
+
+
+## Product simplification — 2026-12-11
+
+- Removed the paste-in bank SMS parser and its UI. It was a brittle, bank-message-format-dependent convenience rather than a dependable core finance workflow; users can still enter or import transactions explicitly.
+- Kept CSV statement import, recurring-transaction support, account reconciliation, and card-payment helpers for now; their product value and complexity need a separate review before removal.
+- Work is isolated on `refactor/product-simplification`; `main` remains unchanged. This is the first verified scope cut, not a claim that the full product audit is complete.
+- Verification: source-level reference review only; automated tests/build have not yet been run for this branch.
