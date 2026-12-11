@@ -4,6 +4,7 @@ import { validateTransaction, type FinancialTransaction } from '../domain/transa
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, type FinancialCategory } from '../domain/category'
 import { validateObligation, type FinancialObligation } from '../domain/obligation'
+import { validateDebt, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
@@ -55,6 +56,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   const budgets = rows<CategoryBudget>('budgets')
   const categories = rows<FinancialCategory>('categories')
   const obligations = rows<FinancialObligation>('obligations')
+  const debts = rows<FinancialDebt>('debts')
   const rules = rows<AllocationRule>('allocationRules')
   const goals = rows<CapitalGoal>('capitalGoals')
   const recurring = rows<RecurringTransaction>('recurringTransactions')
@@ -95,6 +97,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   validate('budgets', budgets, validateBudget)
   for (const category of categories) { try { validateCategory(category, categories) } catch (cause) { add('error', 'invalid-record', 'categories', category.id, cause instanceof Error ? cause.message : 'Kategori doğrulanamadı.') } }
   validate('obligations', obligations, validateObligation)
+  validate('debts', debts, validateDebt)
   validate('allocationRules', rules, validateAllocationRule)
   validate('capitalGoals', goals, validateCapitalGoal)
   validate('recurringTransactions', recurring, validateRecurringTransaction)
@@ -110,6 +113,15 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
       if (!template) add('warning', 'missing-recurring-template', 'transactions', item.id, 'İşlemin bağlı olduğu tekrarlayan şablon bulunamadı.')
       else if (template.kind !== item.kind || template.accountId !== item.accountId || template.amount.currency !== item.amount.currency) {
         add('error', 'recurring-template-mismatch', 'transactions', item.id, 'Tekrarlayan işlem, şablonuyla tür/hesap/para birimi bakımından uyuşmuyor.')
+      }
+    }
+  }
+
+  for (const item of active<FinancialDebt>('debts')) {
+    for (const repayment of item.repayments) {
+      const ledger = transactions.find(transaction => transaction.id === repayment.transactionId)
+      if (!ledger || ledger.deleted_at !== null || ledger.amount.currency !== item.principal.currency) {
+        add('error', 'invalid-debt-repayment-link', 'debts', item.id, 'Borç geri ödemesi etkin ve aynı para biriminde bir defter işlemine bağlı değil.')
       }
     }
   }
