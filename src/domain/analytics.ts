@@ -43,7 +43,9 @@ export function calculateNetWorthHistory(
   referenceDate = new Date(),
   monthCount = 6,
   exchangeRates: ExchangeRate[] = [],
-  debts: FinancialDebt[] = []
+  debts: FinancialDebt[] = [],
+  assetHoldings: AssetHolding[] = [],
+  assetValuations: AssetValuation[] = []
 ): NetWorthHistoryPoint[] {
   if (!Number.isInteger(monthCount) || monthCount < 1 || monthCount > 60) {
     throw new RangeError('Net-worth history must cover between 1 and 60 months.')
@@ -93,6 +95,25 @@ export function calculateNetWorthHistory(
       if (debt.direction === 'payable') liabilitiesMinorUnits += converted
       else assetsMinorUnits += converted
       if (!Number.isSafeInteger(assetsMinorUnits) || !Number.isSafeInteger(liabilitiesMinorUnits)) throw new RangeError('Net-worth history exceeds the safe integer range.')
+    }
+    for (const holding of assetHoldings) {
+      if (holding.deleted_at !== null && holding.deleted_at.slice(0, 10) <= cutoff) continue
+      if (holding.created_at.slice(0, 10) > cutoff) continue
+      validateAssetHolding(holding)
+      const valuation = assetValuations
+        .filter(item => item.deleted_at === null && item.holdingId === holding.id && item.effectiveAt.slice(0, 10) <= cutoff)
+        .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.updated_at.localeCompare(a.updated_at))[0]
+      if (!valuation) { missing.add('asset:' + holding.instrumentCode); continue }
+      validateAssetValuation(valuation)
+      const value = calculateAssetValuationValue(valuation)
+      let converted = value.minorUnits
+      if (value.currency !== currency) {
+        const rate = findApplicableRate(exchangeRates, value.currency, currency, cutoffInstant)
+        if (!rate) { missing.add(value.currency); continue }
+        converted = convertMoney(value, rate).minorUnits
+      }
+      assetsMinorUnits += converted
+      if (!Number.isSafeInteger(assetsMinorUnits)) throw new RangeError('Net-worth history exceeds the safe integer range.')
     }
     const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
     if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Net worth exceeds the safe integer range.')
