@@ -1,13 +1,10 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import type { FinancialObligation } from '../../domain/obligation'
-import type { FinancialTransaction } from '../../domain/transaction'
 import type { CurrencyCode } from '../../domain/money'
 import { parseMoneyInput } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
-import { getInstallmentPaidMinorUnits } from '../../domain/installment-plan'
 
 interface Params {
-  transactions: FinancialTransaction[]
   obligationTitle: string
   obligationAmount: string
   obligationCurrency: CurrencyCode
@@ -20,7 +17,6 @@ interface Params {
   setError: (message: string) => void
   persistObligation: (item: FinancialObligation) => Promise<void>
   deleteObligationRecord: (id: string) => Promise<void>
-  persistTransaction: (item: FinancialTransaction) => Promise<void>
   reconcilePayment: (id: string) => Promise<{ allocatedMinorUnits: number; installmentCount: number }>
   unreconcilePayment: (id: string) => Promise<number>
   reload: () => Promise<void>
@@ -59,29 +55,6 @@ export function usePaymentActions(params: Params) {
     await params.reload()
   }
 
-  const updateInstallmentStatus = async (transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') => {
-    if (!transaction.installmentPlan) return
-    const target = transaction.installmentPlan.installments[index]
-    const matchedAmount = getInstallmentPaidMinorUnits(target)
-    if (status === 'paid' && target.payments?.length && matchedAmount < target.amountMinorUnits) {
-      params.setError('Kısmi transfer eşleştirmesi bulunan taksit, kalan tutar ödenmeden tamamen ödendi işaretlenemez.')
-      return
-    }
-    if (status === 'pending' && matchedAmount === target.amountMinorUnits && matchedAmount > 0) {
-      params.setError('Bu taksit gerçek bir kart transferiyle tamamen eşleştirilmiş. Önce eşleşmeyi kaldır.')
-      return
-    }
-    const installments = transaction.installmentPlan.installments.map((item, itemIndex) =>
-      itemIndex === index ? { ...item, status, paidAt: status === 'paid' ? new Date().toISOString() : null } : item
-    )
-    await params.persistTransaction({
-      ...transaction,
-      installmentPlan: { ...transaction.installmentPlan, installments },
-      updated_at: new Date().toISOString()
-    })
-    await params.reload()
-  }
-
   const reconcileInstallmentPayment = async (payment: FinancialTransaction) => {
     const result = await params.reconcilePayment(payment.id)
     await params.reload()
@@ -94,5 +67,5 @@ export function usePaymentActions(params: Params) {
     return count
   }
 
-  return { saveObligation, updateObligationStatus, deleteObligation, updateInstallmentStatus, reconcileInstallmentPayment, unreconcileInstallmentPayment }
+  return { saveObligation, updateObligationStatus, deleteObligation, reconcileInstallmentPayment, unreconcileInstallmentPayment }
 }
