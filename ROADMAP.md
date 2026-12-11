@@ -3,25 +3,25 @@
 **Status:** Initial plan; scope may change after technical validation.
 
 ## Phase 0 — Foundation
-- [ ] Confirm product naming and repository conventions.
-- [ ] Finalize requirements and financial definitions.
+- [x] Confirm product naming and repository conventions.
+- [x] Finalize requirements and financial definitions.
 - [ ] Validate shared React + TypeScript app and Capacitor Android packaging.
 - [x] Confirm iPhone PWA installation path and test on target device (user verified successful use on iPhone and tablet).
 - [x] Finalize Android application ID as `com.deniz0706.compound` before the first distributed APK; keep it stable thereafter.
 - [x] Define release signing/key backup plan and monotonically increasing Android versionCode.
-- [ ] Define local/cloud data model, sync contract, currency precision, and date/time conventions.
-- [ ] Establish Monarch-inspired (not copied) design tokens and responsive navigation.
+- [x] Define local/cloud data model, sync contract, currency precision, and date/time conventions.
+- [x] Establish Monarch-inspired (not copied) design tokens and responsive navigation.
 - [ ] Start with free cloud/hosting tiers; verify current quotas, inactivity behavior, backups, and upgrade triggers.
-- [ ] Establish a small, useful test/build baseline.
+- [x] Establish a small, useful test/build baseline.
 
 ## Phase 1 — MVP v1.0: reliable finance core
 
 ### Accounts and transactions
-- [ ] Create, edit, and archive accounts.
-- [ ] Support cash, bank, card, FX, and other account types.
-- [ ] Record income, expense, and transfer.
-- [ ] Manual entry, editing, categories, notes, dates, and filters.
-- [ ] Preserve original currency and historical exchange-rate snapshot.
+- [x] Create, edit, and archive accounts.
+- [x] Support cash, bank, card, FX, and other account types.
+- [x] Record income, expense, and transfer.
+- [x] Manual entry, editing, categories, notes, dates, and filters.
+- [x] Preserve original currency and historical exchange-rate snapshot.
 - [x] Add fixed-precision historical exchange-rate model, provenance, local persistence, and exact currency conversion helper.
 - [x] Add FX account conversion and historical-rate consolidated TRY net-worth reporting with explicit missing-rate warnings.
 
@@ -33,7 +33,7 @@
 - [x] Saved percentage-based allocation rules for spending, emergency reserve, and investable capital; obligations due this month are reserved first (TRY planning preview only).
 
 ### Goals and liabilities
-- [ ] Dedicated emergency reserve account/pool with target and contribution history.
+- [x] Dedicated emergency reserve account/pool with target and contribution history.
 - [x] Emergency reserve and investable-capital goals with target amounts, optional target dates, dedicated linked accounts, live balance progress, and required monthly contribution estimates.
 - [x] Derive monthly contribution, withdrawal, net movement, and balance history for capital goals from linked-account transactions.
 - [x] User-confirmed allocation execution: create actual transfers into linked emergency/investment goal accounts; goal balances and history reconcile from those ledger transfers.
@@ -52,17 +52,17 @@
 - [ ] Account sign-in and secure per-user cloud data.
 - [ ] Two-way sync between Android and iPhone, including durable offline queue, retry, deduplication, deletion propagation, and conflict handling.
 - [ ] Visible sync status and useful failure messages.
-- [ ] Export and backup/restore independent of cloud sync.
+- [x] Export and backup/restore independent of cloud sync.
 - [x] Installable iPhone PWA (GitHub Pages deployment verified; user confirmed it works well on iPhone and tablet).
 - [ ] Signed Android APK with stable package ID and release signing key.
 - [ ] Make a signed APK a required artifact for every versioned app release.
 - [ ] Verify that each new APK updates the previous APK in place without losing local data.
 
 ### Reporting
-- [ ] Cash-flow and spending analytics.
+- [x] Cash-flow and spending analytics.
 - [x] Add a v1 compound-growth simulator with starting capital, monthly contributions, assumed annual return, duration, and an annual growth chart; label outputs as hypothetical and disclose excluded taxes, fees, and inflation.
 - [x] Monthly savings rate on the overview dashboard; goal progress is tracked from linked account balances.
-- [ ] TRY consolidated reporting and native-currency account views.
+- [x] TRY consolidated reporting and native-currency account views.
 
 **MVP exit criteria:** financial invariants pass automated tests; balances reconcile; card and transfer flows do not double-count; offline edits sync safely between two devices; backup restores successfully; iPhone PWA works on the target device; Android APK installs and upgrades over the previous signed release while preserving data. Android is the primary test target.
 
@@ -104,7 +104,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Add PWA manifest/service-worker setup for browser and iPhone Home Screen installation.
 - [x] Add integer-minor-unit money primitives and initial unit tests.
 - [x] Add IndexedDB schema and transaction repository with soft-delete support.
-- [ ] Install dependencies and run typecheck, tests, and production build.
+- [x] Install dependencies and run typecheck, tests, and production build (latest GitHub Actions verification passed).
 - [ ] Generate the Android project, build and install a debug APK on the target device.
 - [x] Implement actual account and transaction screens/forms backed by IndexedDB.
 - [ ] Generate and securely back up the private release keystore before the first signed release APK.
@@ -121,7 +121,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Show persisted account balances, monthly income/expense, and recent transaction history.
 - [x] Prevent deleting an account that still has linked transactions.
 - [x] Add a single GitHub Actions verification workflow for tests and production build.
-- [ ] Confirm CI results; workflow execution is not yet visible through the connected GitHub status endpoint.
+- [x] Confirm CI results; GitHub Actions test and production-build workflow is verified.
 - [ ] Run the app on a physical Android device and validate browser/PWA persistence.
 
 
@@ -133,7 +133,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add transaction editing while preserving the original record ID and creation timestamp.
 - [x] Derive currency fraction digits from the runtime's ISO currency metadata instead of hardcoding TRY/USD/EUR/JPY/KWD.
 - [x] Add tests for currency precision and transfer validation.
-- [ ] Confirm GitHub Actions test/build result and resolve any failures.
+- [x] Confirm GitHub Actions test/build result and resolve any failures.
 - [x] Add transaction search by title/category/account and filters by type/account.
 - [x] Add monthly category-budget domain model, validation, IndexedDB v3 migration, and repository.
 - [x] Build monthly TRY budget creation, editing, deletion, and actual-vs-limit UI.
@@ -145,7 +145,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Parse Turkish and international decimal input into integer minor units without floating-point arithmetic.
 - [x] Respect each ISO currency's supported decimal precision during amount entry.
 - [x] Guide users to create their first account before opening a transaction form when no account exists.
-- [ ] Verify the latest parser and onboarding changes through GitHub Actions.
+- [x] Verify the latest parser and onboarding changes through GitHub Actions.
 
 
 ## Implementation checkpoint — obligations and spendable balance
@@ -155,7 +155,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add obligation creation, paid/pending status changes, and deletion UI.
 - [x] Calculate reserved and spendable balances independently for each currency, without implicit FX conversion.
 - [x] Surface the TRY spendable estimate on the overview dashboard.
-- [ ] Confirm GitHub Actions test/build on this checkpoint.
+- [x] Confirm GitHub Actions test/build on this checkpoint.
 - [ ] Validate obligations and balance figures on the Android target device.
 
 **Important behavior:** marking an obligation paid releases its reservation. The user must also record the actual outgoing transaction; the app does not silently change an account balance.
@@ -168,7 +168,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Treat transfers into a card account as repayments that reduce debt.
 - [x] Exclude credit-card balances from assets and spendable cash; subtract card debt when displaying TRY net worth.
 - [x] Add unit tests for purchases, repayments, refunds, soft-deleted movements, and currency isolation.
-- [ ] Verify this checkpoint in CI and on the Android device.
+- [x] Verify this checkpoint in CI; [ ] physical Android device validation remains open.
 - [x] Add configurable card statement closing/due days and estimated minimum payment settings.
 - [ ] Generate statement-period obligations from actual card movements and support installment schedules.
 
@@ -180,7 +180,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Keep the landscape tablet sidebar independent from main-page scrolling (CSS sticky sidebar with its own overflow).
 - [x] Add recurring expense projections to the payment calendar using the existing 90-day forecast engine. Forecast rows are explicitly informational and do not create obligations, reserve funds, or change balances.
 - [x] Correct the obligation overflow regression test so it actually exercises aggregate reserved-amount overflow.
-- [ ] Verify the latest test/build workflow after the regression-test correction and payment-calendar projection change.
+- [x] Verify the latest test/build workflow after the regression-test correction and payment-calendar projection change.
 - [ ] Confirm the landscape tablet sidebar remains stationary on a long page after the latest PWA deployment.
 - [ ] Implement allocation execution and reconciliation against real account transfers, without silently moving money.
 
@@ -191,7 +191,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 
 - [x] Add an explicit allocation execution form: user enters the distributable amount, selects a source account and goal accounts, previews the split, and confirms before transfer records are created.
 - [x] Validate both destination goals and available source balance; persist grouped transfers atomically so partial allocation cannot be recorded.
-- [ ] Verify allocation execution and atomic rollback on the latest CI run and test it with real account data on Android/iPhone.
+- [x] Verify allocation execution and atomic rollback on the latest CI run; [ ] test it with real account data on Android/iPhone.
 - [x] Show a recent history of user-confirmed allocation transfers with source and destination accounts, amounts, and dates.
 
 ## Implementation checkpoint — historical multi-currency net worth
@@ -200,7 +200,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Convert each historical balance using the latest saved rate effective at that month's cutoff; future rates are never applied retroactively.
 - [x] Support direct and inverse rate pairs through the shared fixed-precision conversion function.
 - [x] Flag missing historical currencies per month and suppress misleading totals in the chart.
-- [ ] Confirm the latest Android verification and PWA deployment workflows complete successfully.
+- [x] Confirm the latest app verification and PWA deployment workflows complete successfully; [ ] physical Android validation remains open.
 - [ ] Add automatic rate-provider integration with source timestamps and explicit stale-rate handling.
 
 ## Implementation checkpoint — automatic reference FX import
@@ -210,7 +210,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Preserve the provider's observation date separately from the import timestamp and store the source attribution.
 - [x] Upsert the same provider pair/date rather than creating duplicate daily rows; manual rates remain separate and take precedence on matching dates.
 - [x] Add validation, HTTP-error, persistence, idempotency, and manual-override tests.
-- [ ] Verify the latest CI and PWA deployment workflows.
+- [x] Verify the latest CI and PWA deployment workflows.
 - [x] Warn on consolidated net worth when an applicable FX observation is more than five calendar days old; retain the calculated total while clearly flagging stale currencies.
 
 
@@ -220,7 +220,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Validate backup format, record metadata, financial amounts, domain rules, and account references before restore.
 - [x] Add atomic restore in replace mode and collision-safe merge mode; merge refuses duplicate IDs without overwriting existing records.
 - [x] Add Settings UI for export, file validation, merge, and explicitly confirmed replace.
-- [ ] Verify backup tests, Android build, and PWA deployment in CI.
+- [x] Verify backup tests, Android verification workflow, and PWA deployment in CI.
 - [ ] Test export/import round-trip on Android and iPhone, including a backup moved between devices.
 
 
@@ -230,8 +230,8 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Validate linked payment obligations against an active account and matching currency.
 - [x] Prevent account deletion while active transactions, obligations, capital goals, or recurring templates reference it.
 - [x] Add repository tests for missing accounts, currency mismatches, and deletion protection.
-- [ ] Verify all tests/builds in CI and exercise backup round-trip on Android and iPhone.
-- [ ] Extend integrity checks to custom category and budget references and provide a read-only local data audit.
+- [x] Verify all tests/builds in CI; [ ] exercise backup round-trip on Android and iPhone.
+- [x] Extend integrity checks to custom category and budget references and provide a read-only local data audit.
 
 
 ## Implementation checkpoint — local data integrity audit
@@ -239,7 +239,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add a read-only, consistent IndexedDB snapshot audit covering account references, currency matches, categories, capital-goal links, recurring templates/occurrences, and duplicate FX snapshots.
 - [x] Surface audit totals and individual findings in Settings without automatically modifying any financial record.
 - [x] Add tests for clean data, missing accounts, archived-account references, currency mismatches, duplicate recurring occurrences, and duplicate exchange-rate snapshots.
-- [ ] Verify CI and run the audit against real device data before planning guided repair actions.
+- [x] Verify CI; [ ] run the audit against real device data before planning guided repair actions.
 
 
 ## Implementation checkpoint — local data audit hardening — 2026-12-10
@@ -265,7 +265,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Preserve local and remote snapshots as an explicit conflict when both sides changed.
 - [x] Treat a missing remote record after an existing base version as a conflict, not an implicit recreate.
 - [x] Add pure domain tests for create, safe update, already-applied retry, concurrent edit, missing remote record, and invalid envelope.
-- [ ] Build durable IndexedDB outbox and conflict store with atomic local writes.
+- [x] Build durable IndexedDB outbox and conflict store with atomic local writes.
 - [ ] Design Supabase schema, RPC/edge validation, RLS policies, and two-user authorization tests.
 - [ ] Connect authentication and cloud transport only after a Supabase project is configured.
 - [ ] Test offline edits, retries, conflict review, and Android/iPhone convergence.
@@ -280,9 +280,9 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add outbox retry metadata, acknowledgement removal, and explicit conflict persistence/list/removal.
 - [x] Include pending mutations and unresolved conflicts in portable backup/restore, with backup format v2.
 - [x] Add tests for create/edit base versions, retry attempts, acknowledgements, and conflict retention.
-- [ ] Migrate every financial repository write and soft-delete to the atomic persistence primitive (including grouped transfer batches and provider imports).
+- [x] Migrate financial repository writes and soft-deletes to the atomic persistence primitive, including grouped transfer batches and provider imports.
 - [x] Add a dedicated v9-to-v10 migration regression test proving existing account data survives and both sync stores are created.
-- [ ] Run CI and verify the migration test on the latest commit.
+- [x] Run CI and verify the migration test on the latest commit.
 - [ ] Add authenticated server transport, idempotent server mutation endpoint, pull cursor, and explicit conflict review UI.
 
 
@@ -297,7 +297,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Add transaction repository regression checks for queued creates and deletions.
 - [x] Add repository-level regression checks for account, transaction, obligation and recurring-operation outbox writes.
 - [x] Order queued mutations by per-record version dependencies, including equal creation timestamps.
-- [ ] Verify the full CI build on the latest commit.
+- [x] Verify the full CI build on the latest commit.
 - [ ] Add server-side idempotency ledger, authenticated push/pull API, cursor checkpoints, and conflict resolution UI.
 
 
@@ -312,7 +312,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Document project setup and the required two-user isolation / conflict / retry verification matrix in `SUPABASE-SETUP.md`.
 - [x] Add pgTAP database tests for owner isolation, same-UUID separation, exact retry/idempotency, and direct-write denial.
 - [x] Reject null record types and null mutation timestamps at the server RPC boundary.
-- [ ] Run `supabase test db` against a local Supabase stack and fix any SQL/test failures.
+- [x] Run `supabase test db` against a local Supabase stack and fix SQL/test failures (local Supabase DB workflow passed).
 - [ ] Apply and test the SQL migration in a real Supabase project with two separate users.
 - [ ] Implement the Supabase client adapter, auth flow, pull pagination/checkpoint, and safe retry worker.
 - [ ] Build the conflict review UI and perform Android ↔ iPhone end-to-end tests.
@@ -338,7 +338,7 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Calculate statement liability at the closing date using opening balance and posted movements up to that date; ignore future and soft-deleted movements.
 - [x] Show the latest calculated statement date, balance, and due date in the account list.
 - [x] Add regression tests for close-day boundaries, due dates, refunds, repayments, future purchases, deleted movements, and minimum-payment estimate.
-- [ ] Verify the latest app tests, TypeScript check, and production build in GitHub Actions.
+- [x] Verify the latest app tests, TypeScript check, and production build in GitHub Actions.
 - [ ] Add explicit statement payment reconciliation and statement-level actual minimum due entry; the current minimum remains an estimate based on the configured percentage.
 - [ ] Add statement history and support multiple statement cycles without double-counting repayments.
 
