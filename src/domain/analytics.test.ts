@@ -32,6 +32,7 @@ describe('calculateSavingsRate', () => {
 import { calculateNetWorthHistory } from './analytics'
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
+import type { FinancialDebt } from './debt'
 
 const metadata = (id: string, created = '2026-01-01T00:00:00.000Z') => ({
   id, created_at: created, updated_at: created, deleted_at: null, owner_id: null
@@ -58,6 +59,33 @@ describe('calculateNetWorthHistory', () => {
       { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000, missingCurrencies: [], complete: true },
       { month: '2026-12', assetsMinorUnits: 17000, liabilitiesMinorUnits: 2000, netWorthMinorUnits: 15000, missingCurrencies: [], complete: true }
     ])
+  })
+
+  it('reconstructs debt principal at each historical cutoff date', () => {
+    const bank = account('bank', 'bank', 10000)
+    const debt: FinancialDebt = {
+      ...metadata('loan', '2026-11-15T00:00:00.000Z'), direction: 'payable',
+      title: 'Kredi', counterparty: 'Banka', principal: { minorUnits: 10000, currency: 'TRY' },
+      originTransactionId: 'loan-origin', outstandingPrincipalMinorUnits: 7000,
+      openedOn: '2026-11-15', dueOn: null, annualInterestBasisPoints: null,
+      totalFeeMinorUnits: 0, status: 'active', note: null,
+      repayments: [{ transactionId: 'loan-payment', amount: { minorUnits: 4000, currency: 'TRY' }, paidOn: '2026-12-05', principalMinorUnits: 3000, interestMinorUnits: 1000, feeMinorUnits: 0 }]
+    }
+    const origin: FinancialTransaction = {
+      ...metadata('loan-origin', '2026-11-15T12:00:00.000Z'), kind: 'income',
+      amount: { minorUnits: 10000, currency: 'TRY' }, title: 'Kredi kullanımı',
+      categoryId: null, accountId: 'bank', destinationAccountId: null, occurredAt: '2026-11-15T12:00:00.000Z', note: null,
+      debtAllocation: { debtId: 'loan', stage: 'origination', direction: 'payable', principalMinorUnits: 10000, interestMinorUnits: 0, feeMinorUnits: 0 }
+    }
+    const payment: FinancialTransaction = {
+      ...metadata('loan-payment', '2026-12-05T12:00:00.000Z'), kind: 'expense',
+      amount: { minorUnits: 4000, currency: 'TRY' }, title: 'Kredi ödemesi',
+      categoryId: null, accountId: 'bank', destinationAccountId: null, occurredAt: '2026-12-05T12:00:00.000Z', note: null,
+      debtAllocation: { debtId: 'loan', stage: 'repayment', direction: 'payable', principalMinorUnits: 3000, interestMinorUnits: 1000, feeMinorUnits: 0 }
+    }
+    const rows = calculateNetWorthHistory([bank], [origin, payment], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 2, [], [debt])
+    expect(rows.map(row => row.netWorthMinorUnits)).toEqual([10000, 9000])
+    expect(rows.map(row => row.liabilitiesMinorUnits)).toEqual([10000, 7000])
   })
 
   it('excludes deleted transactions, future-created accounts, and other currencies', () => {
