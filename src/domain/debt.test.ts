@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinancialTransaction } from './transaction'
-import { calculateDebtNetWorthEffect, validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from './debt'
+import { calculateDebtInterestAccrued, calculateDebtNetWorthEffect, validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from './debt'
 
 const base: FinancialDebt = {
   id: 'debt-1', created_at: '2026-12-11T00:00:00.000Z', updated_at: '2026-12-11T00:00:00.000Z',
@@ -17,6 +17,14 @@ describe('general debts', () => {
     expect(() => validateDebt({ ...base, outstandingPrincipalMinorUnits: 60000 })).toThrow()
     expect(() => validateDebt({ ...base, repayments: [{ ...base.repayments[0], paidOn: '2025-12-31' }] })).toThrow()
     expect(() => validateDebt({ ...base, repayments: [...base.repayments, base.repayments[0]] })).toThrow()
+  })
+  it('estimates simple interest from opening or the latest repayment date', () => {
+    expect(calculateDebtInterestAccrued(base, '2026-07-01')).toEqual({ minorUnits: 1438, currency: 'TRY' })
+    const afterRepayment = { ...base, repayments: [...base.repayments, { transactionId: 'tx-2', amount: { minorUnits: 10000, currency: 'TRY' }, paidOn: '2026-06-15', principalMinorUnits: 10000, interestMinorUnits: 0, feeMinorUnits: 0 }], outstandingPrincipalMinorUnits: 60000 }
+    expect(calculateDebtInterestAccrued(afterRepayment, '2026-06-16')).toEqual({ minorUnits: 41, currency: 'TRY' })
+    expect(calculateDebtInterestAccrued(base, '2026-06-01')).toEqual({ minorUnits: 0, currency: 'TRY' })
+    expect(() => calculateDebtInterestAccrued(base, '2026-02-30')).toThrow()
+    expect(calculateDebtInterestAccrued({ ...base, annualInterestBasisPoints: null }, '2026-07-01')).toEqual({ minorUnits: 0, currency: 'TRY' })
   })
   it('separates liabilities and receivables in net worth by currency', () => {
     const receivable = { ...base, id: 'lent', direction: 'receivable' as const }
