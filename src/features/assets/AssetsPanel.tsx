@@ -364,6 +364,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   const totalMoney = { minorUnits: portfolio.totalTryMinor, currency: 'TRY' }
 
   return <div className="assets-page">
+    <div className="budget-note">Banka döviz ve gram altın hesaplarını burada ayrıca varlık olarak ekleme. Bunları Cüzdan bölümündeki hesap olarak aç; böylece aynı birikimi iki kez saymazsın. Fiziksel altın, kripto, hisse ve fon gibi ayrı tuttuğun yatırımlar burada izlenir.</div>
     <div className="section-heading section-heading-top">
       <div><h2>Varlıklarım</h2><p>Neye sahip olduğunu ve bugün kaç para ettiğini tek yerden takip et.</p></div>
       <div className="asset-actions">
