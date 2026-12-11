@@ -9,7 +9,8 @@ import {
   buildPortfolio, buildPortfolioSeries, describeChange, latestValuation, resolveRangeStart,
   type HoldingPriceHistory, type PortfolioRange, type SeriesChange
 } from '../../domain/asset-portfolio'
-import type { ExchangeRate } from '../../domain/exchange-rate'
+import { convertMoney, type ExchangeRate } from '../../domain/exchange-rate'
+import { findApplicableRate } from '../../domain/consolidated-net-worth'
 import type { FinancialAccount } from '../../domain/account'
 import { formatMoney, type CurrencyCode } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
@@ -310,6 +311,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
 
     {showAdd && <AddAssetPanel
       accounts={linkableAccounts.map(account => ({ id: account.id, label: account.name + ' · ' + account.openingBalance.currency }))}
+      exchangeRates={exchangeRates}
       onCancel={() => setShowAdd(false)}
       onSubmit={async (holding, valuation) => { await onCreate(holding, valuation); setShowAdd(false); setMessage('Varlık eklendi. Değeri portföyüne yansıtıldı.') }}
     />}
@@ -353,7 +355,8 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
           {valuation && row.value ? <div className="budget-note">
             {quantityLabel(valuation.quantityScaled, holding.unit)} × {formatUnitPrice(valuation.unitPrice, valuation.unitPriceExtraDigits ?? 0)} · {new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(valuation.effectiveAt))}
             {row.stale ? (auto ? ' · Fiyat eski' : ' · Eski değer') : ''}
-            {row.value.currency !== 'TRY' && <><br/>{row.valueTryMinor !== null ? '≈ ' + formatMoney({ minorUnits: row.valueTryMinor, currency: 'TRY' }) : row.value.currency + '/TRY kuru kayıtlı değil'}</>}
+            {row.value.currency !== 'TRY' && <><br/><span className="asset-secondary-value">{row.valueTryMinor !== null ? '≈ ' + formatMoney({ minorUnits: row.valueTryMinor, currency: 'TRY' }) : row.value.currency + '/TRY kuru kayıtlı değil'}</span></>}
+            {row.value.currency === 'TRY' && (() => { const rate = findApplicableRate(exchangeRates, 'TRY', 'USD'); if (!rate) return null; try { return <><br/><span className="asset-secondary-value">≈ {formatMoney(convertMoney(row.value!, rate))}</span></> } catch { return null } })()}
           </div> : <div className="budget-note">Henüz değer kaydı yok.</div>}
           {change && <p className={'asset-change ' + (change.change >= 0 ? 'up' : 'down')}>{changeLabel(change)} · {RANGE_LABELS[range]}</p>}
           <label className="asset-account"><Link2 size={14}/>
