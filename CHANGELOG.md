@@ -273,4 +273,4 @@
 
 - GitHub Actions on code commit `2a3c9a7fd86540305389ff1ee946b0b3b62d0f2e`: **58 test files passed, 375 tests passed; production TypeScript/Vite build passed.**
 - Dependency vulnerability audit and repository-history secret scan passed.
-- No PWA/device verification has been performed yet; changes remain on the refactor branch pending merge.
+- Merged into `main` via squash commit `aff2b9b5c60025d5a6bbade037b9387a65eed9c4`. The GitHub Pages PWA deployment completed successfully. Manual browser/device verification is still pending.
