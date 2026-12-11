@@ -4,7 +4,7 @@ import type { FinancialAccount } from '../../domain/account'
 import type { CategoryBudget } from '../../domain/budget'
 import type { FinancialCategory } from '../../domain/category'
 import { SYSTEM_CATEGORIES, createSystemCategories } from '../../domain/category'
-import type { FinancialObligation } from '../../domain/obligation'
+import { normalizePaymentCommitment, type FinancialObligation } from '../../domain/obligation'
 import type { FinancialDebt } from '../../domain/debt'
 import type { AllocationRule } from '../../domain/allocation'
 import type { CapitalGoal } from '../../domain/capital-goal'
@@ -23,7 +23,7 @@ interface CompoundDB extends DBSchema {
   capitalGoals: { key: string; value: CapitalGoal; indexes: { 'by-updated-at': string } }
   allocationRules: { key: string; value: AllocationRule; indexes: { 'by-updated-at': string } }
   recurringTransactions: { key: string; value: RecurringTransaction; indexes: { 'by-updated-at': string; 'by-next-due-on': string } }
-  obligations: { key: string; value: FinancialObligation; indexes: { 'by-updated-at': string; 'by-due-on': string } }
+  obligations: { key: string; value: FinancialObligation; indexes: { 'by-updated-at': string; 'by-due-on': string; 'by-source-key': string } }
   debts: { key: string; value: FinancialDebt; indexes: { 'by-updated-at': string; 'by-due-on': string } }
   exchangeRates: { key: string; value: ExchangeRate; indexes: { 'by-effective-at': string; 'by-pair': [string, string] } }
   assetHoldings: { key: string; value: AssetHolding; indexes: { 'by-updated-at': string; 'by-instrument': string } }
@@ -35,7 +35,7 @@ interface CompoundDB extends DBSchema {
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 15
+const DATABASE_VERSION = 16
 
 const databasePromises = new Map<string, Promise<IDBPDatabase<CompoundDB>>>()
 
@@ -154,6 +154,14 @@ async function migrateLegacyCategoryReferences(
   }
 }
 
+async function migratePaymentCommitmentOrigins(
+  transaction: IDBPTransaction<CompoundDB, Array<StoreNames<CompoundDB>>, 'versionchange'>
+): Promise<void> {
+  const store = transaction.objectStore('obligations')
+  const records = await store.getAll()
+  for (const record of records) await store.put(normalizePaymentCommitment(record))
+}
+
 export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<CompoundDB>> {
   let databasePromise = databasePromises.get(databaseName)
   if (!databasePromise) {
@@ -211,6 +219,11 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           const debts = database.createObjectStore('debts', { keyPath: 'id' })
           debts.createIndex('by-updated-at', 'updated_at')
           debts.createIndex('by-due-on', 'dueOn')
+        }
+        if (oldVersion < 16) {
+          const obligations = transaction.objectStore('obligations')
+          obligations.createIndex('by-source-key', 'sourceKey', { unique: true })
+          void migratePaymentCommitmentOrigins(transaction).catch(() => transaction.abort())
         }
         if (oldVersion < 15) {
           const holdings = database.createObjectStore('assetHoldings', { keyPath: 'id' })
