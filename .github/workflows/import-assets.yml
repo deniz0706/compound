@@ -1,0 +1,99 @@
+name: Import COMPOUND assets rewrite
+on:
+  push:
+    paths:
+      - 'compound-assets.zip'
+      - '.github/workflows/import-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-assets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Extract supplied source files and apply backup fix
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from datetime import date
+
+          targets = {
+              "asset.ts": "src/domain/asset.ts",
+              "asset.test.ts": "src/domain/asset.test.ts",
+              "asset-portfolio.ts": "src/domain/asset-portfolio.ts",
+              "asset-portfolio.test.ts": "src/domain/asset-portfolio.test.ts",
+              "market-price-provider.ts": "src/infrastructure/market-price-provider.ts",
+              "market-price-provider.test.ts": "src/infrastructure/market-price-provider.test.ts",
+              "AssetsPanel.tsx": "src/features/assets/AssetsPanel.tsx",
+              "AddAssetPanel.tsx": "src/features/assets/AddAssetPanel.tsx",
+              "AssetValueChart.tsx": "src/features/assets/AssetValueChart.tsx",
+              "assets.css": "src/features/assets/assets.css",
+          }
+          with ZipFile("compound-assets.zip") as z:
+              entries = [n for n in z.namelist() if not n.endswith("/")]
+              for basename, destination in targets.items():
+                  matches = [n for n in entries if Path(n).name == basename]
+                  if len(matches) != 1:
+                      raise SystemExit(f"Expected exactly one {basename} in ZIP; found {matches}")
+                  content = z.read(matches[0])
+                  out = Path(destination)
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  out.write_bytes(content)
+                  print(f"Imported {matches[0]} -> {destination} ({len(content)} bytes)")
+
+          backup = Path("src/infrastructure/backup.ts")
+          source = backup.read_text()
+          declaration = "  const transactionMap = new Map((data.transactions as FinancialTransaction[]).map(item => [item.id, item]))\n"
+          if source.count(declaration) != 1:
+              raise SystemExit("Expected exactly one transactionMap declaration in backup.ts")
+          source = source.replace(declaration, "", 1)
+          start = source.index("  validateRows<FinancialTransaction>(data.transactions")
+          close = source.index("  })", start) + len("  })")
+          source = source[:close] + "\n" + declaration.rstrip("\n") + source[close:]
+          backup.write_text(source)
+          print("Moved transactionMap before debt validation.")
+
+          stamp = date.today().isoformat()
+          roadmap = Path("ROADMAP.md")
+          roadmap.write_text(roadmap.read_text().rstrip() + f"""
+
+          ## Asset market experience rewrite — {stamp}
+
+          - [x] Replace the asset domain, portfolio calculations, and market-price provider with the supplied implementation.
+          - [x] Add the searchable asset selection flow, saved-holding value charts, and responsive assets styling.
+          - [x] Move backup transaction indexing before debt validation to prevent the restore TDZ failure.
+          - [x] Verify with npm run typecheck and npm test in GitHub Actions.
+          """)
+          changelog = Path("CHANGELOG.md")
+          changelog.write_text(f"""## Asset market experience rewrite — {stamp}
+
+          - Imported the supplied asset domain, portfolio, provider, and assets UI implementation from compound-assets.zip.
+          - Added/updated tests for asset domain, portfolio calculations, and market-price provider.
+          - Moved transactionMap creation immediately after transaction validation and before debt validation, fixing backup restore TDZ failure.
+          - Verification: npm run typecheck and npm test passed in the import workflow.
+
+          """ + changelog.read_text())
+          PY
+      - name: Install dependencies and verify
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+      - name: Commit imported implementation
+        run: |
+          git rm .github/workflows/import-assets.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src ROADMAP.md CHANGELOG.md
+          git commit -m "Rewrite assets portfolio and market data flow"
+          git push
