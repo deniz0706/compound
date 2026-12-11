@@ -156,7 +156,8 @@ export function buildPaymentCommitmentMigrationReport(
         reasons.push('Ekstre ödeme referansı eksik veya geçersiz: ' + payment.transactionId)
         continue
       }
-      if (sharedTransferSet.has(payment.transactionId)) reasons.push('Transfer taksit mutabakatında da kullanılıyor: ' + payment.transactionId)
+      if (sharedTransferSet.has(payment.transactionId)) reasons.push('Transfer başka bir ödeme kaydında da kullanılıyor: ' + payment.transactionId)
+      if (overallocatedTransferReferences.includes(payment.transactionId)) reasons.push('Transfer mutabakat toplamı gerçek hareket tutarını aşıyor: ' + payment.transactionId)
       const allocated = Math.min(remaining, payment.amountMinorUnits)
       if (allocated > 0) settlements.push({ transactionId: payment.transactionId, amount: { minorUnits: allocated, currency: statement.currency }, paidAt: payment.paidAt })
       remaining -= allocated
@@ -193,7 +194,8 @@ export function buildPaymentCommitmentMigrationReport(
           reasons.push('Taksit ödeme referansı eksik veya geçersiz: ' + payment.transactionId)
           continue
         }
-        if (sharedTransferSet.has(payment.transactionId)) reasons.push('Transfer ekstre mutabakatında da kullanılıyor: ' + payment.transactionId)
+        if (sharedTransferSet.has(payment.transactionId)) reasons.push('Transfer başka bir ödeme kaydında da kullanılıyor: ' + payment.transactionId)
+        if (overallocatedTransferReferences.includes(payment.transactionId)) reasons.push('Transfer mutabakat toplamı gerçek hareket tutarını aşıyor: ' + payment.transactionId)
         settlements.push({ transactionId: payment.transactionId, amount: { minorUnits: payment.amountMinorUnits, currency: purchase.amount.currency }, paidAt: payment.paidAt })
       }
       if (part.status === 'paid' && settlements.length === 0) {
