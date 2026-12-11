@@ -1,5 +1,14 @@
 # COMPOUND — Changelog
 
+## Quick expense capture — first usable home-screen flow — 2026-12-11
+
+- Added a dedicated “Hızlı harcama” action to the dashboard.
+- It opens the existing transaction sheet in quick mode, preselecting the most recently used active cash/bank account (or the first active cash/bank account).
+- Quick mode asks for the amount, allows an optional category, and omits the required title field; the saved title is derived from the chosen category or defaults to “Harcama”.
+- It writes through the existing canonical transaction repository and validation path; no parallel ledger or new persistence model was introduced. The full editor remains available.
+- Quick entry defaults to expense and today's date. Credit-card accounts are not selected as the default cash account.
+- Verification: implementation and docs committed; CI/build and device usability verification pending.
+
 ## Product scope checkpoint — daily-use finance priorities — 2026-12-11
 
 The roadmap and PRD now explicitly prioritize four missing product capabilities before optional connected-finance and AI work:
