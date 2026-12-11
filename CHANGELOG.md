@@ -168,3 +168,10 @@
 - Expanded the asset-trade roadmap item into implementation gates covering every analytics calculation, mutation path, backup/audit, and Supabase sync contract.
 - No trade UI or ledger behavior has been changed yet. This is an architecture/design checkpoint only; implementation remains open.
 - Verification: documentation-only change; automated checks not run.
+
+## Asset trade implementation checkpoint — 2026-12-11
+
+- Re-read the current `ROADMAP.md`; asset purchase/sale integration remains the first open implementation priority in Phase 1.1.
+- Revisited the accounting design against the existing single-kind transaction ledger. A single sale-income row cannot correctly recognize its fee as an expense, so the design now requires a principal row plus a separate optional fee-expense row, both tied to one stable trade ID and persisted atomically with the holding quantity snapshot.
+- This is a design correction only. No trade UI, ledger mutation, or balance behavior has been enabled yet. Implementation remains open in the roadmap.
+- No tests were run for this documentation-only checkpoint.
