@@ -81,7 +81,7 @@ A place to record a potential purchase, investment idea, or unexpected opportuni
 ### v1.5
 - Read-only bank/account transaction synchronization, subject to provider feasibility.
 - Recurring transaction automation.
-- Automatic FX and supported asset-price feeds with source and timestamp. Manual asset valuation remains available offline.
+- Automatic FX and supported asset-price feeds with source and timestamp. Initial asset feed coverage: BTC/ETH/SOL and 24k gram gold/gram silver spot prices; manual asset valuation remains available offline. BIST equities, funds, and retail/coin gold require separately validated providers.
 - Portfolio and net-worth tracking.
 - Cash-flow forecasts and opportunity tracking.
 
