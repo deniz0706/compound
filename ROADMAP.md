@@ -1,20 +1,42 @@
 # COMPOUND — Roadmap
 
 
-## Product simplification
-- [x] Remove the fragile paste-in bank SMS parser and its UI; retain explicit transaction entry and CSV import.
-- [ ] Audit every remaining feature for user value, duplication, data-model complexity, and maintenance cost before deciding whether to keep, merge, redesign, or remove it.
-- [x] Consolidate primary navigation into Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis; keep existing capabilities accessible inside their relevant product area.
-- [x] Group accounts, portfolio and exchange-rate management in Wallet & Assets; group budgets, allocation, goals and optional growth simulation in Planning; group obligations, debt and recurring schedules in Payments.
-- [x] Support XAU-denominated bank gold accounts and manual XAU exchange-rate records; prevent standalone holdings from being linked to an XAU balance account.
-- [x] Extract the sidebar/navigation shell from the main App component.
-- [x] Separate CSV statement import and subscription detection into distinct optional transaction tools; move category creation/merge/archive to Settings.
-- [ ] Continue decomposing App.tsx business state and workflows into focused hooks/controllers; sidebar/navigation, backup/audit, transaction entry/edit, payment, account, category, budget, capital-goal, and exchange-rate workflows have been extracted into focused hooks/services; the main orchestrator still owns debt, asset coordination, and cross-feature orchestration logic.
-- [ ] Rework the account/asset/transaction model so balances and portfolio values are represented once. XAU accounts are treated as balances; XAU custody links are blocked in repositories, backup restore, and data audit. Atomic buy/sell ledger operations are wired into Wallet & Assets; backup restore and local audit now validate complete principal/fee trade groups; local audit also warns about a possible duplicate unlinked 24k gram-gold holding beside a positive XAU bank balance without deleting either record. Still open: remote/server-side whole-trade atomicity, backdated trade replay, explicit FX settlement, realized gain/loss cost basis, and user-confirmed review of unlinked manual holdings that may duplicate account balances.
-- [x] Unify payment obligations, saved and estimated card dues, installment portions, debt maturities/repayments, and recurring expense forecasts in one date-sorted Payments timeline while retaining their distinct source records and reconciliation tools.
-- [x] Audit planning responsibilities: budgets track realized category spending, capital goals track balances/targets, allocation distributes money, and growth simulation is hypothetical. Income-triggered and manual allocation remain distinct entry contexts but now share one transfer-execution service; no separate goal/budget workflow was found safe to remove.
+## Product simplification — current audit
 
-**Status:** Initial plan; scope may change after technical validation.
+**Principle:** Fewer user-facing concepts and fewer competing sources of truth. Moving features into fewer navigation sections or adding an aggregation layer does not count as product/data-model simplification.
+
+### Confirmed findings
+- [x] Navigation was consolidated, but this was information architecture only; it did not merge the underlying financial models.
+- [x] Payments currently have five source representations: manual obligations (`obligation.ts`), debt/receivable contracts and repayment allocations (`debt.ts`), saved card statements (`card-statement-record.ts`), installment schedules embedded in transaction data (`installment-plan.ts` / transaction model), and recurring templates (`recurring-transaction.ts`). `payment-timeline.ts` is a read projection over these sources, not a canonical payment record. The previous roadmap overstated this as unified payments.
+- [x] Planning currently separates category budgets, capital goals, allocation rules/execution, and hypothetical growth. These represent different concepts, but the UI and data flows still need a user-task audit to identify duplicate setup and overlapping projections.
+- [x] Wallet & Assets currently keeps cash/bank accounts and investment holdings as separate records. That distinction is valid for ledger accounting, but the user-facing concept should be a single financial position view with explicit cash, liability, and investment classifications—not two disconnected inventories. XAU account/holding duplication remains a review case.
+- [x] The local database has distinct stores for accounts, transactions, budgets, categories, goals, allocation rules, recurring templates, obligations, debts, exchange rates, holdings, valuations, sync queues/conflicts, category rules, and card statements. Store count alone is not proof of bad design; the audit must establish which stores are independent aggregates and which duplicate the same financial event.
+- [x] `allocation-execution.ts` separates rule definition from transfer execution. That may be a valid use-case boundary, but its separate file/model must not be mistaken for a new user-facing financial concept. Evaluate whether it can live with allocation rules without coupling unrelated logic.
+- [x] `PaymentTimeline` and `AssetsPanel` are aggregation-heavy surfaces. Further extraction of UI files is not an acceptable substitute for reducing workflows, forms, and state transitions.
+
+### Required simplification work
+- [ ] Payments: design one canonical scheduled-payment/commitment record for dated expected outflows, with typed origins and reconciliation links. Keep debt contracts and card statements only for contract/bank-specific facts that cannot be represented by the canonical payment record. Remove duplicate due-date/status/amount state where it can be derived safely. Recurring rules should generate canonical occurrences rather than create a second parallel forecast truth. Preserve card statement and debt history; do not flatten away accounting semantics.
+- [ ] Payments: inventory every write path, backup/import path, migration, sync contract, and calculation before migrating. Add a backward-compatible migration and reconciliation report; never silently discard or auto-pay existing records.
+- [ ] Wallet: define one portfolio/financial-position query over account balances, card liabilities, investment holdings, and FX valuations. Distinguish cash accounts, liability accounts, and non-cash instruments as classifications. Do not merge cash and investment holdings into one mutable balance or count trade principal twice.
+- [ ] Wallet: redesign account/holding links so a custody account is an explicit relationship with clear meaning, not an informational field that users must guess how to use. Reconcile XAU and FX cases with user-visible duplicate detection before any migration.
+- [ ] Planning: map each user task to one primary workflow. Retain budgets (spending limits), goals (targets), allocation (distribution of received money), and growth simulation (hypothetical projection) only if each remains distinct in the UI. Remove duplicate summaries and redundant setup steps rather than merging unlike concepts into one overloaded model.
+- [ ] UI: redesign Payments, Wallet & Assets, and Planning around the user's questions and next actions. Do not add another summary/timeline layer unless it is the only read projection over a canonical source.
+- [ ] Audit and reduce `AssetsPanel.tsx` state/form complexity before extracting more files; target fewer independent workflows and less duplicated state, not a smaller component at any cost.
+- [ ] Audit `global.css` for duplicated selectors/tokens and dead rules; consolidate or delete actual duplication instead of splitting the file mechanically.
+- [ ] Inspect `compound-assets.zip` contents and repository references before deciding whether it is obsolete. Do not delete an opaque archive without checking whether it contains required source assets.
+- [ ] Reassess the 15 IndexedDB stores against aggregate boundaries and sync/backup invariants. Do not merge stores solely to reduce a metric; merge only when they represent one lifecycle and can be migrated atomically.
+- [ ] Reassess `allocation-execution.ts` and `payment-timeline.ts`: retain only if their boundaries reduce total conceptual complexity; otherwise fold the logic into the owning domain module and remove redundant abstractions.
+- [ ] Only after product/data-model decisions, simplify repositories, audit/backup logic, App orchestration, and CSS. New files require a demonstrated reduction in coupling or duplication.
+
+### Completed foundational work (not product simplification)
+- [x] Remove the fragile paste-in bank SMS parser and its UI; retain explicit transaction entry and CSV import.
+- [x] Consolidate primary navigation into Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis.
+- [x] Group accounts/portfolio/FX, planning tools, and payment-related views into their respective navigation areas.
+- [x] Support XAU-denominated bank gold accounts and manual XAU exchange-rate records; block invalid XAU custody links.
+- [x] Extract the sidebar/navigation shell and several App workflows into focused hooks.
+- [x] Add asset-trade ledger pairing validation, backup validation, and local audit warnings for possible duplicate XAU/24k gold records.
+
+**Status:** Product/data-model simplification is not complete. The prior unified Payments timeline is a unified view only, not a unified source model.
 
 ## Phase 0 — Foundation
 - [x] Confirm product naming and repository conventions.
