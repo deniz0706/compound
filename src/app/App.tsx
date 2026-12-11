@@ -45,6 +45,8 @@ import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
 import { useTransactionEntryActions } from '../features/transactions/useTransactionEntryActions'
 import { usePaymentActions } from '../features/payments/usePaymentActions'
+import { useCapitalGoalActions } from '../features/goals/useCapitalGoalActions'
+import { useBudgetActions } from '../features/budgets/useBudgetActions'
 import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -411,52 +413,6 @@ function App() {
 
 
 
-  function editCapitalGoal(goal: CapitalGoal) {
-    setEditingGoalId(goal.id)
-    setGoalName(goal.name)
-    setGoalKind(goal.kind)
-    setGoalTarget(formatMoney(goal.target).replace(/[^0-9,.]/g, '').trim())
-    setGoalAccountId(goal.accountId)
-    setGoalTargetDate(goal.targetDate ?? '')
-    setShowGoalForm(true)
-  }
-
-  async function saveCapitalGoal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const account = accounts.find(item => item.id === goalAccountId)
-      if (!account) throw new Error('Önce bir hedef hesabı seç.')
-      const existing = capitalGoals.find(item => item.id === editingGoalId)
-      const now = new Date()
-      const goal: CapitalGoal = {
-        ...(existing ?? newRecordMetadata(now)),
-        name: goalName.trim(),
-        kind: goalKind,
-        target: parseMoneyInput(goalTarget, account.openingBalance.currency),
-        accountId: account.id,
-        targetDate: goalTargetDate || null,
-        updated_at: now.toISOString(),
-        deleted_at: null
-      }
-      await capitalGoalRepo.save(goal, accounts)
-      setShowGoalForm(false)
-      setEditingGoalId(null)
-      setGoalName('')
-      setGoalTarget('')
-      setGoalTargetDate('')
-      setGoalAccountId('')
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Sermaye hedefi kaydedilemedi.')
-    }
-  }
-
-  async function deleteCapitalGoal(id: string) {
-    await capitalGoalRepo.softDelete(id)
-    await reload()
-  }
-
   async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -534,51 +490,6 @@ function App() {
     }
   }
 
-  async function saveBudget(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const parsed = parseMoneyInput(budgetAmount, 'TRY')
-      if (parsed.minorUnits <= 0) throw new Error('Bütçe limiti sıfırdan büyük olmalı.')
-      const now = new Date()
-      const startsOn = localMonthKey(now) + '-01'
-      const editing = editingBudgetId ? budgets.find(item => item.id === editingBudgetId) : undefined
-      const duplicate = budgets.find(item => item.startsOn.slice(0, 7) === monthPrefix && item.categoryId === budgetCategory && item.id !== editingBudgetId)
-      if (duplicate && editing) throw new Error('Bu kategori için zaten bir bütçe var. Önce mevcut bütçeyi düzenle.')
-      const existing = editing ?? duplicate
-      const budget: CategoryBudget = {
-        ...(existing ? { ...existing, updated_at: now.toISOString() } : newRecordMetadata(now)),
-        categoryId: budgetCategory,
-        amount: parsed,
-        period: 'monthly',
-        startsOn,
-        includeDescendants: budgetIncludeDescendants
-      }
-      await budgetRepo.save(budget)
-      setBudgetAmount('')
-      setBudgetIncludeDescendants(false)
-      setEditingBudgetId(null)
-      setShowBudgetForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Bütçe kaydedilemedi.')
-    }
-  }
-
-  function editBudget(budget: CategoryBudget) {
-    setEditingBudgetId(budget.id)
-    setBudgetCategory(budget.categoryId)
-    setBudgetIncludeDescendants(Boolean(budget.includeDescendants))
-    setBudgetAmount(String(budget.amount.minorUnits / 100).replace('.', ','))
-    setShowBudgetForm(true)
-    setError('')
-  }
-
-  async function deleteBudget(id: string) {
-    await budgetRepo.softDelete(id)
-    await reload()
-  }
-
   async function saveCategoryAutomationRule() {
     if (!entryTitle.trim() || !entryCategory || entryKind === 'transfer') return
     try {
@@ -641,6 +552,23 @@ function App() {
     persistTransaction: item => transactionRepo.save(item),
     reconcilePayment: id => installmentReconciliationRepo.reconcilePayment(id),
     unreconcilePayment: id => installmentReconciliationRepo.unreconcilePayment(id),
+    reload
+  })
+
+
+  const { editCapitalGoal, saveCapitalGoal, deleteCapitalGoal } = useCapitalGoalActions({
+    accounts, capitalGoals, goalName, goalKind, goalTarget, goalAccountId, goalTargetDate, editingGoalId,
+    setGoalName, setGoalTarget, setGoalTargetDate, setGoalAccountId, setGoalKind, setEditingGoalId,
+    setShowGoalForm, setError,
+    persistGoal: (goal, availableAccounts) => capitalGoalRepo.save(goal, availableAccounts),
+    deleteGoalRecord: id => capitalGoalRepo.softDelete(id),
+    reload
+  })
+  const { saveBudget, editBudget, deleteBudget } = useBudgetActions({
+    budgets, budgetAmount, budgetCategory, budgetIncludeDescendants, editingBudgetId, monthPrefix,
+    setBudgetAmount, setBudgetCategory, setBudgetIncludeDescendants, setEditingBudgetId, setShowBudgetForm, setError,
+    persistBudget: budget => budgetRepo.save(budget),
+    deleteBudgetRecord: id => budgetRepo.softDelete(id),
     reload
   })
 
