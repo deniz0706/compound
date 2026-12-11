@@ -47,6 +47,7 @@ import { usePaymentActions } from '../features/payments/usePaymentActions'
 import { useCapitalGoalActions } from '../features/goals/useCapitalGoalActions'
 import { useBudgetActions } from '../features/budgets/useBudgetActions'
 import { useCategoryManagementActions } from '../features/categories/useCategoryManagementActions'
+import { useAccountActions } from '../features/accounts/useAccountActions'
 import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -308,30 +309,6 @@ function App() {
     }
   }
 
-  async function saveAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const openingBalance = parseMoneyInput(accountOpening, accountCurrency)
-      if (openingBalance.minorUnits < 0) throw new Error('Açılış bakiyesi negatif olamaz.')
-      const account: FinancialAccount = {
-        ...newRecordMetadata(),
-        name: accountName.trim(),
-        type: accountType,
-        openingBalance,
-        institution: null,
-        ...(accountType === 'credit' ? { statementClosingDay: Number(cardClosingDay), paymentDueDay: Number(cardDueDay), minimumPaymentPercent: Number(cardMinimumPercent) } : {})
-      }
-      await accountRepo.save(account)
-      setAccountName('')
-      setAccountOpening('0')
-      setShowAccountForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Hesap kaydedilemedi.')
-    }
-  }
-
   async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -443,61 +420,6 @@ function App() {
     await transactionRepo.softDelete(id)
     await reload()
   }
-
-  async function deleteAccount(id: string) {
-    await accountRepo.archive(id)
-    await reload()
-  }
-
-  async function permanentlyDeleteAccount(id: string) {
-    await accountRepo.deletePermanently(id)
-    await reload()
-  }
-
-  async function restoreAccount(id: string) {
-    await accountRepo.unarchive(id)
-    await reload()
-  }
-
-
-  const {
-    saveObligation, updateObligationStatus, deleteObligation,
-    updateInstallmentStatus, reconcileInstallmentPayment, unreconcileInstallmentPayment
-  } = usePaymentActions({
-    transactions, obligationTitle, obligationAmount, obligationCurrency, obligationDueOn, obligationAccount,
-    setObligationTitle, setObligationAmount, setObligationAccount, setShowObligationForm, setError,
-    persistObligation: item => obligationRepo.save(item),
-    deleteObligationRecord: id => obligationRepo.softDelete(id),
-    persistTransaction: item => transactionRepo.save(item),
-    reconcilePayment: id => installmentReconciliationRepo.reconcilePayment(id),
-    unreconcilePayment: id => installmentReconciliationRepo.unreconcilePayment(id),
-    reload
-  })
-
-
-  const { editCapitalGoal, saveCapitalGoal, deleteCapitalGoal } = useCapitalGoalActions({
-    accounts, capitalGoals, goalName, goalKind, goalTarget, goalAccountId, goalTargetDate, editingGoalId,
-    setGoalName, setGoalTarget, setGoalTargetDate, setGoalAccountId, setGoalKind, setEditingGoalId,
-    setShowGoalForm, setError,
-    persistGoal: (goal, availableAccounts) => capitalGoalRepo.save(goal, availableAccounts),
-    deleteGoalRecord: id => capitalGoalRepo.softDelete(id),
-    reload
-  })
-  const { saveBudget, editBudget, deleteBudget } = useBudgetActions({
-    budgets, budgetAmount, budgetCategory, budgetIncludeDescendants, editingBudgetId, monthPrefix,
-    setBudgetAmount, setBudgetCategory, setBudgetIncludeDescendants, setEditingBudgetId, setShowBudgetForm, setError,
-    persistBudget: budget => budgetRepo.save(budget),
-    deleteBudgetRecord: id => budgetRepo.softDelete(id),
-    reload
-  })
-
-
-  const { saveCategory, deleteCategory, editCategory, toggleCategoryForm, mergeCategory } = useCategoryManagementActions({
-    categories: customCategories, categoryName, categoryKind, categoryParentId, categoryColor, categoryIcon,
-    editingCategoryId, showCategoryForm, setCategoryName, setCategoryKind, setCategoryParentId,
-    setCategoryColor, setCategoryIcon, setEditingCategoryId, setShowCategoryForm, setError,
-    persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories, reload
-  })
 
   let minimumTransactionMinorUnits: number | null = null
   let maximumTransactionMinorUnits: number | null = null
