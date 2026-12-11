@@ -12,6 +12,7 @@ interface Props {
   onCreate: (holding: AssetHolding, valuation: AssetValuation) => Promise<void>
   onAddValuation: (valuation: AssetValuation) => Promise<void>
   onArchive: (id: string) => Promise<void>
+  onRefreshPrices: () => Promise<number>
 }
 
 const goldPresets = [
@@ -52,7 +53,7 @@ function unitFor(kind: AssetKind, presetCode: string) {
   return 'adet'
 }
 
-export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive }: Props) {
+export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive, onRefreshPrices }: Props) {
   const [showCreate, setShowCreate] = useState(false)
   const [kind, setKind] = useState<AssetKind>('equity')
   const [preset, setPreset] = useState(goldPresets[0].code)
@@ -72,6 +73,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
   const [updateSource, setUpdateSource] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [refreshingPrices, setRefreshingPrices] = useState(false)
 
   const active = holdings.filter(item => item.deleted_at === null)
   const latestRows = useMemo(() => active.map(holding => ({ holding, valuation: latestFor(holding, valuations) })), [active, valuations])
@@ -80,6 +82,13 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     return sum + calculateAssetValuationValue(row.valuation).minorUnits
   }, 0)
   const goldCount = active.filter(item => item.kind === 'gold').length
+
+  const refreshPrices = async () => {
+    setRefreshingPrices(true); setMessage('')
+    try { const count = await onRefreshPrices(); setMessage(count + ' varlığın fiyatı güncellendi. Eski değerlemeler geçmişte korundu.') }
+    catch (error) { setMessage(error instanceof Error ? error.message : 'Piyasa fiyatları alınamadı.') }
+    finally { setRefreshingPrices(false) }
+  }
 
   const applyKind = (next: AssetKind) => {
     setKind(next)
@@ -140,7 +149,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
   return <div className="assets-page">
     <div className="section-heading section-heading-top">
       <div><h2>Varlıklarım</h2><p>Neye sahip olduğunu ve bugün yaklaşık kaç para ettiğini tek yerden takip et.</p></div>
-      <button className="primary-button" onClick={() => setShowCreate(value => !value)}><Plus size={16}/> Varlık ekle</button>
+      <div className="asset-actions"><button className="secondary-button" onClick={() => void refreshPrices()} disabled={refreshingPrices}><RefreshCw size={15}/> {refreshingPrices ? 'Fiyatlar alınıyor…' : 'Fiyatları güncelle'}</button><button className="primary-button" onClick={() => setShowCreate(value => !value)}><Plus size={16}/> Varlık ekle</button></div>
     </div>
     <div className="stat-grid">
       <article className="stat-card"><div className="stat-icon income"><Wallet size={18}/></div><span>Takip edilen varlık</span><strong>{active.length}</strong><small>Altın, hisse, fon ve diğerleri</small></article>
@@ -179,6 +188,6 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
           </form>}
         </article>
       })}</div>}
-    <p className="budget-note">Bu bölüm bir yatırım hesabı veya banka hesabı değil; sahip olduğun varlıkların yaklaşık değerini izler. Alım-satım ve otomatik fiyat bağlantısı henüz yoktur. Aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
+    <p className="budget-note">Otomatik fiyatlar şu an BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş için kullanılabilir. Hisse, fon, ziynet altını ve diğer varlıklar manuel değerlenir. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Bu bölüm yatırım hesabı değildir; aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
   </div>
 }
