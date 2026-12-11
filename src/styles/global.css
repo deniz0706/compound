@@ -891,3 +891,9 @@ table,.import-preview,.import-table-wrap{
   .quick-category-chip { min-height: 42px; padding-inline: 11px; }
   .quick-category-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
+
+.debt-interest-estimate{display:grid;gap:8px;padding:12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-muted,rgba(255,255,255,.025))}
+.debt-interest-estimate>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.debt-interest-estimate span{font-size:12px;color:var(--text-secondary)}
+.debt-interest-estimate b{font-variant-numeric:tabular-nums;text-align:right}
+.debt-interest-estimate>small{font-size:11px;line-height:1.5;color:var(--text-secondary)}
