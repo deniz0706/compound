@@ -1,5 +1,16 @@
 # COMPOUND — Changelog
 
+## Product scope checkpoint — daily-use finance priorities — 2026-12-11
+
+The roadmap and PRD now explicitly prioritize four missing product capabilities before optional connected-finance and AI work:
+
+1. **Quick expense capture:** home-screen amount-first flow targeting 2–3 taps, using canonical ledger validation and offline persistence.
+2. **General debts and receivables:** loans, money borrowed/lent, partial repayments, schedules, interest/fees, and correct net-worth treatment beyond card liabilities.
+3. **Gold and asset holdings:** manual quantity and unit-price valuation with purity/instrument-aware units, provenance, and timestamps. Gold is an asset instrument, not an ISO currency; manual prices are the offline-first baseline.
+4. **Inflation-aware simulator:** nominal projection beside inflation-adjusted purchasing power in today's TRY.
+
+This is a planning/documentation update only; none of these four capabilities is marked implemented. Detailed implementation remains unchecked in ROADMAP until code and tests exist.
+
 ## Dashboard behavior update — selectable balance account — 2026-12-11
 
 - Replaced the balance card's “Tüm hesaplar” navigation action with an inline account selector.
