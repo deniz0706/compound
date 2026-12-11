@@ -41,6 +41,7 @@ import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exch
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
 import { getInstallmentPaidMinorUnits } from '../domain/installment-plan'
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
+import { fetchSupportedMarketPrices, marketPriceToMinorUnits, supportedMarketCode } from '../infrastructure/market-price-provider'
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
@@ -1340,6 +1341,28 @@ function App() {
             onArchive={async (id: string) => {
               await assetRepo.archiveHolding(id)
               await reload()
+            }}
+            onRefreshPrices={async () => {
+              const supported = assetHoldings.filter(item => item.deleted_at === null && supportedMarketCode(item.instrumentCode))
+              if (!supported.length) throw new Error('Otomatik fiyat desteği olan bir varlık bulunamadı. Şimdilik BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş destekleniyor.')
+              const codes = [...new Set(supported.map(item => supportedMarketCode(item.instrumentCode) as string))]
+              const prices = await fetchSupportedMarketPrices(codes)
+              const latestByHolding = (holdingId: string) => assetValuations.filter(item => item.deleted_at === null && item.holdingId === holdingId).sort((a,b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
+              let updated = 0
+              for (const holding of supported) {
+                const latest = latestByHolding(holding.id)
+                const code = supportedMarketCode(holding.instrumentCode)
+                const price = prices.find(item => item.instrumentCode === code)
+                if (!latest || !price) continue
+                await assetRepo.addValuation({
+                  ...newRecordMetadata(), holdingId: holding.id, quantityScaled: latest.quantityScaled,
+                  unitPrice: { minorUnits: marketPriceToMinorUnits(price.price), currency: 'TRY' },
+                  effectiveAt: price.observedAt, sourceLabel: price.source
+                })
+                updated++
+              }
+              await reload()
+              return updated
             }}
           />}
 
