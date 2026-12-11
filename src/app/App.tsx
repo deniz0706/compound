@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core'
 import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from '../domain/categorization'
 import { Bell, ChevronRight, CircleHelp, Plus, X, Menu } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
-import { parseExchangeRateInput, type ExchangeRate } from '../domain/exchange-rate'
+import type { ExchangeRate } from '../domain/exchange-rate'
 import { newRecordMetadata } from '../domain/record'
 import type { AccountType } from '../domain/account'
 import type { FinancialTransaction, TransactionKind } from '../domain/transaction'
@@ -37,7 +37,6 @@ import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capit
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
-import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
 import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, fetchMetalMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from '../infrastructure/market-price-provider'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
@@ -48,6 +47,7 @@ import { useCapitalGoalActions } from '../features/goals/useCapitalGoalActions'
 import { useBudgetActions } from '../features/budgets/useBudgetActions'
 import { useCategoryManagementActions } from '../features/categories/useCategoryManagementActions'
 import { useAccountActions } from '../features/accounts/useAccountActions'
+import { useExchangeRateActions } from '../features/exchange/useExchangeRateActions'
 import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -179,6 +179,16 @@ function App() {
   const { accounts, exchangeRates, transactions, debts, assetHoldings, assetValuations, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
 
   const backup = useBackupManager(reload)
+  const { deleteExchangeRate, syncReferenceRates, saveExchangeRate } = useExchangeRateActions({
+    accounts, rateSyncing, rateBaseCurrency, rateQuoteCurrency, rateValue, rateEffectiveAt, rateSourceLabel,
+    setRateSyncing, setRateSyncMessage, setRateValue, setError,
+    save: rate => exchangeRateRepo.save(rate),
+    saveProviderSnapshot: rates => exchangeRateRepo.saveProviderSnapshot(rates),
+    remove: id => exchangeRateRepo.softDelete(id),
+    reload
+  })
+
+
   const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
 
   const recurring = useRecurringTransactions({ accounts, recurringItems, loading, reload, setError })
@@ -259,55 +269,6 @@ function App() {
   const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
   const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
   const dueRecurringItems = recurringItems.filter(item => item.status === 'active' && item.nextDueOn <= localDateString())
-
-  async function deleteExchangeRate(id: string) {
-    await exchangeRateRepo.softDelete(id)
-    await reload()
-  }
-
-  async function syncReferenceRates() {
-    if (rateSyncing) return
-    setRateSyncing(true)
-    setRateSyncMessage('')
-    setError('')
-    try {
-      const currencies = [...new Set(['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', ...accounts.map(account => account.openingBalance.currency)])]
-      const rates = await fetchFrankfurterReferenceRates('TRY', currencies)
-      await exchangeRateRepo.saveProviderSnapshot(rates)
-      const observationDate = rates.reduce((latest, rate) => rate.effectiveAt > latest ? rate.effectiveAt : latest, rates[0].effectiveAt)
-      setRateSyncMessage(`${rates.length} ECB referans kuru güncellendi. Veri tarihi: ${new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(observationDate))}.`)
-      await reload()
-    } catch (cause) {
-      setRateSyncMessage(cause instanceof Error ? cause.message : 'Referans kurları güncellenemedi.')
-    } finally {
-      setRateSyncing(false)
-    }
-  }
-
-  async function saveExchangeRate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      if (rateBaseCurrency === rateQuoteCurrency) throw new Error('Kur için iki farklı para birimi seç.')
-      const effectiveDate = new Date(rateEffectiveAt)
-      if (!Number.isFinite(effectiveDate.getTime())) throw new Error('Geçerli bir kur tarihi seç.')
-      const now = new Date()
-      const rate: ExchangeRate = {
-        ...newRecordMetadata(now),
-        baseCurrency: rateBaseCurrency,
-        quoteCurrency: rateQuoteCurrency,
-        rateScaled: parseExchangeRateInput(rateValue),
-        effectiveAt: effectiveDate.toISOString(),
-        source: 'manual',
-        sourceLabel: rateSourceLabel.trim() || 'Manuel giriş'
-      }
-      await exchangeRateRepo.save(rate)
-      setRateValue('')
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Kur kaydedilemedi.')
-    }
-  }
 
   async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
