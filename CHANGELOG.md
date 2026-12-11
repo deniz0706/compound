@@ -645,3 +645,14 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Add explicit ledger metadata for debt-originated movements and integrate principal exclusions into income/expense analytics before exposing debt workflows.
 
 **Behavior boundary:** This is integrity hardening for the debt foundation only. It does not yet create, post, or edit debt repayments from the UI, and it does not yet change monthly income/expense analytics. Principal must remain excluded from realized income/expense totals when the posting workflow is implemented.
+
+
+## Build repair — simplified asset valuation screen — 2026-12-11
+
+- [x] Inspect the red GitHub Actions run for commit `77b73a6dcc831f67743ef06109321a8547cfff9b`: all 53 test files / 307 tests passed; strict TypeScript compilation failed in `AssetsPanel.tsx:107`.
+- [x] Identify the cause: the selected gold preset lookup can be undefined, but the conditional expression called `.slice()` on its possibly undefined result.
+- [x] Add a safe fallback to the selected preset code before slicing; no financial calculation or persistence behavior changed.
+- [x] Commit the correction as `b3bba17b52415ed55be50348770eb877f8c61db5`.
+- [ ] Verify the corrected commit with a fresh GitHub Actions run: tests, strict TypeScript, production build, Android artifact workflow, and PWA deployment.
+
+**Verification boundary:** The failing run completed all tests successfully (53 files / 307 tests); only `npm run build` failed at TypeScript compilation. The source fix is committed, but it is not considered green until the new Actions run completes successfully.
