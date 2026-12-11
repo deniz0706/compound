@@ -24,7 +24,7 @@ export function calculateSavingsRate(income: Money, expenses: Money[]): number |
 
 import { calculateAccountBalance, type FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
-import type { FinancialDebt } from './debt'
+import { validateDebt, type FinancialDebt } from './debt'
 
 export interface NetWorthHistoryPoint {
   month: string
@@ -79,6 +79,7 @@ export function calculateNetWorthHistory(
       }
     }
     for (const debt of debts) {
+      validateDebt(debt)
       if (debt.openedOn > cutoff || (debt.deleted_at !== null && debt.deleted_at.slice(0, 10) <= cutoff)) continue
       const principalPaid = debt.repayments.filter(item => item.paidOn <= cutoff).reduce((sum, item) => sum + item.principalMinorUnits, 0)
       const outstanding = debt.principal.minorUnits - principalPaid
