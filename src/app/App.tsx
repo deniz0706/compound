@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useMemo, type ChangeEvent, type FormEvent } from 'react'
+import { AppSidebar, nav, type Tab } from './AppSidebar'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
@@ -64,19 +65,7 @@ import { AllocationPanel } from '../features/allocation/AllocationPanel'
 import { ExchangeRatesPanel } from '../features/exchange/ExchangeRatesPanel'
 import { IncomeAllocationPrompt } from '../features/allocation/IncomeAllocationPrompt'
 
-type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'debts' | 'assets' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
-type NavSection = { id: string; label: string; icon: typeof LayoutDashboard; defaultTab: Tab; routes: Tab[] }
-
-const nav: NavSection[] = [
-  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard, defaultTab: 'overview', routes: ['overview'] },
-  { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight, defaultTab: 'transactions', routes: ['transactions'] },
-  { id: 'wallet', label: 'Cüzdan & Varlıklar', icon: Wallet, defaultTab: 'accounts', routes: ['accounts', 'assets', 'exchange'] },
-  { id: 'planning', label: 'Planlama', icon: Target, defaultTab: 'budgets', routes: ['budgets', 'allocation', 'goals', 'growth'] },
-  { id: 'payments', label: 'Ödemeler', icon: CreditCard, defaultTab: 'obligations', routes: ['obligations', 'debts', 'recurring'] },
-  { id: 'statistics', label: 'Analiz', icon: PieChart, defaultTab: 'statistics', routes: ['statistics'] }
-]
-
 
 const accountRepo = new IndexedDbAccountRepository()
 const transactionRepo = new IndexedDbTransactionRepository()
@@ -972,22 +961,7 @@ function App() {
   return (
     <main className="app-shell">
       {mobileMenuOpen && <button className="sidebar-backdrop" aria-label="Menüyü kapat" onClick={() => setMobileMenuOpen(false)} />}
-      <aside className={mobileMenuOpen ? "sidebar mobile-open" : "sidebar"}>
-        <a className="brand" href="#" onClick={event => { event.preventDefault(); setTab('overview') }} aria-label="COMPOUND ana sayfa">
-          <span className="brand-mark">C</span><span>COMPOUND</span>
-        </a>
-        <div className="side-label">MENÜ</div>
-        <nav className="side-nav">
-          {nav.map(item => {
-            const Icon = item.icon
-            return <button key={item.id} title={item.label} aria-label={item.label} className={item.routes.includes(tab) ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.defaultTab); setError(''); setMobileMenuOpen(false) }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
-          })}
-        </nav>
-        <div className="sidebar-bottom">
-          <button className={tab === "settings" ? "nav-item active" : "nav-item"} onClick={() => { setTab("settings"); setError(""); setMobileMenuOpen(false) }}><Settings2 size={18} /><span>Ayarlar</span></button>
-          <div className="profile-chip"><span className="avatar">L</span><span><b>Yerel profil</b><small>Bu cihazda saklanır</small></span></div>
-        </div>
-      </aside>
+      <AppSidebar tab={tab} mobileMenuOpen={mobileMenuOpen} onNavigate={nextTab => { setTab(nextTab); setError(''); setMobileMenuOpen(false) }} />
 
       <section className="main-panel">
         <header className="topbar">
