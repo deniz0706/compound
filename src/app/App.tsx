@@ -46,6 +46,7 @@ import { auditLocalData, type DataAuditReport } from '../infrastructure/data-aud
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
+import { getQuickExpenseAccountId, getQuickExpenseTitle } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
 import { StatisticsPanel } from '../features/statistics/StatisticsPanel'
@@ -788,7 +789,7 @@ function App() {
         ...metadata,
         kind: entryKind as TransactionKind,
         amount: parsed,
-        title: entryTitle.trim() || (quickAddMode ? customCategories.find(category => category.id === entryCategory)?.name ?? SYSTEM_CATEGORIES.find(category => category.id === entryCategory)?.name ?? 'Harcama' : ''),
+        title: entryTitle.trim() || (quickAddMode ? getQuickExpenseTitle(entryCategory, customCategories) : ''),
         categoryId: entryKind === 'transfer' ? null : entryCategory || null,
         accountId: selected.id,
         destinationAccountId: destination?.id ?? null,
@@ -910,21 +911,20 @@ function App() {
   const transactionPageResult = paginate(filteredTransactions,transactionPage,50)
 
   function openQuickExpense() {
-    const activeAccounts = accounts.filter(account => account.archivedAt == null && account.type !== 'credit')
-    if (!activeAccounts.length) {
+    const quickAccountId = getQuickExpenseAccountId(accounts, transactions)
+    if (!quickAccountId) {
       setTab('accounts')
       setShowAccountForm(true)
       setError('Hızlı harcama eklemek için önce nakit veya banka hesabı oluştur.')
       return
     }
-    const lastActiveAccount = activeAccounts.find(account => account.id === transactions[0]?.accountId) ?? activeAccounts[0]
     setEditingTransactionId(null)
     setQuickAddMode(true)
     setEntryKind('expense')
     setEntryDate(localDateString())
     setEntryTitle('')
     setEntryAmount('')
-    setEntryAccount(lastActiveAccount.id)
+    setEntryAccount(quickAccountId)
     setEntryDestination('')
     setEntryCategory('')
     setEntryTags('')
