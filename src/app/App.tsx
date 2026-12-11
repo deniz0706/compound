@@ -41,7 +41,7 @@ import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exch
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
 import { getInstallmentPaidMinorUnits } from '../domain/installment-plan'
 import { fetchFrankfurterReferenceRates } from '../infrastructure/frankfurter-provider'
-import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from '../infrastructure/market-price-provider'
+import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, fetchMetalMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from '../infrastructure/market-price-provider'
 import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
@@ -1343,6 +1343,7 @@ function App() {
               await reload()
             }}
             onSearchCrypto={async (query: string) => searchCryptoMarkets(query)}
+            onFetchMetalHistory={async (symbol: 'xau' | 'silver') => fetchMetalMarketHistory(symbol)}
             onFetchCryptoHistory={async (instrumentId: string) => fetchCryptoMarketHistory(instrumentId)}
             onFetchMarketPrice={async (instrumentCode: string) => {
               const code = supportedMarketCode(instrumentCode)
