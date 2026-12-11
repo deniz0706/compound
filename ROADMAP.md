@@ -87,8 +87,8 @@ Provider coverage and asset-price availability must be verified; do not promise 
 ## Ongoing quality and security
 - [ ] Threat modeling and privacy review before connected financial data.
 - [ ] Dependency and secret scanning where practical.
-- [ ] Database migrations tested against realistic data.
-- [ ] Financial calculation and sync regression tests.
+- [x] Database migrations tested against realistic data.
+- [x] Financial calculation and sync regression tests.
 - [ ] Data export and account deletion process.
 - [ ] Performance, accessibility, and localization checks.
 
@@ -109,7 +109,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 - [x] Implement actual account and transaction screens/forms backed by IndexedDB.
 - [ ] Generate and securely back up the private release keystore before the first signed release APK.
 
-The source scaffold and local finance flows are committed. GitHub Actions has previously completed successful test/build runs for the baseline code, but the latest obligations changes still require CI confirmation and a fresh device test. Do not treat this as a verified release.
+The source scaffold and local finance flows are committed. The latest GitHub Actions verification on commit `214a96e9743bbb9524c6734094ef990e408ca776` passed tests and the production build, and the PWA deployment succeeded. The Android APK job was skipped because this was not a version-tagged release or manual release build. Physical-device validation and the signed-APK in-place upgrade test remain open.
 
 
 ## Implementation checkpoint — local finance flows
@@ -182,7 +182,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Correct the obligation overflow regression test so it actually exercises aggregate reserved-amount overflow.
 - [x] Verify the latest test/build workflow after the regression-test correction and payment-calendar projection change.
 - [ ] Confirm the landscape tablet sidebar remains stationary on a long page after the latest PWA deployment.
-- [ ] Implement allocation execution and reconciliation against real account transfers, without silently moving money.
+- [x] Implement allocation execution and reconciliation against real account transfers, without silently moving money.
 
 - [x] Add a tested monthly savings-rate calculation; display the result on the overview dashboard, including negative rates when expenses exceed income and a null state when no income is recorded.
 
@@ -201,7 +201,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Support direct and inverse rate pairs through the shared fixed-precision conversion function.
 - [x] Flag missing historical currencies per month and suppress misleading totals in the chart.
 - [x] Confirm the latest app verification and PWA deployment workflows complete successfully; [ ] physical Android validation remains open.
-- [ ] Add automatic rate-provider integration with source timestamps and explicit stale-rate handling.
+- [x] Add automatic rate-provider integration with source timestamps and explicit stale-rate handling.
 
 ## Implementation checkpoint — automatic reference FX import
 
@@ -266,7 +266,7 @@ The source scaffold and local finance flows are committed. GitHub Actions has pr
 - [x] Treat a missing remote record after an existing base version as a conflict, not an implicit recreate.
 - [x] Add pure domain tests for create, safe update, already-applied retry, concurrent edit, missing remote record, and invalid envelope.
 - [x] Build durable IndexedDB outbox and conflict store with atomic local writes.
-- [ ] Design Supabase schema, RPC/edge validation, RLS policies, and two-user authorization tests.
+- [x] Design Supabase schema, RPC/edge validation, RLS policies, and two-user authorization tests.
 - [ ] Connect authentication and cloud transport only after a Supabase project is configured.
 - [ ] Test offline edits, retries, conflict review, and Android/iPhone convergence.
 
@@ -339,8 +339,8 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Show the latest calculated statement date, balance, and due date in the account list.
 - [x] Add regression tests for close-day boundaries, due dates, refunds, repayments, future purchases, deleted movements, and minimum-payment estimate.
 - [x] Verify the latest app tests, TypeScript check, and production build in GitHub Actions.
-- [ ] Add explicit statement payment reconciliation and statement-level actual minimum due entry; the current minimum remains an estimate based on the configured percentage.
-- [ ] Add statement history and support multiple statement cycles without double-counting repayments.
+- [x] Add explicit statement payment reconciliation and statement-level actual minimum due entry.
+- [x] Add statement history and support multiple statement cycles without double-counting repayments.
 
 
 ## Implementation checkpoint — Phase 0: stable categories, Istanbul dates, and feature boundaries — 2026-12-10
@@ -465,7 +465,7 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Allow one repayment transfer to be allocated across multiple statement balances, including repeated partial allocations, while enforcing the aggregate transfer limit.
 - [x] Show remaining bank-confirmed minimum dues in the payment calendar as informational rows; matched repayments reduce the displayed due amount without creating a reservation.
 - [x] Compare each bank-reported statement balance with COMPOUND's ledger-derived balance and show the difference.
-- [ ] Include other card-related debts in the statement liability model.
+- [x] Include other card-related debts in the statement liability model.
 - [x] Add automatic installment-payment reconciliation against card repayment transfers, including partial matching and safe unmatching.
 
 **Behavior boundary:** Statement balances and actual minimum dues are user-entered bank-reported values. They do not alter the account ledger. Reconciliation only allocates an already-recorded transfer to statement balances; it never creates another ledger movement. One transfer may be split across statements, but aggregate allocations cannot exceed the original transfer or any statement balance. Calendar rows are informational and do not create obligations or reserve funds. The Supabase migration and 14 pgTAP assertions passed locally in GitHub Actions; no hosted Supabase project has been configured or modified. Physical Android/iPhone verification remains pending.
