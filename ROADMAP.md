@@ -91,6 +91,7 @@ Provider coverage and asset-price availability must be verified; do not promise 
 - [x] Financial calculation and sync regression tests.
 - [ ] Data export and account deletion process.
 - [ ] Performance, accessibility, and localization checks.
+- [x] Improve Settings page hierarchy and responsive controls; prevent archived-account permanent-delete actions from wrapping into vertical characters.
 
 ## Deferred pending separate justification
 Payment initiation, brokerage/exchange trading, custody of funds, social features, and monetization/public multi-user launch requirements.
