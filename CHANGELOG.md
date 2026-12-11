@@ -1,3 +1,11 @@
+## Local sync status visibility — 2026-12-11
+
+- Added a Settings panel for the durable IndexedDB sync outbox and unresolved conflict count.
+- Shows individual queued operation failures and recent conflict identities without exposing financial payloads.
+- Refreshes on page focus and every 15 seconds; errors reading the local queue are surfaced rather than silently hidden.
+- Explicitly tells users that the local queue is not evidence of cloud delivery; authenticated cloud transport is still pending.
+- Verification: GitHub Actions typecheck, unit tests, production build, and PWA deployment pending.
+
 ## Debt interest estimates — 2026-12-11
 
 - Added a deterministic simple-interest estimator based on outstanding principal, annual basis-point rate, elapsed calendar days, and the opening/latest repayment date.
