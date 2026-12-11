@@ -1,5 +1,3 @@
-import { newRecordMetadata } from '../domain/record'
-
 export interface MarketPrice {
   instrumentCode: string
   price: number
@@ -9,6 +7,7 @@ export interface MarketPrice {
 }
 
 const cryptoIds: Record<string, string> = { BTC: 'bitcoin', BITCOIN: 'bitcoin', ETH: 'ethereum', ETHEREUM: 'ethereum', SOL: 'solana', SOLANA: 'solana' }
+const TROY_OUNCE_GRAMS = 31.1034768
 
 function positivePrice(value: unknown, label: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw new TypeError(label + ' fiyatı geçersiz.')
@@ -37,13 +36,27 @@ export async function fetchSupportedMarketPrices(
   const wantsGold = codes.includes('GOLD:GRAM:24K') || codes.includes('XAU:GRAM')
   const wantsSilver = codes.includes('XAG:GRAM') || codes.includes('SILVER:GRAM')
   if (wantsGold || wantsSilver) {
-    const response = await fetcher('https://xaus.com/api/v1/spot?currency=TRY&unit=gram', { headers: { Accept: 'application/json' } })
+    const response = await fetcher('https://xaus.com/api/v1/spot?currency=TRY&unit=gram&compact=1', { headers: { Accept: 'application/json' } })
     if (!response.ok) throw new Error('Değerli metal fiyat servisi yanıt vermedi (HTTP ' + response.status + ').')
-    const payload = await response.json() as { xau?: { price?: unknown }; xag?: { price?: unknown }; data_state?: { status?: string; as_of?: string } }
+    const payload = await response.json() as {
+      xau?: { price?: unknown }
+      silver_usd_oz?: unknown
+      fx_rate?: unknown
+      fx_stale?: boolean
+      silver_source?: string
+      data_state?: { status?: string; as_of?: string }
+    }
     if (payload.data_state?.status && payload.data_state.status !== 'fresh') throw new Error('Değerli metal servisi güncel olmayan veri döndürdü; eski fiyat kullanılmadı.')
     const at = payload.data_state?.as_of && Number.isFinite(Date.parse(payload.data_state.as_of)) ? new Date(payload.data_state.as_of).toISOString() : observedAt.toISOString()
     if (wantsGold) results.push({ instrumentCode: codes.includes('GOLD:GRAM:24K') ? 'GOLD:GRAM:24K' : 'XAU:GRAM', price: positivePrice(payload.xau?.price, 'Gram altın'), currency: 'TRY', observedAt: at, source: 'XAUS spot · 24 ayar gram' })
-    if (wantsSilver) results.push({ instrumentCode: codes.includes('XAG:GRAM') ? 'XAG:GRAM' : 'SILVER:GRAM', price: positivePrice(payload.xag?.price, 'Gram gümüş'), currency: 'TRY', observedAt: at, source: 'XAUS spot · gram gümüş' })
+    if (wantsSilver) {
+      if (payload.fx_stale === true) throw new Error('Gümüş fiyatını TRY\'ye çevirmek için kullanılan döviz kuru güncel değil; eski fiyat kullanılmadı.')
+      if (payload.silver_source === 'unavailable') throw new Error('XAUS gümüş spot fiyatı şu anda kullanılamıyor.')
+      const silverUsdPerOunce = positivePrice(payload.silver_usd_oz, 'Gümüş spot')
+      const tryPerUsd = positivePrice(payload.fx_rate, 'USD/TRY dönüşüm')
+      const silverTryPerGram = silverUsdPerOunce * tryPerUsd / TROY_OUNCE_GRAMS
+      results.push({ instrumentCode: codes.includes('XAG:GRAM') ? 'XAG:GRAM' : 'SILVER:GRAM', price: positivePrice(silverTryPerGram, 'Gram gümüş'), currency: 'TRY', observedAt: at, source: 'XAUS spot · gram gümüş (USD/ons → TRY/gram)' })
+    }
   }
   return results
 }
