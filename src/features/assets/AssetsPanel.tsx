@@ -65,6 +65,22 @@ function changeLabel(change: SeriesChange, currency: CurrencyCode, rates: Exchan
   return sign + amount + percent
 }
 
+function describeMarketMovement(points: MarketHistoryPoint[], now = Date.now()) {
+  if (points.length < 2) return null
+  const sorted = [...points].sort((a, b) => a.timestamp - b.timestamp)
+  const current = sorted[sorted.length - 1]
+  const target = now - 24 * 60 * 60 * 1000
+  const baseline = sorted.reduce<MarketHistoryPoint | null>((best, point) =>
+    Math.abs(point.timestamp - target) < (best ? Math.abs(best.timestamp - target) : Number.POSITIVE_INFINITY) ? point : best, null)
+  if (!baseline || baseline === current || Math.abs(baseline.timestamp - target) > 18 * 60 * 60 * 1000) return null
+  const change = current.price - baseline.price
+  return { change, percent: baseline.price > 0 ? change / baseline.price * 100 : null }
+}
+
+function formatMarketUnitPrice(value: number) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: value >= 1 ? 2 : 8 }).format(value)
+}
+
 export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onAddValuation, onArchive }: Props) {
   const [showAdd, setShowAdd] = useState(false)
   const [kindFilter, setKindFilter] = useState<'all' | AssetKind>('all')
@@ -177,23 +193,24 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     const targets = active.filter(item => supportedMarketCode(item.instrumentCode))
     if (!targets.length) return
     let cancelled = false
-    const historyRange = HISTORY_RANGE[range]
+    const ranges = [...new Set<PriceHistoryRange>([HISTORY_RANGE[range], '1w'])]
     void (async () => {
       let changed = false
       for (const holding of targets) {
         if (cancelled) return
         const code = supportedMarketCode(holding.instrumentCode) as string
-        const key = code + ':' + historyRange
-        const cached = historyCache.current.get(key)
-        if (cached && Date.now() - cached.fetchedAt < 15 * 60 * 1000) continue
-        try {
-          const points = await fetchInstrumentPriceHistory(code, historyRange)
-          historyCache.current.set(key, { fetchedAt: Date.now(), points })
+        for (const historyRange of ranges) {
+          const key = code + ':' + historyRange
+          const cached = historyCache.current.get(key)
+          if (cached && Date.now() - cached.fetchedAt < 15 * 60 * 1000) continue
+          try {
+            const points = await fetchInstrumentPriceHistory(code, historyRange)
+            historyCache.current.set(key, { fetchedAt: Date.now(), points })
+          } catch {
+            historyCache.current.set(key, { fetchedAt: Date.now(), points: [] })
+          }
           changed = true
-        } catch {
-          historyCache.current.set(key, { fetchedAt: Date.now(), points: [] })
-          changed = true
-          break
+          if (cancelled) return
         }
       }
       if (changed && !cancelled) setHistoryVersion(version => version + 1)
@@ -392,8 +409,11 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
       <div className="assets-list">{visibleRows.map(row => {
         const holding = row.holding
         const valuation = row.valuation
-        const auto = Boolean(supportedMarketCode(holding.instrumentCode))
+        const marketCode = supportedMarketCode(holding.instrumentCode)
+        const auto = Boolean(marketCode)
         const change = rowChanges.get(holding.id) ?? null
+        const cachedMarketHistory = marketCode ? historyCache.current.get(marketCode + ':1w')?.points ?? [] : []
+        const marketMovement = auto ? describeMarketMovement(cachedMarketHistory) : null
         const linked = accounts.find(account => account.id === holding.accountId)
         const history = valuations.filter(item => item.deleted_at === null && item.holdingId === holding.id).sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt))
         const showCode = (row.kind === 'equity' || row.kind === 'fund' || row.kind === 'other') && holding.instrumentCode !== holding.name
@@ -409,6 +429,11 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
             {!row.displayValue && <><br/><span className="asset-secondary-value">{row.value.currency}/{displayCurrency} kuru kayıtlı değil</span></>}
           </div> : <div className="budget-note">Henüz değer kaydı yok.</div>}
           {change && <p className={'asset-change ' + (change.change >= 0 ? 'up' : 'down')}>{changeLabel(change, chartCurrency, exchangeRates)} · {RANGE_LABELS[range]}</p>}
+          {auto && marketMovement && <p className={'asset-change ' + (marketMovement.change >= 0 ? 'up' : 'down')}>24 saatte {marketMovement.change >= 0 ? '+' : '−'}{formatMarketUnitPrice(Math.abs(marketMovement.change))} ({marketMovement.percent !== null ? (marketMovement.percent >= 0 ? '+' : '−') + Math.abs(marketMovement.percent).toFixed(2) + '%' : '—'}) · USD / birim</p>}
+          {auto && cachedMarketHistory.length >= 2 && <div className="asset-card-market-history">
+            <div><b>Piyasa fiyat geçmişi</b><small>Kaynağın sunduğu son günler · USD / birim</small></div>
+            <AssetValueChart points={cachedMarketHistory.map(point => ({ timestamp: point.timestamp, value: point.price }))} ariaLabel={holding.name + ' piyasa fiyat geçmişi'} formatValue={formatMarketUnitPrice} height={76}/>
+          </div>}
           <label className="asset-account"><Link2 size={14}/>
             <select value={holding.accountId ?? ''} onChange={event => void changeAccount(holding, event.target.value)} aria-label={holding.name + ' bağlı hesap'}>
               <option value="">Hesaba bağlı değil</option>
