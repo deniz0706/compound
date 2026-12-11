@@ -888,6 +888,10 @@ function App() {
               await assetRepo.archiveHolding(id)
               await reload()
             }}
+            onTrade={async (principal, fee, valuation) => {
+              await assetRepo.saveTrade(principal, fee, valuation)
+              await reload()
+            }}
             onSearchCrypto={async (query: string) => searchCryptoMarkets(query)}
             onFetchMetalHistory={async (symbol: 'xau' | 'silver') => fetchMetalMarketHistory(symbol)}
             onFetchCryptoHistory={async (instrumentId: string) => fetchCryptoMarketHistory(instrumentId)}
