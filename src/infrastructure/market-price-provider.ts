@@ -30,6 +30,15 @@ export async function fetchCryptoMarketHistory(instrumentId: string, fetcher: ty
   if (!Array.isArray(payload.prices)) throw new TypeError('Kripto geçmiş fiyat verisi geçersiz.')
   return payload.prices.flatMap((point: unknown) => Array.isArray(point) && typeof point[0] === 'number' && typeof point[1] === 'number' && Number.isFinite(point[0]) && Number.isFinite(point[1]) && point[1] > 0 ? [{ timestamp: point[0], price: point[1] }] : [])
 }
+
+export async function fetchMetalMarketHistory(symbol: 'xau' | 'silver', fetcher: typeof fetch = fetch): Promise<MarketHistoryPoint[]> {
+  const response = await fetcher('https://xaus.com/api/v1/chart?symbol=' + symbol + '&range=5d&interval=1d', { headers: { Accept: 'application/json' } })
+  const payload = await jsonResponse(response, 'Değerli metal geçmiş fiyat servisi') as { points?: Array<{ t?: unknown; c?: unknown }>; data_state?: { status?: string; as_of?: string } }
+  if (payload.data_state?.status && payload.data_state.status !== 'fresh') throw new Error('Değerli metal geçmiş verisi güncel değil.')
+  if (!Array.isArray(payload.points)) throw new TypeError('Değerli metal geçmiş verisi geçersiz.')
+  return payload.points.flatMap(point => typeof point.t === 'number' && typeof point.c === 'number' && Number.isFinite(point.t) && point.c > 0 ? [{ timestamp: point.t * 1000, price: point.c / TROY_OUNCE_GRAMS }] : [])
+}
+
 export async function fetchSupportedMarketPrices(instrumentCodes: string[], fetcher: typeof fetch = fetch, observedAt = new Date()): Promise<MarketPrice[]> {
   const codes = [...new Set(instrumentCodes.map(code => code.trim().toUpperCase()))], results: MarketPrice[] = []
   const crypto = codes.filter(code => cryptoIds[code] || code.startsWith('CG:'))
