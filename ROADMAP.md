@@ -88,10 +88,10 @@
 - [x] Add atomic repository operations for debt origination and repayment; prevent generic transaction edits/deletes from bypassing debt linkage integrity.
 - [x] Add a user-facing debt workflow for borrowed/lent money, loans, principal/interest/fee repayments, account selection, and settlement history.
 - [ ] Add repayment schedules and interest accrual/forecasting; annual interest is currently stored as an assumption only.
-- [ ] Support counterparty, principal, currency, dates, optional interest/fees, payment schedule, partial repayments, and outstanding balance.
-- [ ] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
-- [ ] Link repayments to existing ledger records and prevent duplicates; interest and fees remain expenses.
-- [ ] Preserve history, settlement state, backup/restore, audit, and future sync compatibility.
+- [x] Support counterparty, principal, currency, dates, optional interest/fees, partial repayments, and outstanding balance (scheduled repayments remain a separate open item above).
+- [x] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
+- [x] Link repayments to existing ledger records and prevent duplicates; interest and fees remain expenses.
+- [x] Preserve history, settlement state, backup/restore, audit, and future sync compatibility.
 
 ### Gold and manually valued assets
 - [x] Add manual gold, equity, fund, crypto, and custom-asset holdings with instrument identity, unit, and optional purity.
