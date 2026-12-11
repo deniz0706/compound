@@ -45,6 +45,22 @@ describe('compound backup', () => {
   })
 
 
+  it('rejects backups that link portfolio holdings to XAU balance accounts', async () => {
+    const db = await getDatabase()
+    const goldAccount = {
+      ...account, id: 'backup-xau', name: 'Banka gram altın',
+      openingBalance: createMoney(2500, 'XAU')
+    }
+    await db.put('accounts', goldAccount)
+    await db.put('assetHoldings', {
+      ...newRecordMetadata(), id: 'backup-duplicate-gold', name: 'Gram altın',
+      kind: 'gold' as const, instrumentCode: 'gold:gram:24k', unit: 'gram',
+      purity: '24 ayar', note: null, accountId: goldAccount.id
+    })
+    const backup = await createCompoundBackup()
+    expect(() => validateCompoundBackup(backup)).toThrow(/XAU/)
+  })
+
   it('exports and validates actual card statements with their reconciled ledger transfers', async () => {
     const db = await getDatabase()
     const card = {
