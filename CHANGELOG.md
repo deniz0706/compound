@@ -18,7 +18,8 @@
 - [x] Add manual holdings for equities, funds, crypto assets, and custom assets with user-defined instrument codes and units.
 - [x] Add a dedicated “Altın & Varlıklar” screen to create holdings and append new quantity/price snapshots with currency, source, and effective timestamp.
 - [x] Preserve valuation history and use the latest snapshot effective at each reporting date in current and six-month historical net worth.
-- [x] Convert non-TRY valuation currencies using the applicable dated FX rate; report missing FX/price data and flag manual prices older than five days.
+- [x] Convert non-TRY valuation currencies using the applicable dated FX rate; report missing FX and missing asset prices separately, and flag stale FX rates and manual asset prices independently.
+- [x] Keep archived holdings' valuation history valid in data audit while excluding them from current net worth.
 - [x] Add IndexedDB v15 stores, local repository operations, sync outbox records, backup format v7 compatibility, and data-audit checks.
 - [x] Add regression tests for exact quantity × price arithmetic, atomic persistence, stale-price warnings, and historical valuation snapshots.
 - [ ] Link purchases and sales to cash/investment ledger movements. Until then, manually tracked holdings are standalone valuations and must not also be included in account balances.
