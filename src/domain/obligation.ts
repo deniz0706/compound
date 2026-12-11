@@ -28,6 +28,8 @@ export interface PaymentCommitment extends RecordMetadata {
   note: string | null
   /** Absent on legacy records; interpreted as a user-created manual commitment. */
   origin?: PaymentCommitmentOrigin
+  /** IndexedDB-unique identity of the source occurrence; absent only on pre-v16 records. */
+  sourceKey?: string
   /** Actual ledger transfers allocated to this commitment. */
   settlements?: PaymentSettlement[]
   /** Explicit manual confirmation, kept distinct from transaction-backed settlement. */
@@ -55,6 +57,15 @@ export function getPaymentCommitmentSourceKey(commitment: PaymentCommitment): st
   }
 }
 
+export function normalizePaymentCommitment(commitment: PaymentCommitment): PaymentCommitment {
+  const normalized = { ...commitment, origin: commitment.origin ?? { kind: 'manual' as const } }
+  const sourceKey = getPaymentCommitmentSourceKey(normalized)
+  if (commitment.sourceKey && commitment.sourceKey !== sourceKey) {
+    throw new TypeError('Payment commitment source key does not match its origin.')
+  }
+  return { ...normalized, sourceKey }
+}
+
 export function getPaymentCommitmentSettledMinorUnits(commitment: PaymentCommitment): number {
   return (commitment.settlements ?? []).reduce((sum, settlement) => sum + settlement.amount.minorUnits, 0)
 }
@@ -77,6 +88,9 @@ export function validateObligation(obligation: FinancialObligation): void {
   }
   if (!['pending', 'paid', 'cancelled'].includes(obligation.status)) throw new TypeError('Invalid obligation status.')
   const origin = obligation.origin
+  if (obligation.sourceKey !== undefined && obligation.sourceKey !== getPaymentCommitmentSourceKey(obligation)) {
+    throw new TypeError('Payment commitment source key does not match its origin.')
+  }
   if (origin) {
     switch (origin.kind) {
       case 'manual': break
