@@ -147,3 +147,67 @@ export function validateDebtOriginationTransaction(debt: FinancialDebt, transact
     throw new TypeError('Borç başlangıç hareketi anapara, yön ve para birimiyle tam eşleşmeli.')
   }
 }
+
+
+export interface DebtAmortizationRow {
+  installmentNumber: number
+  dueOn: string
+  payment: Money
+  principal: Money
+  interest: Money
+  remainingPrincipal: Money
+}
+
+function addMonthsClamped(date: string, months: number): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const targetMonth = month - 1 + months
+  const targetYear = year + Math.floor(targetMonth / 12)
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12
+  const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate()
+  return [targetYear, String(normalizedMonth + 1).padStart(2, '0'), String(Math.min(day, lastDay)).padStart(2, '0')].join('-')
+}
+
+/**
+ * Builds an illustrative fixed-payment monthly schedule from the current outstanding
+ * principal. It uses a nominal annual rate divided by 12 and rounded minor units;
+ * lender-specific compounding, taxes, insurance and fees are not inferred.
+ */
+export function buildDebtAmortizationSchedule(
+  debt: FinancialDebt,
+  installmentCount: number,
+  firstPaymentOn: string
+): DebtAmortizationRow[] {
+  validateDebt(debt)
+  if (debt.status !== 'active' || debt.outstandingPrincipalMinorUnits <= 0) throw new TypeError('Yalnızca aktif borçlar için ödeme planı oluşturulabilir.')
+  if (!Number.isSafeInteger(installmentCount) || installmentCount < 1 || installmentCount > 600) throw new RangeError('Taksit sayısı 1–600 arasında tam sayı olmalı.')
+  if (!validDate(firstPaymentOn)) throw new TypeError('İlk taksit tarihi geçersiz.')
+  const currency = debt.principal.currency
+  const monthlyRate = (debt.annualInterestBasisPoints ?? 0) / 1_200_000
+  const principal = debt.outstandingPrincipalMinorUnits
+  const rawPayment = monthlyRate === 0
+    ? principal / installmentCount
+    : principal * monthlyRate / (1 - Math.pow(1 + monthlyRate, -installmentCount))
+  if (!Number.isFinite(rawPayment) || rawPayment > Number.MAX_SAFE_INTEGER) throw new RangeError('Taksit tutarı güvenli sayı sınırını aşıyor.')
+  const regularPayment = Math.max(1, Math.round(rawPayment))
+  const rows: DebtAmortizationRow[] = []
+  let remaining = principal
+  for (let index = 0; index < installmentCount && remaining > 0; index += 1) {
+    const interest = Math.round(remaining * monthlyRate)
+    const payment = index === installmentCount - 1
+      ? remaining + interest
+      : Math.min(remaining + interest, regularPayment)
+    const principalPart = payment - interest
+    if (principalPart <= 0) throw new RangeError('Taksit tutarı aylık faiz tutarını karşılamıyor.')
+    remaining = Math.max(0, remaining - principalPart)
+    rows.push({
+      installmentNumber: index + 1,
+      dueOn: addMonthsClamped(firstPaymentOn, index),
+      payment: { minorUnits: payment, currency },
+      principal: { minorUnits: principalPart, currency },
+      interest: { minorUnits: interest, currency },
+      remainingPrincipal: { minorUnits: remaining, currency }
+    })
+  }
+  if (remaining > 0) throw new RangeError('Seçilen taksit sayısı borcu kapatmaya yetmiyor.')
+  return rows
+}
