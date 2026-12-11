@@ -79,8 +79,13 @@
 
 ### Loans, personal debts, and receivables
 - [x] Add the validated general debt/receivable domain model, currency-safe principal balance, liability/receivable direction, repayment allocation invariants, and local IndexedDB v14 store.
-- [x] Validate linked repayment transaction direction (payable → expense, receivable → income), currency, available transaction amount, and aggregate allocations across debts in repository, backup restore, and data audit.
-- [ ] Add a general debt model beyond credit cards and card installments to the user-facing workflow: loans, borrowed money, money lent to others, and other private debts.
+- [x] Validate linked repayment transaction direction, exact transaction IDs, currency, amount, and aggregate allocations across debts in repository, backup restore, and data audit.
+- [x] Add explicit ledger metadata for debt origination and repayment, keeping principal outside realized income/expense while recognizing interest and fees.
+- [x] Apply recognized debt amounts to dashboard cash-flow metrics, statistics, category breakdowns, and budget consumption.
+- [x] Include outstanding payables and receivables in consolidated net worth and historical net-worth calculations, with date-aware principal balances and FX completeness handling.
+- [x] Add atomic repository operations for debt origination and repayment; prevent generic transaction edits/deletes from bypassing debt linkage integrity.
+- [ ] Add the general debt model to the user-facing workflow: create loans, borrowed money, money lent to others, partial repayments, and settlement history.
+- [ ] Add repayment schedules and interest accrual/forecasting; annual interest is currently stored as an assumption only.
 - [ ] Support counterparty, principal, currency, dates, optional interest/fees, payment schedule, partial repayments, and outstanding balance.
 - [ ] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
 - [ ] Link repayments to existing ledger records and prevent duplicates; interest and fees remain expenses.
