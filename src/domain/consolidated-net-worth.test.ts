@@ -5,6 +5,7 @@ import type { FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 import type { ExchangeRate } from './exchange-rate'
 import type { FinancialDebt } from './debt'
+import type { AssetHolding, AssetValuation } from './asset'
 
 const account = (id: string, currency: string, balance: number, type: 'bank' | 'credit' = 'bank'): FinancialAccount => ({
   ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id, name: id, type,
@@ -47,6 +48,12 @@ describe('consolidated net worth', () => {
     ]
     const result = calculateConsolidatedNetWorth([cash], movements, [], 'TRY', new Date('2026-02-02T00:00:00.000Z'), [payable, receivable])
     expect(result).toMatchObject({ assetsMinorUnits: 170000, liabilitiesMinorUnits: 80000, netWorthMinorUnits: 90000, complete: true })
+  })
+  it('includes manually valued gold in net worth and flags stale prices', () => {
+    const holding: AssetHolding = { ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'gold', name: '24 ayar gram altın', kind: 'gold', instrumentCode: 'gold:gram:24k', unit: 'gram', purity: '24 ayar', note: null }
+    const valuation: AssetValuation = { ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'gold-price', holdingId: 'gold', quantityScaled: 2_500_000, unitPrice: { minorUnits: 650000, currency: 'TRY' }, effectiveAt: '2026-01-01T00:00:00.000Z', sourceLabel: 'Kuyumcu' }
+    const result = calculateConsolidatedNetWorth([account('cash', 'TRY', 100000)], [], [], 'TRY', new Date('2026-01-07T00:00:00.000Z'), [], [holding], [valuation])
+    expect(result).toMatchObject({ assetsMinorUnits: 1725000, netWorthMinorUnits: 1725000, complete: true, staleCurrencies: ['asset:gold:gram:24k'] })
   })
   it('uses inverse rates and never uses a future quote', () => {
     const old = rate('USD', 'TRY', 3_000_000_000, '2026-01-01T00:00:00.000Z')
