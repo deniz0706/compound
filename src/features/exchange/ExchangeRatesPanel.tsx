@@ -23,6 +23,17 @@ interface ExchangeRatesPanelProps {
 
 const currencies = ['TRY', 'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD']
 
+function formatRate(valueScaled: bigint): string {
+  const whole = valueScaled / 100_000_000n
+  const fraction = (valueScaled % 100_000_000n).toString().padStart(8, '0').replace(/0+$/, '')
+  return fraction ? `${whole}.${fraction}` : whole.toString()
+}
+
+function getReciprocalRate(rateScaled: number): string {
+  const scale = 100_000_000n
+  return formatRate((scale * scale + BigInt(rateScaled) / 2n) / BigInt(rateScaled))
+}
+
 export function ExchangeRatesPanel({
   exchangeRates,
   baseCurrency,
@@ -58,7 +69,7 @@ export function ExchangeRatesPanel({
     </form>
     <div className="section-heading"><div><h2>Kur geçmişi</h2><p>{exchangeRates.length} kayıt · En yeni geçerlilik tarihinden başlayarak</p></div><button className="secondary-button" type="button" onClick={onSync} disabled={syncing}>{syncing ? 'Kurlar alınıyor…' : 'Güncel kurları al'}</button></div>
     {syncMessage && <div className="budget-note" role="status">{syncMessage}</div>}
-    {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><b>1 {rate.baseCurrency} = {(rate.rateScaled / 100000000).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')} {rate.quoteCurrency}</b><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><button className="delete-button" onClick={() => onDelete(rate.id)} aria-label="Kur kaydını sil"><Trash2 size={15} /></button></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Coins size={21} /></div><b>Henüz kur kaydı yok</b><span>İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla.</span></div>}
+    {exchangeRates.length ? <div className="account-list">{exchangeRates.map(rate => <article className="account-item" key={rate.id}><div className="account-symbol"><Coins size={19} /></div><div className="account-info"><div className="exchange-rate-directions"><b>1 {rate.baseCurrency} = {formatRate(BigInt(rate.rateScaled))} {rate.quoteCurrency}</b><b>1 {rate.quoteCurrency} = {getReciprocalRate(rate.rateScaled)} {rate.baseCurrency}</b></div><span>{new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(rate.effectiveAt))} · {rate.sourceLabel ?? 'Manuel giriş'}</span></div><button className="delete-button" onClick={() => onDelete(rate.id)} aria-label="Kur kaydını sil"><Trash2 size={15} /></button></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Coins size={21} /></div><b>Henüz kur kaydı yok</b><span>İlk döviz kurunu ekleyerek tarihsel kur geçmişini oluşturmaya başla.</span></div>}
     <div className="budget-note">Otomatik kurlar Frankfurter üzerinden ECB günlük referans serisinden alınır; bunlar banka alış/satış fiyatı değildir. Her kayıt gözlem tarihini korur ve net varlık geçmişinde yalnızca ilgili tarihte geçerli kur kullanılır. Manuel kurlar da ayrıca saklanır. <a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Kaynak ve yöntem</a>.</div>
   </>
 }
