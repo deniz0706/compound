@@ -146,3 +146,11 @@
 - Kept the projection separate from ledger transactions; it does not post payments or claim to reproduce lender-specific taxes, insurance, compounding, or fees.
 - Added coverage for zero-interest schedules, month-end date clamping, exact principal closure, and invalid inputs.
 - Automated verification is pending.
+
+
+## Market-data provider review — 2026-12-11
+
+- Added `docs/market-data-provider-review.md` covering CoinGecko crypto licensing/limits, Metals-API spot/history pricing, Mehis Turkish retail-gold coverage, Shentaweb's documented metals endpoints, and Borsa İstanbul's licensed vendor model.
+- Decision: keep current adapters unchanged; no new provider is enabled. CoinGecko Demo is suitable for development/testing but does not grant commercial-use rights; public commercial display requires an eligible paid plan and attribution. Physical-metal candidates need contract/source/timestamp/retail-vs-spot validation. BIST data must be obtained through a licensed vendor.
+- Roadmap provider-selection item remains open pending a provider account/contract and verification of usage rights, price semantics, history, timestamps, costs, and key handling.
+- Sources and current published plan details are linked in the review document. Automated checks not applicable to this documentation-only change.
