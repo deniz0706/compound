@@ -255,3 +255,22 @@
 - Moved category creation, editing, merging and archiving from the transaction history tools into Settings. Transaction history retains only transaction-specific bulk categorization and retroactive-rule actions.
 - This keeps category taxonomy management in one predictable settings location while preserving quick categorization where it is needed during transaction review.
 - Verification: GitHub Actions passed on the implementation commit: `npm install`, `npm test`, and `npm run build`. No device verification has been performed.
+
+
+## Product simplification and ledger integration — 2026-12-11
+
+- Added a single chronological Payments timeline covering manual obligations, saved card statement dues, estimated card dues, installment due portions, debt maturities and repayments, and recurring expense forecasts. Detailed statement/installment reconciliation remains available in a collapsed secondary section.
+- Added duplicate-forecast suppression when a recurring occurrence is already represented by either a pending or paid manual obligation.
+- Enforced custody-account rules for portfolio holdings: custody accounts must be active and non-credit; XAU balance accounts cannot be linked as custody accounts. Added repository validation, backup-restore validation, data-audit detection, and regression tests.
+- Connected the existing atomic asset-trade repository to the Wallet & Assets UI. Users can record buys/sells, execution quantity/price, cash account, date, and separate fees. Principal changes account cash but remains excluded from realized income/expense; fee rows remain recognized expenses.
+- Added full-sale closure: a zero-quantity closing valuation is persisted and the holding is soft-deleted at the trade's effective date, preserving historical net-worth treatment. Manual valuations and initial holdings still require positive quantities.
+- Allowed a trade valuation to use the selected settlement account's currency even when the previous market valuation used another currency; the execution price is entered manually in the settlement currency.
+- Centralized income-triggered and manual allocation transfer creation in one domain service. Planning responsibilities were audited: budgets, capital goals, allocation, and hypothetical growth simulation are distinct workflows; no safe feature deletion was identified.
+- Extracted transaction entry/edit, payment, account, category, budget, and capital-goal workflows from `App.tsx) into focused action hooks. Earlier navigation and backup/audit extraction remains in place. The main component is smaller but still contains exchange-rate, debt, asset coordination, and other orchestration logic.
+- Updated ROADMAP and this changelog; the roadmap contains current checkbox state only.
+
+### Verification
+
+- GitHub Actions on code commit `2a3c9a7fd86540305389ff1ee946b0b3b62d0f2e`: **58 test files passed, 375 tests passed; production TypeScript/Vite build passed.**
+- Dependency vulnerability audit and repository-history secret scan passed.
+- No PWA/device verification has been performed yet; changes remain on the refactor branch pending merge.
