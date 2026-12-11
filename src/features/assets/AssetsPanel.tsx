@@ -9,8 +9,9 @@ import {
   buildPortfolio, buildPortfolioSeries, describeChange, latestValuation, resolveRangeStart,
   type HoldingPriceHistory, type PortfolioRange, type SeriesChange
 } from '../../domain/asset-portfolio'
-import { convertMoney, type ExchangeRate } from '../../domain/exchange-rate'
+import { type ExchangeRate } from '../../domain/exchange-rate'
 import { findApplicableRate } from '../../domain/consolidated-net-worth'
+import { ASSET_DISPLAY_CURRENCIES, convertAssetChartValue, convertAssetDisplayValue, sumAssetDisplayValues } from '../../domain/asset-display'
 import type { FinancialAccount } from '../../domain/account'
 import { formatMoney, type CurrencyCode } from '../../domain/money'
 import { newRecordMetadata } from '../../domain/record'
@@ -52,10 +53,16 @@ function quantityLabel(scaled: number, unit: string) {
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 }).format(quantityToNumber(scaled)) + ' ' + unit
 }
 
-function changeLabel(change: SeriesChange) {
+function formatMajorCurrency(value: number, currency: CurrencyCode) {
+  return new Intl.NumberFormat('tr-TR', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)
+}
+
+function changeLabel(change: SeriesChange, currency: CurrencyCode, rates: ExchangeRate[]) {
   const sign = change.change > 0 ? '+' : change.change < 0 ? '−' : ''
+  const converted = convertAssetChartValue(Math.abs(change.change), currency, rates)
+  const amount = converted === null ? tryFormatter.format(Math.abs(change.change)) : formatMajorCurrency(converted, currency)
   const percent = change.percent === null ? '' : ' (' + sign + Math.abs(change.percent).toFixed(2) + '%)'
-  return sign + tryFormatter.format(Math.abs(change.change)) + percent
+  return sign + amount + percent
 }
 
 export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onAddValuation, onArchive }: Props) {
@@ -63,6 +70,12 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   const [kindFilter, setKindFilter] = useState<'all' | AssetKind>('all')
   const [accountFilter, setAccountFilter] = useState('all')
   const [range, setRange] = useState<PortfolioRange>('1m')
+  const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>(() => {
+    try {
+      const saved = localStorage.getItem('compound.assets.displayCurrency')
+      return saved && ASSET_DISPLAY_CURRENCIES.includes(saved) ? saved : 'TRY'
+    } catch { return 'TRY' }
+  })
   const [message, setMessage] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
@@ -97,6 +110,21 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   }), [holdings, patches])
   const linkableAccounts = useMemo(() => accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit'), [accounts])
   const portfolio = useMemo(() => buildPortfolio(active, valuations, exchangeRates), [active, valuations, exchangeRates])
+  useEffect(() => {
+    try { localStorage.setItem('compound.assets.displayCurrency', displayCurrency) } catch { /* preference storage may be unavailable */ }
+  }, [displayCurrency])
+  const displayRows = useMemo(() => portfolio.rows.map(row => ({
+    ...row,
+    displayValue: convertAssetDisplayValue(row.value, displayCurrency, exchangeRates)
+  })), [portfolio.rows, displayCurrency, exchangeRates])
+  const displayTotal = useMemo(() => sumAssetDisplayValues(displayRows.map(row => row.displayValue)), [displayRows])
+  const displayMissingCurrencies = [...new Set(displayRows.filter(row => row.value && !row.displayValue).map(row => row.value!.currency))].sort()
+  const chartRateAvailable = displayCurrency === 'TRY' || Boolean(findApplicableRate(exchangeRates, 'TRY', displayCurrency, new Date()))
+  const chartCurrency: CurrencyCode = chartRateAvailable ? displayCurrency : 'TRY'
+  const chartPoints = series.points.map(point => ({
+    timestamp: point.timestamp,
+    value: convertAssetChartValue(point.valueTry, chartCurrency, exchangeRates) ?? point.valueTry
+  }))
 
   const refreshPrices = useCallback(async (force: boolean) => {
     if (refreshingRef.current) return
@@ -212,14 +240,15 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   }, [portfolio, active, valuations, exchangeRates, priceHistory, range])
 
   const kindStats = ASSET_KINDS.map(kind => {
-    const items = portfolio.rows.filter(row => row.kind === kind)
-    return { kind, count: items.length, totalTryMinor: items.reduce((sum, row) => sum + (row.valueTryMinor ?? 0), 0) }
+    const items = displayRows.filter(row => row.kind === kind)
+    const total = sumAssetDisplayValues(items.map(row => row.displayValue))
+    return { kind, count: items.length, totalMinor: total?.minorUnits ?? null }
   }).filter(item => item.count > 0)
 
-  const visibleRows = portfolio.rows
+  const visibleRows = displayRows
     .filter(row => (kindFilter === 'all' || row.kind === kindFilter) &&
       (accountFilter === 'all' || (accountFilter === 'none' ? !row.holding.accountId : row.holding.accountId === accountFilter)))
-    .sort((a, b) => (b.valueTryMinor ?? -1) - (a.valueTryMinor ?? -1) || a.holding.name.localeCompare(b.holding.name, 'tr'))
+    .sort((a, b) => (b.displayValue?.minorUnits ?? -1) - (a.displayValue?.minorUnits ?? -1) || a.holding.name.localeCompare(b.holding.name, 'tr'))
 
   const changeAccount = async (holding: AssetHolding, nextAccountId: string) => {
     setMessage('')
@@ -312,12 +341,22 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
       </div>
     </div>
 
-    <div className="stat-grid">
-      <article className="stat-card"><div className="stat-icon income"><Wallet size={18}/></div><span>Takip edilen varlık</span><strong>{portfolio.rows.length}</strong><small>Altın, gümüş, hisse, fon, kripto ve diğerleri</small></article>
-      <article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · TRY</span><strong>{formatMoney(totalMoney)}</strong><small>Kayıtlı kurlarla TRY'ye çevrilir</small></article>
-      <article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · USD</span><strong>{portfolio.totalUsdMinor === null ? '—' : formatMoney({ minorUnits: portfolio.totalUsdMinor, currency: 'USD' })}</strong><small>{portfolio.totalUsdMinor === null ? 'USD/TRY kuru kayıtlı değil' : 'Toplamın USD karşılığı'}</small></article>
-    </div>
-    {portfolio.missingCurrencies.length > 0 && <p className="budget-note" role="status">{portfolio.missingCurrencies.join(', ')} için TRY kuru kayıtlı değil; bu varlıklar toplamda ve grafikte yer almıyor. Döviz & Kurlar sekmesinden kur çek.</p>}
+    <section className="asset-overview">
+      <div className="asset-overview-main">
+        <div><span className="asset-eyebrow">TOPLAM PORTFÖY DEĞERİ</span><strong>{displayTotal ? formatMoney(displayTotal) : '—'}</strong><small>{displayRows.length} aktif varlık · seçtiğin para biriminde</small></div>
+        <label className="asset-currency-select">Görüntüleme para birimi
+          <select value={displayCurrency} onChange={event => setDisplayCurrency(event.target.value)}>
+            {ASSET_DISPLAY_CURRENCIES.map(currency => <option key={currency} value={currency}>{currency}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="asset-overview-secondary">
+        <div><span>TRY toplamı</span><b>{formatMoney(totalMoney)}</b></div>
+        <div><span>USD toplamı</span><b>{portfolio.totalUsdMinor === null ? '—' : formatMoney({ minorUnits: portfolio.totalUsdMinor, currency: 'USD' })}</b></div>
+        <div><span>Değerlenen varlık</span><b>{displayRows.filter(row => row.displayValue !== null).length} / {displayRows.length}</b></div>
+      </div>
+    </section>
+    {displayMissingCurrencies.length > 0 && <p className="budget-note" role="status">{displayMissingCurrencies.join(', ')} para birimindeki varlıklar için {displayCurrency} kuru kayıtlı değil; bunlar seçili para birimindeki toplama dahil edilmedi. Döviz & Kurlar bölümünden gerekli kuru ekleyebilirsin.</p>}
 
     {showAdd && <AddAssetPanel
       accounts={linkableAccounts.map(account => ({ id: account.id, label: account.name + ' · ' + account.openingBalance.currency }))}
@@ -332,21 +371,21 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
       <article className="panel-card asset-chart-card">
         <div className="panel-title">
           <div><h3>Portföy değeri</h3><p>Miktar × fiyat; fiyat değiştikçe toplam değer de değişir.</p></div>
-          <strong>{tryFormatter.format(series.points.length ? series.points[series.points.length - 1].valueTry : 0)}</strong>
+          <strong>{formatMajorCurrency(chartPoints.length ? chartPoints[chartPoints.length - 1].value : 0, chartCurrency)}</strong>
         </div>
         <div className="asset-pills small" role="tablist" aria-label="Grafik aralığı">
           {(Object.keys(RANGE_LABELS) as PortfolioRange[]).map(item => <button key={item} type="button" role="tab" aria-selected={range === item} className={'asset-pill' + (range === item ? ' active' : '')} onClick={() => setRange(item)}>{RANGE_LABELS[item]}</button>)}
         </div>
-        {seriesChange && <p className={'asset-change ' + (seriesChange.change >= 0 ? 'up' : 'down')}>{changeLabel(seriesChange)} · {RANGE_LABELS[range]}</p>}
-        <AssetValueChart points={series.points.map(point => ({ timestamp: point.timestamp, value: point.valueTry }))} ariaLabel="Portföy değeri grafiği" formatValue={value => tryFormatter.format(value)}/>
-        <small className="asset-chart-note">Yeni alımlar da değeri artırır. {series.fxApproximated ? 'Bazı noktalarda o tarihten önce kayıtlı kur olmadığı için en eski kayıtlı kur kullanıldı. ' : ''}Kripto geçmişi piyasa verisinden, diğer varlıklar kayıtlı değerlerinden çizilir.</small>
+        {seriesChange && <p className={'asset-change ' + (seriesChange.change >= 0 ? 'up' : 'down')}>{changeLabel(seriesChange, chartCurrency, exchangeRates)} · {RANGE_LABELS[range]}</p>}
+        <AssetValueChart points={chartPoints} ariaLabel="Portföy değeri grafiği" formatValue={value => formatMajorCurrency(value, chartCurrency)}/>
+        <small className="asset-chart-note">Yeni alımlar da değeri artırır. {series.fxApproximated ? 'Bazı noktalarda o tarihten önce kayıtlı kur olmadığı için en eski kayıtlı kur kullanıldı. ' : ''}Kripto geçmişi piyasa verisinden, diğer varlıklar kayıtlı değerlerinden çizilir. {chartCurrency !== 'TRY' ? 'Geçmiş değerler güncel kurla ' + chartCurrency + ' cinsine çevrilir.' : 'Grafik ' + chartCurrency + ' cinsindedir.'} {!chartRateAvailable ? 'Seçili para birimi için kur bulunamadığından grafik TRY gösteriliyor.' : ''}</small>
       </article>
 
       <div className="asset-pills" role="tablist" aria-label="Varlık türü filtresi">
         <button type="button" role="tab" aria-selected={kindFilter === 'all'} className={'asset-pill' + (kindFilter === 'all' ? ' active' : '')} onClick={() => setKindFilter('all')}>Tümü · {portfolio.rows.length}</button>
         {kindStats.map(item => <button key={item.kind} type="button" role="tab" aria-selected={kindFilter === item.kind} className={'asset-pill' + (kindFilter === item.kind ? ' active' : '')} onClick={() => setKindFilter(item.kind)}>{ASSET_KIND_LABELS[item.kind]} · {item.count}</button>)}
       </div>
-      {kindFilter !== 'all' && <p className="budget-note">{ASSET_KIND_LABELS[kindFilter]} toplamı: <b>{formatMoney({ minorUnits: kindStats.find(item => item.kind === kindFilter)?.totalTryMinor ?? 0, currency: 'TRY' })}</b></p>}
+      {kindFilter !== 'all' && <p className="budget-note">{ASSET_KIND_LABELS[kindFilter]} toplamı: <b>{kindStats.find(item => item.kind === kindFilter)?.totalMinor === null ? '—' : formatMoney({ minorUnits: kindStats.find(item => item.kind === kindFilter)?.totalMinor ?? 0, currency: displayCurrency })}</b></p>}
       {linkableAccounts.length > 0 && <label className="asset-account-filter">Hesaba göre<select value={accountFilter} onChange={event => setAccountFilter(event.target.value)}><option value="all">Tüm hesaplar</option><option value="none">Hesaba bağlı olmayanlar</option>{linkableAccounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
 
       <div className="assets-list">{visibleRows.map(row => {
@@ -360,15 +399,15 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
         return <article className="panel-card asset-card" key={holding.id}>
           <div className="panel-title">
             <div><h3>{holding.name}</h3><p>{ASSET_KIND_LABELS[row.kind]}{showCode ? ' · ' + holding.instrumentCode : ''}{auto ? ' · otomatik fiyat' : ' · elle fiyat'}</p></div>
-            <strong>{row.value ? formatMoney(row.value) : 'Değer girilmemiş'}</strong>
+            <strong>{row.displayValue ? formatMoney(row.displayValue) : row.value ? 'Kur bulunamadı' : 'Değer girilmemiş'}</strong>
           </div>
           {valuation && row.value ? <div className="budget-note">
             {quantityLabel(valuation.quantityScaled, holding.unit)} × {formatUnitPrice(valuation.unitPrice, valuation.unitPriceExtraDigits ?? 0)} · {new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(valuation.effectiveAt))}
             {row.stale ? (auto ? ' · Fiyat eski' : ' · Eski değer') : ''}
-            {row.value.currency !== 'TRY' && <><br/><span className="asset-secondary-value">{row.valueTryMinor !== null ? '≈ ' + formatMoney({ minorUnits: row.valueTryMinor, currency: 'TRY' }) : row.value.currency + '/TRY kuru kayıtlı değil'}</span></>}
-            {row.value.currency === 'TRY' && (() => { const rate = findApplicableRate(exchangeRates, 'TRY', 'USD', new Date()); if (!rate) return null; try { return <><br/><span className="asset-secondary-value">≈ {formatMoney(convertMoney(row.value!, rate))}</span></> } catch { return null } })()}
+            {row.value.currency !== displayCurrency && <><br/><span className="asset-secondary-value">Kaynak değer: {formatMoney(row.value)}</span></>}
+            {!row.displayValue && <><br/><span className="asset-secondary-value">{row.value.currency}/{displayCurrency} kuru kayıtlı değil</span></>}
           </div> : <div className="budget-note">Henüz değer kaydı yok.</div>}
-          {change && <p className={'asset-change ' + (change.change >= 0 ? 'up' : 'down')}>{changeLabel(change)} · {RANGE_LABELS[range]}</p>}
+          {change && <p className={'asset-change ' + (change.change >= 0 ? 'up' : 'down')}>{changeLabel(change, chartCurrency, exchangeRates)} · {RANGE_LABELS[range]}</p>}
           <label className="asset-account"><Link2 size={14}/>
             <select value={holding.accountId ?? ''} onChange={event => void changeAccount(holding, event.target.value)} aria-label={holding.name + ' bağlı hesap'}>
               <option value="">Hesaba bağlı değil</option>
