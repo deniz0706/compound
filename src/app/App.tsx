@@ -265,7 +265,6 @@ function App() {
     setEntrySplitAmount, setEntryDate, setInstallmentEnabled, setInstallmentCount,
     setInstallmentFirstDueOn, setEditingTransactionId, setQuickAddMode, setShowTransactionForm,
     setShowAccountForm, setTab,
-    persistTransaction: item => transactionRepo.save(item),
     persistCategoryRule: rule => categoryRuleRepo.save(rule),
     onIncomeCreated: (transaction, accountId) => { setIncomeAllocationPrompt(transaction); setAllocationSourceAccount(accountId) },
     reload
@@ -330,9 +329,9 @@ function App() {
 
   const {
     saveObligation, updateObligationStatus, deleteObligation,
-    updateInstallmentStatus, reconcileInstallmentPayment, unreconcileInstallmentPayment
+    reconcileInstallmentPayment, unreconcileInstallmentPayment
   } = usePaymentActions({
-    transactions, obligationTitle, obligationAmount, obligationCurrency, obligationDueOn, obligationAccount,
+    obligationTitle, obligationAmount, obligationCurrency, obligationDueOn, obligationAccount,
     setObligationTitle, setObligationAmount, setObligationAccount, setShowObligationForm, setError,
     persistObligation: item => obligationRepo.save(item),
     deleteObligationRecord: id => obligationRepo.softDelete(id),
