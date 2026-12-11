@@ -61,4 +61,27 @@ describe('general debts', () => {
     expect(() => validateDebt({ ...base, status: 'settled' })).toThrow()
     expect(() => validateDebt({ ...base, outstandingPrincipalMinorUnits: 0, status: 'settled', repayments: [{ ...base.repayments[0], amount: { minorUnits: 100000, currency: 'TRY' }, principalMinorUnits: 100000 }] })).not.toThrow()
   })
+
+  it('builds a rounded monthly amortization schedule that closes the principal', async () => {
+    const { buildDebtAmortizationSchedule } = await import('./debt')
+    const schedule = buildDebtAmortizationSchedule(base, 6, '2027-01-31')
+    expect(schedule).toHaveLength(6)
+    expect(schedule[0].dueOn).toBe('2027-01-31')
+    expect(schedule[1].dueOn).toBe('2027-02-28')
+    expect(schedule.at(-1)?.remainingPrincipal.minorUnits).toBe(0)
+    expect(schedule.reduce((sum, row) => sum + row.principal.minorUnits, 0)).toBe(base.outstandingPrincipalMinorUnits)
+    expect(schedule.every(row => row.payment.minorUnits === row.principal.minorUnits + row.interest.minorUnits)).toBe(true)
+  })
+
+  it('supports zero-interest schedules and rejects invalid terms', async () => {
+    const { buildDebtAmortizationSchedule } = await import('./debt')
+    const zeroRate = { ...base, annualInterestBasisPoints: 0 }
+    const schedule = buildDebtAmortizationSchedule(zeroRate, 7, '2027-03-15')
+    expect(schedule).toHaveLength(7)
+    expect(schedule.reduce((sum, row) => sum + row.interest.minorUnits, 0)).toBe(0)
+    expect(schedule.at(-1)?.remainingPrincipal.minorUnits).toBe(0)
+    expect(() => buildDebtAmortizationSchedule(base, 0, '2027-01-01')).toThrow()
+    expect(() => buildDebtAmortizationSchedule(base, 12, '2027-02-30')).toThrow()
+  })
+
 })
