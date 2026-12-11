@@ -7,6 +7,8 @@ import type { ExchangeRate } from '../../domain/exchange-rate'
 import type { FinancialObligation } from '../../domain/obligation'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
 import type { FinancialTransaction } from '../../domain/transaction'
+import type { FinancialDebt } from '../../domain/debt'
+import { IndexedDbDebtRepository } from '../../infrastructure/database/debt-repository'
 import { IndexedDbAccountRepository } from '../../infrastructure/database/account-repository'
 import { IndexedDbAllocationRepository } from '../../infrastructure/database/allocation-repository'
 import { IndexedDbBudgetRepository } from '../../infrastructure/database/budget-repository'
@@ -24,6 +26,7 @@ const exchangeRateRepository = new IndexedDbExchangeRateRepository()
 const obligationRepository = new IndexedDbObligationRepository()
 const recurringRepository = new IndexedDbRecurringTransactionRepository()
 const transactionRepository = new IndexedDbTransactionRepository()
+const debtRepository = new IndexedDbDebtRepository()
 
 export function useFinancialData(
   reloadCategories: () => Promise<void>,
@@ -32,6 +35,7 @@ export function useFinancialData(
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [exchangeRates, setExchangeRates] = useState<ExchangeRate[]>([])
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
+  const [debts, setDebts] = useState<FinancialDebt[]>([])
   const [budgets, setBudgets] = useState<CategoryBudget[]>([])
   const [obligations, setObligations] = useState<FinancialObligation[]>([])
   const [allocationRule, setAllocationRule] = useState<AllocationRule | null>(null)
@@ -41,7 +45,7 @@ export function useFinancialData(
 
   const reload = useCallback(async () => {
     try {
-      const [nextAccounts, nextTransactions, nextBudgets, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates] = await Promise.all([
+      const [nextAccounts, nextTransactions, nextBudgets, nextObligations, nextAllocationRules, nextCapitalGoals, nextRecurringItems, nextExchangeRates, nextDebts] = await Promise.all([
         accountRepository.findAll(),
         transactionRepository.findActive(),
         budgetRepository.findActive(),
@@ -54,7 +58,7 @@ export function useFinancialData(
       await reloadCategories()
       setAccounts(nextAccounts)
       setExchangeRates(nextExchangeRates)
-      setTransactions(nextTransactions)
+      setTransactions(nextTransactions)\n      setDebts(nextDebts)
       setBudgets(nextBudgets)
       setObligations(nextObligations)
       setCapitalGoals(nextCapitalGoals)
