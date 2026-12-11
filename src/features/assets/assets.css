@@ -149,3 +149,97 @@
   .assets-page .asset-card .panel-title strong { max-width: 52%; }
   .assets-page .asset-card .asset-actions button { flex: 1 1 auto; justify-content: center; }
 }
+
+
+/* Accessible dark controls and chart typography */
+.assets-page select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 42px 10px 13px;
+  border: 1px solid color-mix(in srgb, var(--text-primary, #e8eee9) 20%, transparent);
+  border-radius: 12px;
+  background-color: var(--surface, #18211c);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23aab8ae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  color: var(--text-primary, #edf3ee);
+  font: inherit;
+  font-size: .94rem;
+  line-height: 1.35;
+  color-scheme: dark;
+}
+.assets-page select option {
+  color: #edf3ee;
+  background: #18211c;
+}
+.assets-page select:focus-visible {
+  outline: 2px solid var(--accent, #82c99a);
+  outline-offset: 2px;
+  border-color: var(--accent, #82c99a);
+}
+.assets-page .asset-currency-select select { width: 100%; }
+.assets-page .asset-account-filter {
+  gap: 8px;
+  max-width: 100%;
+  color: var(--text-primary, #edf3ee);
+  font-size: .9rem;
+  font-weight: 600;
+}
+.assets-page .asset-account-filter select { margin-top: 1px; }
+.assets-page .asset-account {
+  min-width: 0;
+  gap: 10px;
+  color: var(--text-secondary, #aab8ae);
+}
+.assets-page .asset-account select {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-primary, #edf3ee);
+}
+.assets-page .asset-chart {
+  color: var(--accent, #55b879);
+}
+.assets-page .asset-chart svg {
+  height: clamp(142px, 22vw, 190px);
+  overflow: visible;
+}
+.assets-page .asset-chart-tooltip {
+  min-height: 48px;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-primary, #edf3ee);
+  line-height: 1.4;
+}
+.assets-page .asset-chart-tooltip b {
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.assets-page .asset-chart-tooltip small,
+.assets-page .asset-chart figcaption,
+.assets-page .asset-chart-note {
+  color: var(--text-secondary, #aab8ae);
+  opacity: 1;
+  font-size: .86rem;
+  line-height: 1.55;
+}
+.assets-page .asset-chart figcaption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin-top: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.assets-page .asset-chart figcaption small:last-child { text-align: right; }
+.assets-page .asset-chart-note {
+  display: block;
+  max-width: 78ch;
+  margin-top: 12px;
+}
+@media (max-width: 520px) {
+  .assets-page .asset-chart figcaption { font-size: .78rem; gap: 6px; }
+  .assets-page .asset-chart-note { font-size: .82rem; }
+}
