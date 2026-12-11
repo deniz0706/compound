@@ -122,7 +122,7 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   }
 
   const bankGoldAccounts = active<FinancialAccount>('accounts').filter(account =>
-    account.openingBalance.currency === 'XAU' && calculateAccountBalance(account, transactions).minorUnits > 0
+    account.openingBalance.currency === 'XAU' && calculateAccountBalance(account, transactions) > 0
   )
   if (bankGoldAccounts.length > 0) {
     for (const holding of active<AssetHolding>('assetHoldings').filter(item =>
