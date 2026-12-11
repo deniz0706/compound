@@ -28,12 +28,12 @@ describe('general debts', () => {
       id: 'tx-1', created_at: '2026-06-01T12:00:00.000Z', updated_at: '2026-06-01T12:00:00.000Z',
       deleted_at: null, owner_id: null, kind: 'expense', amount: { minorUnits: 30000, currency: 'TRY' },
       title: 'Kredi ödemesi', categoryId: null, accountId: 'bank-1', destinationAccountId: null,
-      occurredAt: '2026-06-01T12:00:00.000Z', note: null
+      occurredAt: '2026-06-01T12:00:00.000Z', note: null, debtAllocation: { debtId: 'debt-1', direction: 'payable', principalMinorUnits: 30000, interestMinorUnits: 0, feeMinorUnits: 0 }
     }
     expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], ledger)).not.toThrow()
-    expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], { ...ledger, kind: 'income' })).toThrow()
-    expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], { ...ledger, amount: { minorUnits: 20000, currency: 'TRY' } })).toThrow()
-    const receivable = { ...base, direction: 'receivable' as const }
+    expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], { ...ledger, kind: 'income', debtAllocation: { ...ledger.debtAllocation!, direction: 'receivable' } })).toThrow()
+    expect(() => validateDebtRepaymentTransaction(base, base.repayments[0], { ...ledger, amount: { minorUnits: 20000, currency: 'TRY' }, debtAllocation: { ...ledger.debtAllocation!, principalMinorUnits: 20000 } })).toThrow()
+    const receivable = { ...base, direction: 'receivable' as const, repayments: [{ ...base.repayments[0], principalMinorUnits: 30000 }] }
     expect(() => validateDebtRepaymentTransaction(receivable, base.repayments[0], { ...ledger, kind: 'income' })).not.toThrow()
   })
 
