@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { CreditCard, Trash2, X } from 'lucide-react'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialObligation } from '../../domain/obligation'
@@ -8,10 +8,7 @@ import { createMoney, formatMoney } from '../../domain/money'
 import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
 import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
 import { AccountMaintenancePanel } from '../accounts/AccountMaintenancePanel'
-import { getCardStatementMinimumDueRemainingMinorUnits, type CardStatementRecord } from '../../domain/card-statement-record'
-import { IndexedDbCardStatementRepository } from '../../infrastructure/database/card-statement-repository'
 import { localDateString } from '../../domain/date'
-import { getInstallmentPaidMinorUnits } from '../../domain/installment-plan'
 
 type ForecastRows = ReturnType<typeof forecastRecurringOccurrences>
 
@@ -44,29 +41,17 @@ interface ObligationsPanelProps {
   onUnarchiveAccount: (id: string) => Promise<void>
 }
 
-const cardStatementRepository = new IndexedDbCardStatementRepository()
-
 export function ObligationsPanel(props: ObligationsPanelProps) {
   const {
     accounts, transactions, obligations, forecastRows, showForm, title, amount, currency, dueOn, accountId,
     onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
     onUpdateInstallment, onReconcileInstallmentPayment, onUnreconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
-  const [cardStatements, setCardStatements] = useState<CardStatementRecord[]>([])
-  const [installmentMatchMessage, setInstallmentMatchMessage] = useState('')
-  useEffect(() => {
-    let active = true
-    void cardStatementRepository.findAll().then(rows => { if (active) setCardStatements(rows) })
-    return () => { active = false }
-  }, [])
   const matchedInstallmentPayments = useMemo(() => {
     const ids = new Set(transactions.flatMap(item => item.installmentPlan?.installments ?? []).flatMap(part => part.payments ?? []).map(payment => payment.transactionId))
     return transactions.filter(item => ids.has(item.id) && item.kind === 'transfer')
   }, [transactions])
-  const cardStatementDues = useMemo(() => cardStatements.flatMap(statement => {
-    const remaining = getCardStatementMinimumDueRemainingMinorUnits(statement)
-    return remaining > 0 ? [{ statement, remaining }] : []
-  }).sort((a, b) => a.statement.paymentDueDate.localeCompare(b.statement.paymentDueDate)), [cardStatements])
+
 
   return <>
     <div className="section-heading section-heading-top"><div><h2>Yaklaşan ödemeler</h2><p>Ödemelerini kaydet; bu tutarlar serbest bakiyenden ayrılsın.</p></div><button className="primary-button" onClick={onToggleForm}><CreditCard size={16} /> Ödeme ekle</button></div>
@@ -81,37 +66,6 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
     </form>}
 
     <details className="advanced-planning-section"><summary>Ekstre ve taksit mutabakatı <span>Detaylı kaynak kayıtları</span></summary>
-    {cardStatementDues.length > 0 && <>
-      <div className="section-heading"><div><h2>Kredi kartı ekstre ödemeleri</h2><p>Bankanın bildirdiği gerçek asgari tutarlar ve kalan ödemeler.</p></div></div>
-      <div className="budget-note">Bunlar kaydettiğin banka ekstrelerinden hesaplanır. Eşleştirdiğin kart geri ödemeleri asgari tutardan düşülür. Bu satırlar bilgilendirme amaçlıdır; ayrıca yükümlülük veya bakiye rezervi oluşturmaz.</div>
-      <div className="panel-card obligation-list">{cardStatementDues.map(({ statement, remaining }) => {
-        const dueLabel = localDateString() > statement.paymentDueDate ? 'Gecikmiş' : 'Son ödeme'
-        return <article className="obligation-row" key={statement.id}>
-          <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(statement.paymentDueDate + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(statement.paymentDueDate + 'T12:00:00'))}</small></div>
-          <div className="obligation-info"><b>{accounts.find(account => account.id === statement.accountId)?.name ?? 'Kredi kartı'} · Asgari ödeme</b><span>{dueLabel} {statement.paymentDueDate} · {statement.closingDate} ekstresi</span></div>
-          <strong>{formatMoney(createMoney(remaining, statement.currency))}</strong>
-          <span className="recurring-status">Ekstre</span>
-        </article>
-      })}</div>
-    </>}
-    {forecastRows.some(row => row.kind === 'expense') && <>
-      <div className="section-heading"><div><h2>Beklenen giderler</h2><p>Önümüzdeki 90 günde planlanan giderler.</p></div></div>
-      <div className="budget-note">Bunlar tahmindir; henüz gerçek ödeme veya ek rezerv değildir. Tek seferlik ve düzenli gider planları burada görünür. Vadesi geldiğinde Tekrarlayanlar ekranından onaylayarak gerçek işleme dönüştürebilirsin.</div>
-      <div className="panel-card obligation-list">{forecastRows.filter(row => row.kind === 'expense').map((row, index) => <article className="obligation-row" key={row.templateId + '-' + row.dueOn + '-' + index}>
-        <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(row.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(row.dueOn + 'T12:00:00'))}</small></div>
-        <div className="obligation-info"><b>{row.title}</b><span>{row.frequency === 'once' ? 'Tek seferlik gider tahmini' : 'Düzenli gider tahmini'} · {accounts.find(account => account.id === row.accountId)?.name ?? 'Hesap belirtilmedi'} · {row.dueOn}</span></div>
-        <strong>{formatMoney(row.amount)}</strong><span className="recurring-status">Tahmin</span>
-      </article>)}</div>
-    </>}
-    {forecastRows.some(row => row.kind === 'income') && <>
-      <div className="section-heading"><div><h2>Beklenen gelirler</h2><p>Önümüzdeki 90 günde gelmesini planladığın tutarlar.</p></div></div>
-      <div className="budget-note">Bunlar gerçekleşmiş gelir değildir. Hesap bakiyeni veya bu ayın gerçekleşmiş gelir toplamını artırmaz; yalnızca nakit akışı senaryosunda ve bilinen sonraki gelir tarihine göre günlük harcama tahmininde dikkate alınır.</div>
-      <div className="panel-card obligation-list">{forecastRows.filter(row => row.kind === 'income').map((row, index) => <article className="obligation-row" key={row.templateId + '-' + row.dueOn + '-' + index}>
-        <div className="obligation-date"><b>{new Intl.DateTimeFormat('tr-TR', { day: '2-digit' }).format(new Date(row.dueOn + 'T12:00:00'))}</b><small>{new Intl.DateTimeFormat('tr-TR', { month: 'short' }).format(new Date(row.dueOn + 'T12:00:00'))}</small></div>
-        <div className="obligation-info"><b>{row.title}</b><span>{row.frequency === 'once' ? 'Tek seferlik gelir tahmini' : 'Düzenli gelir tahmini'} · {accounts.find(account => account.id === row.accountId)?.name ?? 'Hesap belirtilmedi'} · {row.dueOn}</span></div>
-        <strong className="amount-positive">+{formatMoney(row.amount)}</strong><span className="recurring-status">Beklenen</span>
-      </article>)}</div>
-    </>}
     {transactions.some(item => item.installmentPlan) && <>
       <div className="section-heading"><div><h2>Kart geri ödemelerini taksitlerle eşleştir</h2><p>Gerçek banka → kart transferlerini vadesi gelen taksitlere dağıt.</p></div></div>
       <div className="budget-note">Eşleştirme mevcut transferi kanıt olarak kullanır; yeni işlem oluşturmaz ve kart bakiyesini değiştirmez. Ekstre mutabakatı ayrı görünüm olarak kalır; iki yerde görünmesi ödeme tutarını iki kez saymaz.</div>
@@ -126,14 +80,6 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
         <button className="subtle-button" onClick={() => { void (async () => { try { const count = await onUnreconcileInstallmentPayment(payment); setInstallmentMatchMessage(count > 0 ? 'Bu transferin taksit eşleştirmesi kaldırıldı; transfer defterde korundu.' : 'Kaldırılacak eşleştirme bulunamadı.') } catch (cause) { setInstallmentMatchMessage(cause instanceof Error ? cause.message : 'Taksit eşleştirmesi kaldırılamadı.') } })() }}>Eşleşmeyi kaldır</button>
       </article>)}</div>}
       {installmentMatchMessage && <p className="field-hint" role="status">{installmentMatchMessage}</p>}
-      <div className="section-heading"><div><h2>Taksit takvimi</h2><p>Kart alışverişlerinin gelecek ödeme parçaları.</p></div></div>
-      <div className="budget-note">Satın alma tutarı kart borcuna zaten tam olarak yansıtılmıştır. Ödemeyi yaptığında banka hesabından karta transfer kaydet.</div>
-      <div className="panel-card obligation-list">{transactions.filter(item => item.installmentPlan).flatMap(transaction => transaction.installmentPlan!.installments.map((part, index) => ({ transaction, part, index }))).sort((a, b) => a.part.dueOn.localeCompare(b.part.dueOn)).map(({ transaction, part, index }) => <article className="obligation-row" key={transaction.id + '-' + index}>
-        <div className="obligation-date"><b>{index + 1}</b><small>/{transaction.installmentPlan!.count}</small></div>
-        <div className="obligation-info"><b>{transaction.title}</b><span>{part.dueOn} · {part.status === 'paid' ? 'Ödendi' : (part.payments?.length ? 'Kısmi ödendi' : 'Bekliyor')}{part.payments?.length ? ' · Eşleşen ' + formatMoney(createMoney(getInstallmentPaidMinorUnits(part), transaction.amount.currency)) : ''}</span></div>
-        <strong>{formatMoney(createMoney(part.amountMinorUnits, transaction.amount.currency))}</strong>
-        <button className="delete-button" onClick={() => onUpdateInstallment(transaction, index, part.status === 'paid' ? 'pending' : 'paid')} aria-label={part.status === 'paid' ? 'Bekliyor işaretle' : 'Ödendi işaretle'} title={part.status === 'paid' ? 'Bekliyor' : 'Ödendi'}>{part.status === 'paid' ? '↶' : '✓'}</button>
-      </article>)}</div>
     </>}
     </details>
     {obligations.length ? <div className="panel-card obligation-list">{obligations.map(item => <article className="obligation-row" key={item.id}>
