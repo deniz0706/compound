@@ -78,7 +78,8 @@
 - [ ] Test defaults, category selection, duplicate taps, cancellation, and offline persistence.
 
 ### Loans, personal debts, and receivables
-- [ ] Add a general debt model beyond credit cards and card installments: loans, borrowed money, money lent to others, and other private debts.
+- [x] Add the validated general debt/receivable domain model, currency-safe principal balance, liability/receivable direction, repayment allocation invariants, and local IndexedDB v14 store.
+- [ ] Add a general debt model beyond credit cards and card installments to the user-facing workflow: loans, borrowed money, money lent to others, and other private debts.
 - [ ] Support counterparty, principal, currency, dates, optional interest/fees, payment schedule, partial repayments, and outstanding balance.
 - [ ] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
 - [ ] Link repayments to existing ledger records and prevent duplicates; interest and fees remain expenses.
