@@ -24,7 +24,7 @@ describe('compound backup', () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
     const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'], 'readwrite')
-    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules','cardStatements'] as const) await tx.objectStore(name).clear()
+    for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
 
@@ -166,7 +166,7 @@ describe('compound backup', () => {
     const fallback = validated.data.categories.find(row => (row as { name: string }).name === 'Eski etiket') as { id: string }
     expect((validated.data.transactions[1] as { categoryId: string }).categoryId).toBe(fallback.id)
     expect(validated.data.categories.some(row => (row as { name: string; isSystem: boolean }).name === 'Market' && (row as { isSystem: boolean }).isSystem)).toBe(true)
-    expect(validated.formatVersion).toBe(6)
+    expect(validated.formatVersion).toBe(7)
   })
 
   it('rejects malformed and unsupported backups before writing', async () => {
