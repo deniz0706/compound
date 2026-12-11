@@ -71,13 +71,17 @@ A place to record a potential purchase, investment idea, or unexpected opportuni
 - Payment calendar and configurable reminders.
 - Basic cash-flow, category, and savings analytics.
 - A transparent compound-growth simulator with starting capital, recurring contributions, assumed return, duration, and a projected growth chart. Simulation is illustrative, not a guaranteed return or a portfolio valuation.
+- A home-screen quick-expense workflow designed for common expenses to be entered in 2–3 taps, while retaining the full editor for detailed records.
+- General loans, borrowed/lent personal money, and other debts/receivables beyond credit cards and card installments, with partial repayment and no double counting.
+- Manually valued gold and investment holdings with quantity, instrument/purity, unit price, source, and valuation timestamp; gold is modeled as an asset, not an ISO currency.
+- Inflation-adjusted growth projections that show nominal values alongside real purchasing-power values in today's TRY.
 - Responsive, offline-capable PWA.
 - Export and backup/restore.
 
 ### v1.5
 - Read-only bank/account transaction synchronization, subject to provider feasibility.
 - Recurring transaction automation.
-- FX and asset-price updates with source and timestamp.
+- FX and asset-price updates with source and timestamp, including manual gold valuation by instrument and unit.
 - Portfolio and net-worth tracking.
 - Cash-flow forecasts and opportunity tracking.
 
