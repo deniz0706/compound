@@ -102,10 +102,10 @@
 - [ ] Add supported automatic price feeds; manual valuation remains available offline.
 
 ### Inflation-aware growth simulation
-- [ ] Add an optional annual inflation assumption, separate from nominal investment return.
-- [ ] Show nominal projected value and inflation-adjusted value in today's TRY side by side.
-- [ ] Explain assumptions and uncertainty; do not imply a forecast is guaranteed.
-- [ ] Test zero inflation, zero return, equal return/inflation, and multi-year compounding.
+- [x] Add an optional annual inflation assumption, separate from nominal investment return.
+- [x] Show nominal projected value and inflation-adjusted value in today's TRY side by side, including inflation-adjusted contributions and real gain.
+- [x] Explain assumptions and uncertainty; do not imply a forecast is guaranteed.
+- [x] Test zero inflation, zero return, equal return/inflation, and multi-year compounding.
 
 ## Phase 2 — v1.5: connected finance and assets
 - [ ] Evaluate Turkish open-banking provider coverage, costs, consent, and API terms.
