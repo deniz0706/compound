@@ -6,6 +6,7 @@ import type { FinancialTransaction } from './transaction'
 import type { Money } from './money'
 import { getInstallmentPaidMinorUnits } from './installment-plan'
 import type { CardStatementRecord } from './card-statement-record'
+import { buildLatestCardStatement } from './card-statement'
 import { getCardStatementMinimumDueRemainingMinorUnits } from './card-statement-record'
 
 export type PaymentTimelineKind = 'obligation' | 'card-statement' | 'installment' | 'debt' | 'debt-repayment' | 'recurring'
@@ -58,6 +59,25 @@ export function buildPaymentTimeline(input: PaymentTimelineInput): PaymentTimeli
       subtitle: statement.closingDate + ' kesim tarihli ekstre', amount: { minorUnits: remaining, currency: statement.currency },
       kind: 'card-statement', status: statement.paymentDueDate < today ? 'overdue' : 'upcoming',
       accountName: accountName(statement.accountId)
+    })
+  }
+
+  for (const account of accounts.filter(item => item.type === 'credit' && item.deleted_at === null && item.archivedAt == null)) {
+    const estimate = buildLatestCardStatement(account, transactions, new Date(today + 'T12:00:00'))
+    if (!estimate || estimate.statementBalanceMinorUnits <= 0) continue
+    const recorded = statements.some(item => item.deleted_at === null && item.accountId === account.id && item.closingDate === estimate.closingDate)
+    if (recorded) continue
+    const amount = estimate.minimumPaymentMinorUnits ?? estimate.statementBalanceMinorUnits
+    if (amount <= 0) continue
+    rows.push({
+      id: 'estimated-statement:' + account.id + ':' + estimate.closingDate,
+      date: estimate.paymentDueDate,
+      title: account.name + ' · Tahmini ekstre ödemesi',
+      subtitle: estimate.minimumPaymentMinorUnits === null ? 'Tahmini ekstre borcu · ' + estimate.closingDate : 'Tahmini asgari ödeme · ' + estimate.closingDate,
+      amount: { minorUnits: amount, currency: estimate.currency },
+      kind: 'card-statement',
+      status: estimate.paymentDueDate < today ? 'overdue' : 'upcoming',
+      accountName: account.name
     })
   }
 
