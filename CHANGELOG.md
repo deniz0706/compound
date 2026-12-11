@@ -1,7 +1,7 @@
 ## Payment commitment migration dry-run — 2026-12-11
 
 - Added `buildPaymentCommitmentMigrationReport`, a pure planner over account, obligation, statement, debt, transaction/installment and recurring-template snapshots. It does not write to IndexedDB or mutate source records.
-- The report produces deterministic source keys and safe/review/excluded candidates, counts all source types and generated occurrences, and detects pre-existing source keys, duplicate candidate keys, missing/incompatible account references, missing transaction references, legacy manual-paid obligations and shared statement/installment transfer IDs.
+- The report summarizes source rows, candidate decisions, duplicate identities, unresolved account/transaction links, legacy manual confirmations, and transfers shared across statement/installment matching.
 - Statement candidates use the bank-reported minimum due as the commitment target. Existing statement transfers are mapped only up to that target; when a transfer is also referenced by an installment, both candidates are held for review rather than counted as separate cash payments.
 - Installment candidates preserve partial transfer allocations and legacy manually-paid status. Recurring expenses can be proposed by template + due date; matching manual obligations by title/date/amount are only flagged for review, never auto-merged. Debt due-date candidates remain review-only because one optional maturity date is not a verified amortization schedule.
 - Updated legacy normalization so a paid manual obligation acquires a manual confirmation timestamp based on its existing update timestamp, without fabricating a ledger transaction.
