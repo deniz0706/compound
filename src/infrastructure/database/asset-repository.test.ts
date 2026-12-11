@@ -102,6 +102,23 @@ describe('IndexedDbAssetRepository', () => {
     expect(getRecognizedTransactionAmountMinorUnits(fee)).toBe(500)
   })
 
+  it('closes a position atomically when the final units are sold', async () => {
+    const repository = new IndexedDbAssetRepository()
+    await repository.createWithValuation(holding, valuation)
+    const db = await getDatabase()
+    await db.add('accounts', account)
+    const rows = tradeRows('sell')
+    const allocation = { ...rows.principal.assetTradeAllocation!, quantityScaled: 1_500_000, grossMinorUnits: 900000 }
+    const principal = { ...rows.principal, amount: { minorUnits: 900000, currency: 'TRY' as const }, assetTradeAllocation: allocation }
+    const fee = { ...rows.fee, assetTradeAllocation: { ...allocation, role: 'fee' as const } }
+    const closedValuation = { ...rows.nextValuation, quantityScaled: 0 }
+    await repository.saveTrade(principal, fee, closedValuation)
+    const closed = await db.get('assetHoldings', holding.id)
+    expect(closed?.deleted_at).toBe(principal.occurredAt)
+    expect((await db.get('assetValuations', closedValuation.id))?.quantityScaled).toBe(0)
+    expect(calculateAccountBalance(account, [principal, fee])).toBe(1_899_500)
+  })
+
   it('rejects duplicate trade IDs without creating additional records', async () => {
     const repository = new IndexedDbAssetRepository()
     await repository.createWithValuation(holding, valuation)
