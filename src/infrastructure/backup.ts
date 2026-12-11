@@ -5,7 +5,7 @@ import { validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, createSystemCategories, SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
-import { validateObligation, type FinancialObligation } from '../domain/obligation'
+import { validateObligation, type FinancialObligation } from '../domain/obligation'\nimport { validateDebt, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
@@ -13,10 +13,10 @@ import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate
 import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
 import { localDateString } from '../domain/date'
 
-export const BACKUP_FORMAT_VERSION = 5
-export const BACKUP_DATABASE_VERSION = 13
+export const BACKUP_FORMAT_VERSION = 6
+export const BACKUP_DATABASE_VERSION = 14
 export const BACKUP_STORES = [
-  'accounts', 'transactions', 'budgets', 'categories', 'obligations',
+  'accounts', 'transactions', 'budgets', 'categories', 'obligations', 'debts',
   'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts', 'categoryRules', 'cardStatements'
 ] as const
 
@@ -72,7 +72,7 @@ function validateRows<T>(rows: unknown[], label: string, validator: (row: T) => 
 function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<string, unknown> {
   const cloned = JSON.parse(JSON.stringify(input)) as Record<string, unknown>
   const data = cloned.data as Record<string, unknown[]>
-  data.cardStatements = data.cardStatements ?? []
+  data.debts = data.debts ?? []\n  data.cardStatements = data.cardStatements ?? []
   data.syncOutbox = data.syncOutbox ?? []
   data.syncConflicts = data.syncConflicts ?? []
   data.categoryRules = data.categoryRules ?? []
@@ -215,7 +215,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row); const category = categoryMap.get(row.categoryId); if (!category || category.kind !== 'expense') throw new TypeError('Bütçe kategorisi yedekte bulunamadı.') })
-  validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
+  validateRows<FinancialDebt>(data.debts, 'Borç/alacak', row => {\n    validateDebt(row)\n    for (const repayment of row.repayments) {\n      const transaction = transactionMap.get(repayment.transactionId)\n      if (!transaction || transaction.deleted_at !== null || transaction.amount.currency !== row.principal.currency) throw new TypeError('Borç geri ödemesi yedekte geçerli bir defter işlemine bağlı olmalı.')\n    }\n  })\n  validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
     validateMoney(row.amount, 'Ödeme')
     validateObligation(row)
     if (row.accountId) {
