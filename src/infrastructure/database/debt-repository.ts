@@ -1,5 +1,5 @@
 import type { FinancialDebt } from '../../domain/debt'
-import { validateDebt } from '../../domain/debt'
+import { validateDebt, validateDebtRepaymentTransaction } from '../../domain/debt'
 import { markDeleted } from '../../domain/record'
 import { getDatabase } from './db'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
@@ -10,15 +10,26 @@ export class IndexedDbDebtRepository {
     const database = await getDatabase()
     const tx = database.transaction(['debts', 'transactions', 'syncOutbox'], 'readwrite')
     const transactions = tx.objectStore('transactions')
-    for (const repayment of debt.repayments) {
-      const transaction = await transactions.get(repayment.transactionId)
-      if (!transaction || transaction.deleted_at !== null || transaction.amount.currency !== debt.principal.currency) {
-        throw new TypeError('Borç geri ödemesi etkin ve aynı para biriminde bir defter işlemine bağlanmalı.')
+    const debtStore = tx.objectStore('debts')
+    const [allDebts, allTransactions] = await Promise.all([debtStore.getAll(), transactions.getAll()])
+    const transactionById = new Map(allTransactions.map(item => [item.id, item]))
+    const candidateDebts = [...allDebts.filter(item => item.id !== debt.id && item.deleted_at === null), debt]
+    const allocatedByTransaction = new Map<string, number>()
+    for (const item of candidateDebts) {
+      validateDebt(item)
+      for (const repayment of item.repayments) {
+        const ledger = transactionById.get(repayment.transactionId)
+        if (!ledger) throw new TypeError('Borç geri ödemesinin bağlı olduğu defter işlemi bulunamadı.')
+        validateDebtRepaymentTransaction(item, repayment, ledger)
+        const allocated = (allocatedByTransaction.get(repayment.transactionId) ?? 0) + repayment.amount.minorUnits
+        if (!Number.isSafeInteger(allocated) || allocated > ledger.amount.minorUnits) {
+          throw new RangeError('Bir defter işlemine bağlanan borç ödemeleri işlem tutarını aşamaz.')
+        }
+        allocatedByTransaction.set(repayment.transactionId, allocated)
       }
     }
-    const store = tx.objectStore('debts')
-    const previous = await store.get(debt.id)
-    await store.put(debt)
+    const previous = await debtStore.get(debt.id)
+    await debtStore.put(debt)
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('debts', debt, previous))
     await tx.done
   }
