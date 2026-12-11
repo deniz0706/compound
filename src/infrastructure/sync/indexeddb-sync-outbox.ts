@@ -56,12 +56,18 @@ export async function persistLocalMutation<T extends RecordMetadata>(
   const database = await getDatabase()
   const tx = database.transaction([storeName, 'syncOutbox'] as ('accounts' | 'transactions' | 'budgets' | 'categories' | 'obligations' | 'allocationRules' | 'capitalGoals' | 'recurringTransactions' | 'exchangeRates' | 'cardStatements' | 'debts' | 'assetHoldings' | 'assetValuations' | 'syncOutbox')[], 'readwrite')
   const records = tx.objectStore(storeName)
-  const previous = await records.get(record.id) as T | undefined
-  const entry = createSyncOutboxEntry(storeName, record, previous, now)
-  await records.put(record as never)
-  await tx.objectStore('syncOutbox').add(entry)
-  await tx.done
-  return entry
+  const done = tx.done
+  try {
+    const previous = await records.get(record.id) as T | undefined
+    const entry = createSyncOutboxEntry(storeName, record, previous, now)
+    await records.put(record as never)
+    await tx.objectStore('syncOutbox').add(entry)
+    await done
+    return entry
+  } catch (cause) {
+    await done.catch(() => undefined)
+    throw cause
+  }
 }
 
 export class IndexedDbSyncOutboxRepository implements SyncOutboxRepository {
