@@ -18,6 +18,7 @@ interface Params {
   setRateValue: (value: string) => void
   setError: (value: string) => void
   save: (rate: ExchangeRate) => Promise<void>
+  saveProviderSnapshot: (rates: ExchangeRate[]) => Promise<void>
   remove: (id: string) => Promise<void>
   reload: () => Promise<void>
 }
@@ -36,7 +37,7 @@ export function useExchangeRateActions(params: Params) {
     try {
       const currencies = [...new Set(['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', ...params.accounts.map(account => account.openingBalance.currency)])]
       const rates = await fetchFrankfurterReferenceRates('TRY', currencies)
-      await Promise.all(rates.map(rate => params.save(rate)))
+      await params.saveProviderSnapshot(rates)
       const observationDate = rates.reduce((latest, rate) => rate.effectiveAt > latest ? rate.effectiveAt : latest, rates[0].effectiveAt)
       params.setRateSyncMessage(`${rates.length} ECB referans kuru güncellendi. Veri tarihi: ${new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(observationDate))}.`)
       await params.reload()
