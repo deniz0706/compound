@@ -290,7 +290,7 @@ function App() {
     } finally { setBackupBusy(false) }
   }
 
-  const { accounts, exchangeRates, transactions, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
+  const { accounts, exchangeRates, transactions, debts, budgets, obligations, allocationRule, setAllocationRule, capitalGoals, recurringItems, loading, reload } = useFinancialData(reloadCategories, setError)
 
   const recurring = useRecurringTransactions({ accounts, recurringItems, loading, reload, setError })
 
@@ -308,7 +308,7 @@ function App() {
     consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions,
     monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate,
     netWorthHistory, forecastRows, forecastTotals, cashflowForecast, nextIncome, dailySpendable
-  } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems)
+  } = useDashboardMetrics(accounts, transactions, exchangeRates, obligations, recurringItems, debts)
   const financialInsights = useMemo(() => buildFinancialInsights({
     spendablePositions,
     cashflowForecast,
