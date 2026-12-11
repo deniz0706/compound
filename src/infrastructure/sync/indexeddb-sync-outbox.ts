@@ -54,7 +54,7 @@ export async function persistLocalMutation<T extends RecordMetadata>(
     throw new TypeError('A valid record ID and updated_at timestamp are required.')
   }
   const database = await getDatabase()
-  const tx = database.transaction([storeName, 'syncOutbox'] as ('accounts' | 'transactions' | 'budgets' | 'categories' | 'obligations' | 'allocationRules' | 'capitalGoals' | 'recurringTransactions' | 'exchangeRates' | 'cardStatements' | 'debts' | 'syncOutbox')[], 'readwrite')
+  const tx = database.transaction([storeName, 'syncOutbox'] as ('accounts' | 'transactions' | 'budgets' | 'categories' | 'obligations' | 'allocationRules' | 'capitalGoals' | 'recurringTransactions' | 'exchangeRates' | 'cardStatements' | 'debts' | 'assetHoldings' | 'assetValuations' | 'syncOutbox')[], 'readwrite')
   const records = tx.objectStore(storeName)
   const previous = await records.get(record.id) as T | undefined
   const entry = createSyncOutboxEntry(storeName, record, previous, now)
