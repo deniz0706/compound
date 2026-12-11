@@ -95,8 +95,8 @@ export function validateAssetHolding(holding: AssetHolding): void {
 
 export function validateAssetValuation(valuation: AssetValuation): void {
   if (!valuation.holdingId.trim()) throw new TypeError('Varlık değerlemesi bir varlığa bağlanmalı.')
-  if (!Number.isSafeInteger(valuation.quantityScaled) || valuation.quantityScaled <= 0) {
-    throw new RangeError('Varlık miktarı sıfırdan büyük ve en fazla 6 ondalık basamakla girilmeli.')
+  if (!Number.isSafeInteger(valuation.quantityScaled) || valuation.quantityScaled < 0) {
+    throw new RangeError('Varlık miktarı negatif olamaz ve en fazla 6 ondalık basamakla girilmeli.')
   }
   if (!Number.isSafeInteger(valuation.unitPrice.minorUnits) || valuation.unitPrice.minorUnits < 0) {
     throw new RangeError('Birim fiyat negatif olamaz ve güvenli tam sayı olmalı.')
@@ -114,7 +114,7 @@ export function validateAssetValuation(valuation: AssetValuation): void {
 
 /** Value = quantity × unit price, rounded to the nearest currency minor unit. */
 export function calculateAssetValue(quantityScaled: number, unitPrice: Money, extraDigits = 0): Money {
-  if (!Number.isSafeInteger(quantityScaled) || quantityScaled <= 0) throw new RangeError('Varlık miktarı sıfırdan büyük ve güvenli sayı aralığında olmalı.')
+  if (!Number.isSafeInteger(quantityScaled) || quantityScaled < 0) throw new RangeError('Varlık miktarı negatif olamaz ve güvenli sayı aralığında olmalı.')
   if (!Number.isSafeInteger(unitPrice.minorUnits) || unitPrice.minorUnits < 0) throw new RangeError('Birim fiyat geçersiz.')
   if (!Number.isInteger(extraDigits) || extraDigits < 0 || extraDigits > MAX_UNIT_PRICE_EXTRA_DIGITS) throw new RangeError('Birim fiyat hassasiyeti geçersiz.')
   const numerator = BigInt(quantityScaled) * BigInt(unitPrice.minorUnits)
