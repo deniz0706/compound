@@ -1,3 +1,11 @@
+## Asset precision and manual fallback audit — 2026-12-11
+
+- Confirmed asset unit prices support up to eight extra decimal digits beyond currency precision; legacy valuations without the optional precision field remain valid.
+- CoinGecko low-priced tokens are retained rather than filtered for sub-cent prices; asset valuation math uses the stored extra precision.
+- Manual valuations remain available for holdings without a verified automatic feed. Automatic-feed assets require a fresh provider quote instead of silently falling back to a manually typed stale price.
+- The assets screen explains that derived 22k/coin values use 24k spot prices and exclude dealer spread/workmanship; local retail buy/sell prices are not represented as guaranteed quotes.
+- Existing domain and provider tests cover sub-cent prices, extra precision, and conversion arithmetic.
+
 ## Sync schema coverage — 2026-12-11
 
 - Added an additive Supabase migration to allow all record types already emitted by the IndexedDB sync outbox: debts, asset holdings, asset valuations, and card statements.
