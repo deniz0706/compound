@@ -6,7 +6,9 @@
 - [x] Add a one-tap “Fiyatları güncelle” action and automatically refresh supported assets when the portfolio screen opens; append dated valuation snapshots using the latest known quantity.
 - [x] Preserve old valuation snapshots and label the source on each new snapshot.
 - [x] Reject invalid/non-positive prices and reject metal responses explicitly marked stale.
-- [ ] Verify provider response contracts, TypeScript, full tests, production build, and Android/PWA behavior in CI/device tests.
+- [x] Check the XAUS response contract against its published API documentation; correct silver pricing to convert USD/troy-ounce × USD/TRY ÷ 31.1034768 into TRY/gram, and reject stale FX.
+- [x] GitHub Actions verification: 54 test files / 313 tests passed; TypeScript and production Vite build passed (commit `148a7935`).
+- [ ] Confirm the live XAUS response in the app and test the updated portfolio flow on Android and iPhone PWA.
 - [ ] Add BIST/fund and retail/coin gold price sources after licensing, accuracy, and terms review.
 
 **Coverage boundary:** Automatic pricing currently supports BTC/ETH/SOL, 24k gram gold spot, and gram silver spot. Coin/22k retail gold, BIST equities, funds, and other assets remain manual. Spot prices are indicative and exclude dealer spreads/premiums. Refresh is user-triggered; no background schedule is implemented.
