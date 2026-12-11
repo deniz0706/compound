@@ -46,6 +46,7 @@ import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, fetchMetalMarketH
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
+import { useTransactionEntryActions } from '../features/transactions/useTransactionEntryActions'
 import { getQuickExpenseAccountId, getQuickExpenseTitle } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -233,6 +234,22 @@ function App() {
   } catch { /* Incomplete amount input does not block title-based rules. */ }
   const ruleSuggestion = entryKind === 'transfer' ? null : matchCategoryRule(entryTitle, { kind: entryKind, accountId: entryAccount, amountMinorUnits: entryAmountMinorUnits }, categoryRules)
   const categorySuggestion = ruleSuggestion ?? (entryKind === 'transfer' ? null : suggestCategory(entryTitle, { kind: entryKind, accountId: entryAccount }, learnedCategoryMap))
+  const { saveTransaction, editTransaction } = useTransactionEntryActions({
+    accounts, transactions, categories: customCategories, categoryRules, ruleSuggestion,
+    entryKind, entryAmount, entryTitle, entryAccount, entryDestination, entryCategory, entryTags,
+    entrySplitEnabled, entrySplitCategory, entrySplitAmount, entryDate, installmentEnabled,
+    installmentCount, installmentFirstDueOn, editingTransactionId, quickAddMode, savingTransaction,
+    setSavingTransaction, setError, setEntryKind, setEntryAmount, setEntryTitle, setEntryAccount,
+    setEntryDestination, setEntryCategory, setEntryTags, setEntrySplitEnabled, setEntrySplitCategory,
+    setEntrySplitAmount, setEntryDate, setInstallmentEnabled, setInstallmentCount,
+    setInstallmentFirstDueOn, setEditingTransactionId, setQuickAddMode, setShowTransactionForm,
+    setShowAccountForm, setTab,
+    persistTransaction: item => transactionRepo.save(item),
+    persistCategoryRule: rule => categoryRuleRepo.save(rule),
+    onIncomeCreated: (transaction, accountId) => { setIncomeAllocationPrompt(transaction); setAllocationSourceAccount(accountId) },
+    reload
+  })
+
   useEffect(() => {
     if (ruleSuggestion && !entryCategory && !editingTransactionId) setEntryCategory(ruleSuggestion.categoryId)
   }, [ruleSuggestion?.categoryId, entryCategory, editingTransactionId])
@@ -621,94 +638,6 @@ function App() {
       await reload()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Toplu kategorilendirme başarısız.') }
   }
-
-  async function saveTransaction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (savingTransaction) return
-    setSavingTransaction(true)
-    setError('')
-    try {
-      const selected = accounts.find(account => account.id === entryAccount)
-      if (!selected) throw new Error('Önce bir hesap seçmelisin.')
-      const parsed = parseMoneyInput(entryAmount, selected.openingBalance.currency)
-      if (parsed.minorUnits <= 0) throw new Error('Tutar sıfırdan büyük olmalı.')
-      const destination = entryKind === 'transfer' ? accounts.find(account => account.id === entryDestination) : null
-      if (entryKind === 'transfer' && (!destination || destination.id === selected.id)) throw new Error('Farklı bir hedef hesap seçmelisin.')
-      if (destination && destination.openingBalance.currency !== selected.openingBalance.currency) throw new Error('Şimdilik transferlerde iki hesap da aynı para biriminde olmalı.')
-      const existing = editingTransactionId ? transactions.find(item => item.id === editingTransactionId) : undefined
-      const tags=[...new Set(entryTags.split(',').map(tag=>tag.trim()).filter(Boolean))].slice(0,20)
-      let splits: FinancialTransaction['splits']
-      if(entrySplitEnabled&&entryKind!=='transfer'){
-        if(!entrySplitCategory)throw new Error('İkinci kategori seçmelisin.')
-        const splitAmount=parseMoneyInput(entrySplitAmount,selected.openingBalance.currency).minorUnits
-        if(splitAmount<=0||splitAmount>=parsed.minorUnits)throw new Error('İkinci kategori tutarı toplam işlem tutarından küçük ve sıfırdan büyük olmalı.')
-        splits=[{categoryId:entryCategory||null,amountMinorUnits:parsed.minorUnits-splitAmount},{categoryId:entrySplitCategory,amountMinorUnits:splitAmount}]
-      }
-      const metadata = existing ? { ...existing, updated_at: new Date().toISOString() } : newRecordMetadata()
-      const transaction: FinancialTransaction = {
-        ...metadata,
-        kind: entryKind as TransactionKind,
-        amount: parsed,
-        title: entryTitle.trim() || (quickAddMode ? getQuickExpenseTitle(entryCategory, customCategories) : ''),
-        categoryId: entryKind === 'transfer' ? null : entryCategory || null,
-        accountId: selected.id,
-        destinationAccountId: destination?.id ?? null,
-        occurredAt: localDateNoonIso(entryDate),
-        note: null,
-        tags,
-        ...(splits ? {splits} : existing?.splits ? {splits: undefined} : {}),
-        ...(existing?.installmentPlan ? { installmentPlan: existing.installmentPlan } : entryKind === 'expense' && selected.type === 'credit' && installmentEnabled ? { installmentPlan: createInstallmentPlan(parsed.minorUnits, Number(installmentCount), installmentFirstDueOn) } : {})
-      }
-      await transactionRepo.save(transaction)
-      if (ruleSuggestion) {
-        const appliedRule = categoryRules.find(rule => rule.categoryId === ruleSuggestion.categoryId && rule.kind === transaction.kind && rule.enabled && normalizeTitle(transaction.title).includes(normalizeTitle(rule.pattern)))
-        if (appliedRule) await categoryRuleRepo.save({ ...appliedRule, hitCount: appliedRule.hitCount + 1 })
-      }
-      if (!existing && transaction.kind === 'income' && transaction.amount.currency === 'TRY' && selected.type !== 'credit') {
-        setIncomeAllocationPrompt(transaction)
-        setAllocationSourceAccount(selected.id)
-      }
-      setEntryTitle('')
-      setEntryAmount('')
-      setEntryDestination('')
-      setEntryCategory('')
-      setEntryTags('')
-      setEntrySplitEnabled(false)
-      setEntrySplitCategory('')
-      setEntrySplitAmount('')
-      setInstallmentEnabled(false)
-      setEditingTransactionId(null)
-      setShowTransactionForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'İşlem kaydedilemedi.')
-    } finally {
-      setSavingTransaction(false)
-    }
-  }
-
-  function editTransaction(transaction: FinancialTransaction) {
-    setEditingTransactionId(transaction.id)
-    setQuickAddMode(false)
-    setEntryKind(transaction.kind)
-    setEntryTitle(transaction.title)
-    setEntryAmount(String(transaction.amount.minorUnits / (10 ** getCurrencyFractionDigits(transaction.amount.currency))).replace('.', ','))
-    setEntryAccount(transaction.accountId)
-    setEntryDestination(transaction.destinationAccountId ?? '')
-    setEntryCategory(transaction.splits?.[0]?.categoryId ?? transaction.categoryId ?? '')
-    setEntryTags((transaction.tags??[]).join(', '))
-    setEntrySplitEnabled(Boolean(transaction.splits?.length))
-    setEntrySplitCategory(transaction.splits?.[1]?.categoryId ?? '')
-    setEntrySplitAmount(transaction.splits?.[1] ? String(transaction.splits[1].amountMinorUnits/(10**getCurrencyFractionDigits(transaction.amount.currency))).replace('.',',') : '')
-    setEntryDate(localDateString(new Date(transaction.occurredAt)))
-    setInstallmentEnabled(Boolean(transaction.installmentPlan))
-    if (transaction.installmentPlan) { setInstallmentCount(String(transaction.installmentPlan.count)); setInstallmentFirstDueOn(transaction.installmentPlan.firstDueOn) }
-    setShowTransactionForm(true)
-    setShowAccountForm(false)
-    setTab('transactions')
-    setError('')
-  }
-
 
   async function updateInstallmentStatus(transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') {
     if (!transaction.installmentPlan) return
