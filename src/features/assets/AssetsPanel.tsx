@@ -3,7 +3,7 @@ import { Archive, Coins, Plus, RefreshCw, Wallet } from 'lucide-react'
 import type { AssetHolding, AssetValuation, AssetKind } from '../../domain/asset'
 import { calculateAssetValuationValue, calculateAssetValue, parseAssetQuantity, ASSET_QUANTITY_SCALE } from '../../domain/asset'
 import { formatMoney, parseMoneyInput, type CurrencyCode, type Money } from '../../domain/money'
-import { supportedMarketCode, type MarketPrice } from '../../infrastructure/market-price-provider'
+import { supportedMarketCode, type MarketPrice, type CryptoMarketInstrument, type MarketHistoryPoint } from '../../infrastructure/market-price-provider'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
 
@@ -15,6 +15,8 @@ interface Props {
   onArchive: (id: string) => Promise<void>
   onRefreshPrices: () => Promise<number>
   onFetchMarketPrice: (instrumentCode: string) => Promise<MarketPrice | null>
+  onSearchCrypto: (query: string) => Promise<CryptoMarketInstrument[]>
+  onFetchCryptoHistory: (instrumentId: string) => Promise<MarketHistoryPoint[]>
 }
 
 const goldPresets = [
@@ -62,7 +64,7 @@ function unitFor(kind: AssetKind, presetCode: string, instrumentCode = '') {
   return 'adet'
 }
 
-export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive, onRefreshPrices, onFetchMarketPrice }: Props) {
+export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, onArchive, onRefreshPrices, onFetchMarketPrice, onSearchCrypto, onFetchCryptoHistory }: Props) {
   const [showCreate, setShowCreate] = useState(false)
   const [kind, setKind] = useState<AssetKind>('equity')
   const [preset, setPreset] = useState(goldPresets[0].code)
@@ -72,6 +74,11 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
   const [unitPriceInput, setUnitPriceInput] = useState('')
   const [priceSource, setPriceSource] = useState('')
   const [fetchingEntryPrice, setFetchingEntryPrice] = useState(false)
+  const [cryptoQuery, setCryptoQuery] = useState('')
+  const [cryptoResults, setCryptoResults] = useState<CryptoMarketInstrument[]>([])
+  const [selectedCrypto, setSelectedCrypto] = useState<CryptoMarketInstrument | null>(null)
+  const [cryptoHistory, setCryptoHistory] = useState<MarketHistoryPoint[]>([])
+  const [cryptoSearching, setCryptoSearching] = useState(false)
   const [currency, setCurrency] = useState<CurrencyCode>('TRY')
   const [effectiveAt, setEffectiveAt] = useState(localDateTimeString())
   const [source, setSource] = useState('')
@@ -113,10 +120,23 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     void refreshPrices()
   }, [])
 
+  useEffect(() => {
+    if (kind !== 'crypto' || cryptoQuery.trim().length < 2) { setCryptoResults([]); return }
+    let cancelled = false
+    const timer = window.setTimeout(async () => { setCryptoSearching(true); try { const results = await onSearchCrypto(cryptoQuery); if (!cancelled) setCryptoResults(results) } catch (error) { if (!cancelled) setMessage(error instanceof Error ? error.message : 'Kripto araması yapılamadı.') } finally { if (!cancelled) setCryptoSearching(false) } }, 350)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [cryptoQuery, kind, onSearchCrypto])
+  const chooseCrypto = async (coin: CryptoMarketInstrument) => {
+    setSelectedCrypto(coin); setName(coin.name); setCode('CG:' + coin.id); setCurrency('USD')
+    setUnitPriceInput(new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 10 }).format(coin.currentPriceUsd))
+    setPriceSource('CoinGecko · USD'); setSource('CoinGecko · USD'); setEffectiveAt(localDateTimeValue(new Date().toISOString())); setCryptoResults([]); setCryptoQuery(coin.name)
+    try { setCryptoHistory(await onFetchCryptoHistory(coin.id)) } catch { setCryptoHistory([]) }
+  }
   const applyKind = (next: AssetKind) => {
     setKind(next)
     setName('')
     setCode('')
+    setSelectedCrypto(null); setCryptoQuery(''); setCryptoHistory([]); setCryptoResults([])
     setUnitPriceInput(''); setPriceSource(''); setSource('')
     if (next === 'gold') {
       const presetItem = goldPresets.find(item => item.code === preset) ?? goldPresets[0]
@@ -148,6 +168,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setMessage(''); setBusy(true)
+    if (kind === 'crypto' && !selectedCrypto) { setBusy(false); setMessage('Önce piyasa listesinden bir kripto varlık seç.'); return }
     try {
       const selectedGold = goldPresets.find(item => item.code === preset)
       const holdingMeta = newRecordMetadata()
@@ -200,10 +221,10 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     {showCreate && <form className="entry-form" onSubmit={event => void create(event)}>
       <div className="form-heading"><div><h3>Yeni varlık ekle</h3><p>Miktarı ve birim fiyatı gir. Toplam portföy değeri otomatik hesaplanır; desteklenen varlıklarda piyasa fiyatını tek dokunuşla alabilirsin.</p></div></div>
       <label>Ne tür bir varlık?<select value={kind} onChange={event => applyKind(event.target.value as AssetKind)}><option value="equity">Hisse senedi</option><option value="fund">Fon</option><option value="crypto">Kripto varlık</option><option value="gold">Altın</option><option value="other">Diğer</option></select></label>
-      {kind === 'gold' ? <label>Altın türü<select value={preset} onChange={event => applyGoldPreset(event.target.value)}>{goldPresets.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label> : <div className="form-row"><label>Varlık adı<input value={name} onChange={event => setName(event.target.value)} placeholder={kind === 'equity' ? 'Örn. Türk Hava Yolları' : kind === 'fund' ? 'Örn. yatırım fonunun adı' : kind === 'crypto' ? 'Örn. Bitcoin' : 'Varlığın adı'} required maxLength={100}/></label><label>Kod (isteğe bağlı)<input value={code} onChange={event => setCode(event.target.value)} placeholder={kind === "other" ? "Örn. XAG:GRAM (gümüş)" : "Örn. THYAO, TTE, BTC"} maxLength={80}/></label></div>}
+      {kind === 'gold' ? <label>Altın türü<select value={preset} onChange={event => applyGoldPreset(event.target.value)}>{goldPresets.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label> : kind === 'crypto' ? <div className="crypto-market-picker"><label>Kripto para ara<input value={cryptoQuery} onChange={event => { setCryptoQuery(event.target.value); setSelectedCrypto(null); setCode(''); setUnitPriceInput('') }} placeholder="Bitcoin, Ethereum, Solana…" autoComplete="off" required/></label>{cryptoSearching && <small>Piyasa aranıyor…</small>}{cryptoResults.length > 0 && <div className="crypto-market-results">{cryptoResults.map(coin => <button type="button" key={coin.id} className="crypto-market-result" onClick={() => void chooseCrypto(coin)}>{coin.image && <img src={coin.image} alt=""/>}<span><b>{coin.name}</b><small>{coin.symbol} · {coin.id}</small></span><strong>{new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:8}).format(coin.currentPriceUsd)}</strong></button>)}</div>}{selectedCrypto && <div className="crypto-selected"><b>{selectedCrypto.name} ({selectedCrypto.symbol})</b><span>24 saat: {selectedCrypto.change24hPercent === null ? '—' : (selectedCrypto.change24hPercent > 0 ? '+' : '') + selectedCrypto.change24hPercent.toFixed(2) + '%'}</span>{cryptoHistory.length > 1 && <div className="crypto-sparkline"><svg viewBox="0 0 320 88" role="img" aria-label="Son 7 günlük USD fiyat grafiği" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" strokeWidth="2.5" points={cryptoHistory.map((point,index) => { const min=Math.min(...cryptoHistory.map(p=>p.price)), max=Math.max(...cryptoHistory.map(p=>p.price)), x=index/(cryptoHistory.length-1)*316+2, y=82-(max===min?0.5:(point.price-min)/(max-min))*76; return x.toFixed(1)+','+y.toFixed(1) }).join(' ')}/></svg><small>Son 7 gün · USD</small></div>}</div>}</div> : <div className="form-row"><label>Varlık adı<input value={name} onChange={event => setName(event.target.value)} placeholder={kind === 'equity' ? 'Örn. Türk Hava Yolları' : kind === 'fund' ? 'Örn. yatırım fonunun adı' : 'Varlığın adı'} required maxLength={100}/></label><label>Kod (isteğe bağlı)<input value={code} onChange={event => setCode(event.target.value)} placeholder={kind === "other" ? "Örn. XAG:GRAM (gümüş)" : "Örn. THYAO, TTE"} maxLength={80}/></label></div>}
       <div className="form-row"><label>Miktar<input inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} placeholder="Örn. 10 veya 0,5" required/><small>{kind === 'gold' ? (unitFor(kind,preset) === 'gram' ? 'Gram cinsinden miktar' : 'Adet olarak miktar') : kind === 'crypto' ? 'Coin miktarı' : kind === 'equity' || kind === 'fund' ? 'Pay/adet miktarı' : 'Sahip olduğun miktar'}</small></label><label>Birim fiyat<input inputMode="decimal" value={unitPriceInput} onChange={event => { setUnitPriceInput(event.target.value); setPriceSource(''); setSource('') }} placeholder="Örn. 2.500,00" required/></label></div>
-      <div className="form-row"><div><button type="button" className="secondary-button" onClick={() => void fetchEntryPrice(kind === 'gold' ? preset : code.trim() || name.trim(), 'create')} disabled={fetchingEntryPrice}>{fetchingEntryPrice ? 'Fiyat alınıyor…' : 'Güncel birim fiyatı getir'}</button><small>BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş desteklenir.</small></div><div className="budget-note"><b>Hesaplanan toplam</b><strong>{createTotalPreview ? formatMoney(createTotalPreview) : '—'}</strong><small>Miktar × birim fiyat</small></div></div>
-      <div className="form-row"><label>Değer hangi para biriminde?<select value={currency} onChange={event => setCurrency(event.target.value)}><option value="TRY">Türk lirası (₺)</option><option value="USD">ABD doları ($)</option><option value="EUR">Euro (€)</option></select></label><label>Bu değer hangi tarihe ait?<input type="datetime-local" value={effectiveAt} onChange={event => setEffectiveAt(event.target.value)} required/></label></div>
+      <div className="form-row">{kind !== 'crypto' && <div><button type="button" className="secondary-button" onClick={() => void fetchEntryPrice(kind === 'gold' ? preset : code.trim() || name.trim(), 'create')} disabled={fetchingEntryPrice}>{fetchingEntryPrice ? 'Fiyat alınıyor…' : 'Piyasa fiyatını yenile'}</button><small>Desteklenen piyasa enstrümanlarında fiyat otomatik alınır.</small></div>}<div className="budget-note"><b>Hesaplanan toplam</b><strong>{createTotalPreview ? formatMoney(createTotalPreview) : '—'}</strong><small>Miktar × birim fiyat</small></div></div>
+      <div className="form-row">{kind !== 'crypto' && <label>Değer hangi para biriminde?<select value={currency} onChange={event => setCurrency(event.target.value)}><option value="TRY">Türk lirası (₺)</option><option value="USD">ABD doları ($)</option><option value="EUR">Euro (€)</option></select></label>}<label>Bu değer hangi tarihe ait?<input type="datetime-local" value={effectiveAt} onChange={event => setEffectiveAt(event.target.value)} required/></label></div>
       <details><summary>İsteğe bağlı ayrıntılar</summary><label>Değer kaynağı<input value={source} onChange={event => setSource(event.target.value)} maxLength={100} placeholder="Örn. banka uygulaması, borsa, kuyumcu"/></label><label>Not<input value={note} onChange={event => setNote(event.target.value)} maxLength={500} placeholder="İsteğe bağlı"/></label></details>
       <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowCreate(false)}>Vazgeç</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Varlığı ekle'}</button></div>
     </form>}
@@ -231,6 +252,6 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
           </form>}
         </article>
       })}</div>}
-    <p className="budget-note">Otomatik fiyatlar şu an BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş için kullanılabilir. Hisse, fon, ziynet altını ve diğer varlıklar manuel değerlenir. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Bu bölüm yatırım hesabı değildir; aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
+    <p className="budget-note">Kripto varlıklar CoinGecko kataloğundan seçilir ve USD fiyatıyla izlenir; 24 saatlik değişim ve 7 günlük grafik gösterilir. Altın, gümüş, hisse, fon ve ziynet altını için fiyat kapsamı ayrı sağlayıcı doğrulamasına bağlıdır. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Bu bölüm yatırım hesabı değildir; aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
   </div>
 }
