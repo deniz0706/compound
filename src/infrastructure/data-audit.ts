@@ -4,7 +4,7 @@ import { validateTransaction, type FinancialTransaction } from '../domain/transa
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, type FinancialCategory } from '../domain/category'
 import { validateObligation, type FinancialObligation } from '../domain/obligation'
-import { validateDebt, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
+import { validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
@@ -119,6 +119,9 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
 
   const debtAllocations = new Map<string, number>()
   for (const item of active<FinancialDebt>('debts')) {
+    const origin = transactions.find(transaction => transaction.id === item.originTransactionId)
+    try { if (!origin) throw new TypeError('missing'); validateDebtOriginationTransaction(item, origin) }
+    catch { add('error', 'invalid-debt-origination-link', 'debts', item.id, 'Borç başlangıç hareketi anapara, yön ve para birimiyle eşleşmiyor.') }
     for (const repayment of item.repayments) {
       const ledger = transactions.find(transaction => transaction.id === repayment.transactionId)
       try {
