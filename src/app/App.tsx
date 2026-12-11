@@ -335,7 +335,6 @@ function App() {
     setObligationTitle, setObligationAmount, setObligationAccount, setShowObligationForm, setError,
     persistObligation: item => obligationRepo.save(item),
     deleteObligationRecord: id => obligationRepo.softDelete(id),
-    persistTransaction: item => transactionRepo.save(item),
     reconcilePayment: id => installmentReconciliationRepo.reconcilePayment(id),
     unreconcilePayment: id => installmentReconciliationRepo.unreconcilePayment(id),
     reload
