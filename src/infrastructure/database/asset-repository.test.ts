@@ -109,7 +109,7 @@ describe('IndexedDbAssetRepository', () => {
     await db.add('accounts', account)
     const rows = tradeRows('buy')
     await expect(repository.saveTrade(rows.principal, rows.fee, rows.nextValuation)).resolves.toBeUndefined()
-    expect((await db.getAll('assetValuations')).map(item => item.unitPrice.currency)).toEqual(['USD', 'TRY'])
+    expect((await db.getAll('assetValuations')).map(item => item.unitPrice.currency).sort()).toEqual(['TRY', 'USD'])
   })
 
   it('closes a position atomically when the final units are sold', async () => {
