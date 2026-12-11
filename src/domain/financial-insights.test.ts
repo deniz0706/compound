@@ -75,7 +75,7 @@ describe('buildFinancialInsights', () => {
     })
     expect(insights).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'missing-asset-valuations', action: expect.stringContaining('Altın & Varlıklar') }),
-      expect.objectContaining({ id: 'stale-asset-valuations', action: expect.stringContaining('değerleme') })
+      expect.objectContaining({ id: 'stale-asset-valuations', action: expect.stringContaining('snapshotını') })
     ]))
   })
 
