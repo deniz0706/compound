@@ -86,7 +86,7 @@ jobs:
           PY
       - name: Install dependencies and verify
         run: |
-          npm ci
+          npm install
           npm run typecheck
           npm test
       - name: Commit imported implementation
