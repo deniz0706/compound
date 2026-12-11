@@ -102,7 +102,7 @@
 - [x] Persist holdings and valuations offline in IndexedDB v15; include them in backup v7, data audit, and sync outbox contracts.
 - [x] Simplify the portfolio UI around asset type, owned quantity, and total current value; derive unit price internally and show gold-specific presets only for gold.
 - [ ] Link asset purchases and sales to ledger transfers so acquisition/disposal accounting is automatic and cannot double-count cash or investment accounts. Current manual holdings are standalone valuations; do not also include the same value in account balances.
-- [x] Add first automatic market-price adapters and one-tap refresh for BTC/ETH/SOL (CoinGecko TRY quotes), 24k gram gold and gram silver (XAU/XAG spot in TRY); persist each provider observation as a dated valuation while retaining manual valuations.
+- [x] Add first automatic market-price adapters and refresh for BTC/ETH/SOL (CoinGecko TRY quotes), 24k gram gold (XAUS TRY/gram), and gram silver (XAUS USD/oz converted with the response FX rate to TRY/gram; reject stale FX); persist each provider observation as a dated valuation while retaining manual valuations.
 - [ ] Expand automatic coverage to BIST equities and investment funds only after selecting a licensed/reliable provider; add automatic feeds for 22k/coin retail gold separately from spot pricing.
 - [ ] Add scheduled/background refresh with explicit freshness status and retry; current first release refreshes on user action.
 
