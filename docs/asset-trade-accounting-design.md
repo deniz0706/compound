@@ -12,6 +12,30 @@ The same economic value must appear exactly once on each side of net worth:
 - After a sale: the holding decreases and cash increases.
 - Net worth is the sum of account balances plus asset values (and existing liabilities), not cash plus a second copy of invested capital.
 
+## Existing-code integration inventory
+
+The first implementation gate has been completed against the current source tree. This inventory is the baseline for the trade integration; it is not a claim that trade support exists.
+
+### Recognized income and expense
+
+- `src/domain/transaction.ts` centralizes `getRecognizedTransactionAmountMinorUnits`. It currently excludes debt origination principal and recognizes debt repayment interest/fees. Asset-trade principal/fee roles must extend this contract without changing legacy transactions.
+- `src/features/dashboard/useDashboardMetrics.ts` uses the recognized-amount helper for realized monthly income/expense, but also passes the complete transaction set to account balance and net-worth calculations. Trade principal must continue affecting cash balances while being excluded from realized totals.
+- `src/features/statistics/StatisticsPanel.tsx` uses the helper for totals and ranked transactions. Its category-split path allocates split amounts directly; asset-trade rows must be prohibited from carrying category splits, and the recognized helper must remain the source of truth.
+- `src/domain/budget.ts` uses recognized amounts for category spending. Trade principal must not have an ordinary expense category; fee rows must be recognized and budgetable as expenses.
+- Cash-flow forecasting and account balance/net-worth calculations are separate consumers and must be explicitly audited during implementation; do not assume the recognized-amount helper controls balance-sheet movements.
+
+### Mutation and persistence paths
+
+- `src/infrastructure/database/transaction-repository.ts` has generic `save`, `saveMany`, `importBatch`, `undoImportBatch`, and `softDelete` paths. Trade-linked rows must be rejected by generic mutation paths, including bulk import and undo, and protected as a linked pair.
+- `src/infrastructure/database/asset-repository.ts` currently persists holdings and valuation snapshots independently. The new trade repository operation must coordinate account, transaction, holding, valuation, and outbox stores in one IndexedDB read-write transaction rather than chaining these existing methods.
+- `src/infrastructure/backup.ts` validates transaction, holding, valuation, and sync-outbox records separately. Trade cross-links and paired-row invariants need whole-backup validation and backward-compatible additive fields.
+- `src/infrastructure/data-audit.ts` currently validates debt links and orphan asset valuations, but has no trade-link audit. Add duplicate trade ID, missing principal/fee counterpart, mismatched direction/currency/account/amount, and quantity-history checks.
+- `src/infrastructure/sync/indexeddb-sync-outbox.ts` creates per-record outbox entries. The atomic trade operation must enqueue every linked record in the same transaction; Supabase record allowlists/RPC and conflict validation also need corresponding schema changes.
+
+### Implementation consequence
+
+The existing ledger stores only `income`, `expense`, and `transfer` kinds. The first implementation must therefore use explicit asset-trade metadata on the principal row and a separate ordinary expense row for a non-zero fee, both sharing one stable trade ID and explicit roles. Generic transaction APIs must not be allowed to mutate either row independently. Account balance calculations continue to consume the principal row; recognized income/expense calculations exclude it and include the fee row.
+
 ## Accounting decision
 
 Represent a purchase or sale as a dedicated **asset trade** operation that atomically writes a principal ledger movement, an optional fee expense movement, and one holding quantity snapshot. Both ledger rows share a stable trade ID and are protected as one linked operation. The principal row changes cash but is excluded from realized income/expense, category spending, budgets, and savings-rate calculations. Fees are a separate ordinary expense row, so a sale's fee remains an expense even though its principal is a cash inflow. Any realized gain/loss is not inferred from market valuation and must be modelled explicitly in a later accounting decision.
