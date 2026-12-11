@@ -97,7 +97,12 @@ export function validateDebtRepaymentTransaction(
   const expectedKind = debt.direction === 'payable' ? 'expense' : 'income'
   if (transaction.deleted_at !== null || transaction.kind !== expectedKind ||
       transaction.amount.currency !== debt.principal.currency ||
-      transaction.amount.minorUnits < repayment.amount.minorUnits) {
+      transaction.amount.minorUnits !== repayment.amount.minorUnits ||
+      transaction.debtAllocation?.debtId !== debt.id ||
+      transaction.debtAllocation?.direction !== debt.direction ||
+      transaction.debtAllocation?.principalMinorUnits !== repayment.principalMinorUnits ||
+      transaction.debtAllocation?.interestMinorUnits !== repayment.interestMinorUnits ||
+      transaction.debtAllocation?.feeMinorUnits !== repayment.feeMinorUnits) {
     throw new TypeError('Borç geri ödemesi doğru yönde, etkin ve yeterli tutarda bir defter işlemine bağlanmalı.')
   }
 }
