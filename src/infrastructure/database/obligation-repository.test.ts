@@ -29,6 +29,7 @@ describe('IndexedDbObligationRepository', () => {
     await repository.save(obligation)
     await repository.save({ ...obligation, id: 'obligation-2', title: 'Elektrik', dueOn: '2026-12-10' })
     expect((await repository.findActive()).map(item => item.title)).toEqual(['Elektrik', 'Kira'])
+    expect(await (await getDatabase()).get('obligations', 'obligation-1')).toMatchObject({ origin: { kind: 'manual' }, sourceKey: 'manual:obligation-1' })
     const db = await getDatabase()
     expect(await db.getAll('syncOutbox')).toHaveLength(2)
   })
@@ -55,4 +56,15 @@ describe('IndexedDbObligationRepository', () => {
     const db = await getDatabase()
     expect(await db.getAll('syncOutbox')).toHaveLength(2)
   })
+
+  it('rejects two commitment records for the same source occurrence', async () => {
+    const repository = new IndexedDbObligationRepository()
+    const origin = { kind: 'recurring' as const, templateId: 'rent-template', dueOn: '2026-12-15' }
+    await repository.save({ ...obligation, origin })
+    await expect(repository.save({ ...obligation, id: 'duplicate-occurrence', origin })).rejects.toBeDefined()
+    const db = await getDatabase()
+    expect(await db.getAll('obligations')).toHaveLength(1)
+    expect(await db.getAll('syncOutbox')).toHaveLength(1)
+  })
+
 })
