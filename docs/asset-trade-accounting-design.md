@@ -14,7 +14,7 @@ The same economic value must appear exactly once on each side of net worth:
 
 ## Accounting decision
 
-Represent a purchase or sale as a dedicated **asset trade** linked to one normal account movement and one holding quantity snapshot. The account movement changes cash; its asset-trade classification excludes the trade principal from realized income/expense, category spending, budgets, and savings-rate calculations. Fees are recognized as expenses; any realized gain/loss is not inferred from market valuation and must be modelled explicitly in a later accounting decision.
+Represent a purchase or sale as a dedicated **asset trade** operation that atomically writes a principal ledger movement, an optional fee expense movement, and one holding quantity snapshot. Both ledger rows share a stable trade ID and are protected as one linked operation. The principal row changes cash but is excluded from realized income/expense, category spending, budgets, and savings-rate calculations. Fees are a separate ordinary expense row, so a sale's fee remains an expense even though its principal is a cash inflow. Any realized gain/loss is not inferred from market valuation and must be modelled explicitly in a later accounting decision.
 
 Do not model an asset trade as a transfer to a second ordinary cash account: the holding itself is already the asset-side balance-sheet item. Do not add a notional investment account balance on top of the holding value.
 
@@ -22,6 +22,7 @@ Do not model an asset trade as a transfer to a second ordinary cash account: the
 
 - Validate an active non-credit cash/bank/FX account whose currency matches the settlement amount.
 - Store the executed quantity, execution unit price, gross consideration, fees, and settlement amount.
+- Write a principal expense movement for gross consideration and, when non-zero, a separate fee expense movement.
 - Decrease account cash by gross consideration plus fees.
 - Increase the holding quantity by the executed quantity.
 - Write a dated valuation snapshot with the post-trade total quantity and execution price/source. A later market quote may replace the valuation price without changing trade history.
@@ -30,13 +31,14 @@ Do not model an asset trade as a transfer to a second ordinary cash account: the
 
 - Validate that the holding has sufficient available quantity at the sale timestamp, accounting for earlier trades.
 - Store executed quantity, execution unit price, gross proceeds, fees, and net settlement amount.
+- Write a principal income movement for gross proceeds and, when non-zero, a separate fee expense movement.
 - Increase account cash by gross proceeds less fees.
 - Decrease the holding quantity by the executed quantity. A fully sold holding remains in history and is not physically deleted; its current quantity becomes zero, represented by a dedicated zero-quantity position/closed state rather than an invalid zero-quantity valuation.
 - Keep trade principal out of income analytics; fees remain recognized expenses.
 
 ### Atomic persistence and integrity
 
-One IndexedDB read-write transaction must cover accounts, transactions, holdings, valuations, and sync outbox. A trade must either persist all linked records or none. Use stable IDs and explicit transaction-to-trade linkage so retries cannot duplicate cash movements.
+One IndexedDB read-write transaction must cover accounts, transactions, holdings, valuations, and sync outbox. A trade must either persist all linked records or none. Use a stable trade ID on the principal and fee rows plus explicit role metadata (`principal` / `fee`) so retries cannot duplicate cash movements. Generic transaction operations must treat either row as protected.
 
 Generic transaction edit/delete, bulk import, and statement undo must not orphan or mutate an asset trade. Corrections should use a dedicated reverse/cancel trade operation that writes compensating records and preserves the audit trail. A trade's account, currency, amount, direction, holding, quantity, and timestamp must be validated together.
 
@@ -50,7 +52,7 @@ Generic transaction edit/delete, bulk import, and statement undo must not orphan
 ## Implementation gates
 
 1. Inventory every calculation and mutation path that currently consumes raw transaction amounts, including dashboards, statistics, budgets, debt logic, recurring flows, imports, undo, backup/audit, sync, and account archive.
-2. Add domain types and invariant tests before exposing trade controls.
+2. Add domain types and invariant tests for principal/fee pairing before exposing trade controls.
 3. Add atomic repository methods and rollback/idempotency tests.
 4. Update all recognized-income/expense calculations and historical net-worth logic.
 5. Extend backup, audit, sync schema/RPC, and conflict handling in the same release.
