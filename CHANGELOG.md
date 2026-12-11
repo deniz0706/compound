@@ -40,7 +40,7 @@
 - [ ] Portfolio-wide totals in both USD and TRY with dated FX conversion remain open; individual native USD prices are now stored and displayed.
 - [ ] Daily refresh cadence, market-data caching/deduplication, stale-state display, and provider key/security review remain open.
 - [ ] CoinGecko free Demo usage may require a Demo API key for stable access; never embed a private key in the app bundle. A secure proxy/configuration decision is still required before production-scale usage.
-- Verification pending GitHub Actions. No Android/PWA device interaction test has been performed for this checkpoint.
+- Verification pending GitHub Actions. FX conversion uses the newest applicable saved rate; no live FX feed is introduced by this UI change. No Android/PWA device interaction test has been performed for this checkpoint.
 
 
 
