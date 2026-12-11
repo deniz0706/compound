@@ -164,7 +164,7 @@ describe('compound backup', () => {
     const fallback = validated.data.categories.find(row => (row as { name: string }).name === 'Eski etiket') as { id: string }
     expect((validated.data.transactions[1] as { categoryId: string }).categoryId).toBe(fallback.id)
     expect(validated.data.categories.some(row => (row as { name: string; isSystem: boolean }).name === 'Market' && (row as { isSystem: boolean }).isSystem)).toBe(true)
-    expect(validated.formatVersion).toBe(5)
+    expect(validated.formatVersion).toBe(6)
   })
 
   it('rejects malformed and unsupported backups before writing', async () => {
