@@ -5,18 +5,14 @@ import type { FinancialObligation } from '../../domain/obligation'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { CurrencyCode } from '../../domain/money'
 import { createMoney, formatMoney } from '../../domain/money'
-import { forecastRecurringOccurrences } from '../../domain/recurring-transaction'
 import type { SubscriptionSuggestion } from '../../domain/subscription-detection'
 import { AccountMaintenancePanel } from '../accounts/AccountMaintenancePanel'
 import { localDateString } from '../../domain/date'
-
-type ForecastRows = ReturnType<typeof forecastRecurringOccurrences>
 
 interface ObligationsPanelProps {
   accounts: FinancialAccount[]
   transactions: FinancialTransaction[]
   obligations: FinancialObligation[]
-  forecastRows: ForecastRows
   showForm: boolean
   title: string
   amount: string
@@ -31,7 +27,6 @@ interface ObligationsPanelProps {
   onCurrencyChange: (value: CurrencyCode) => void
   onDueOnChange: (value: string) => void
   onAccountChange: (value: string) => void
-  onUpdateInstallment: (transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') => void
   onReconcileInstallmentPayment: (transaction: FinancialTransaction) => Promise<{ allocatedMinorUnits: number; installmentCount: number }>
   onUnreconcileInstallmentPayment: (transaction: FinancialTransaction) => Promise<number>
   onUpdateObligation: (item: FinancialObligation, status: FinancialObligation['status']) => void
@@ -43,9 +38,9 @@ interface ObligationsPanelProps {
 
 export function ObligationsPanel(props: ObligationsPanelProps) {
   const {
-    accounts, transactions, obligations, forecastRows, showForm, title, amount, currency, dueOn, accountId,
+    accounts, transactions, obligations, showForm, title, amount, currency, dueOn, accountId,
     onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
-    onUpdateInstallment, onReconcileInstallmentPayment, onUnreconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
+    onReconcileInstallmentPayment, onUnreconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
   const matchedInstallmentPayments = useMemo(() => {
     const ids = new Set(transactions.flatMap(item => item.installmentPlan?.installments ?? []).flatMap(part => part.payments ?? []).map(payment => payment.transactionId))
