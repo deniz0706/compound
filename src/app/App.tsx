@@ -66,21 +66,15 @@ import { IncomeAllocationPrompt } from '../features/allocation/IncomeAllocationP
 
 type Tab = 'overview' | 'transactions' | 'statistics' | 'accounts' | 'exchange' | 'budgets' | 'obligations' | 'debts' | 'assets' | 'recurring' | 'allocation' | 'goals' | 'growth' | 'settings'
 type EntryKind = TransactionKind
+type NavSection = { id: string; label: string; icon: typeof LayoutDashboard; defaultTab: Tab; routes: Tab[] }
 
-const nav: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
-  { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight },
-  { id: 'statistics', label: 'İstatistikler', icon: PieChart },
-  { id: 'accounts', label: 'Hesaplar', icon: Wallet },
-  { id: 'exchange', label: 'Döviz & Kurlar', icon: Coins },
-  { id: 'budgets', label: 'Bütçe', icon: CreditCard },
-  { id: 'obligations', label: 'Ödemeler', icon: CreditCard },
-  { id: 'debts', label: 'Borçlar & Alacaklar', icon: Landmark },
-  { id: 'assets', label: 'Varlıklar', icon: Gem },
-  { id: 'recurring', label: 'Tekrarlayanlar', icon: Repeat },
-  { id: 'allocation', label: 'Para dağılımı', icon: Percent },
-  { id: 'goals', label: 'Sermaye hedefleri', icon: Target },
-  { id: 'growth', label: 'Büyüme simülatörü', icon: TrendingUp }
+const nav: NavSection[] = [
+  { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard, defaultTab: 'overview', routes: ['overview'] },
+  { id: 'transactions', label: 'İşlemler', icon: ArrowLeftRight, defaultTab: 'transactions', routes: ['transactions'] },
+  { id: 'wallet', label: 'Cüzdan & Varlıklar', icon: Wallet, defaultTab: 'accounts', routes: ['accounts', 'assets', 'exchange'] },
+  { id: 'planning', label: 'Planlama', icon: Target, defaultTab: 'budgets', routes: ['budgets', 'allocation', 'goals', 'growth'] },
+  { id: 'payments', label: 'Ödemeler', icon: CreditCard, defaultTab: 'obligations', routes: ['obligations', 'debts', 'recurring'] },
+  { id: 'statistics', label: 'Analiz', icon: PieChart, defaultTab: 'statistics', routes: ['statistics'] }
 ]
 
 
@@ -100,6 +94,8 @@ const installmentReconciliationRepo = new IndexedDbInstallmentReconciliationRepo
 function App() {
   const { categories: customCategories, reloadCategories, saveCategory: persistCategory, archiveCategory: archiveCategoryRecord, mergeCategories } = useCategories()
   const [tab, setTab] = useState<Tab>('overview')
+  const activeNavSection = nav.find(item => item.routes.includes(tab))
+  const activeRoutes = activeNavSection?.routes ?? [tab]
   const [selectedDashboardAccountId, setSelectedDashboardAccountId] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [growthInitial, setGrowthInitial] = useState('100.000')
@@ -984,7 +980,7 @@ function App() {
         <nav className="side-nav">
           {nav.map(item => {
             const Icon = item.icon
-            return <button key={item.id} title={item.label} aria-label={item.label} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.id); setError(''); setMobileMenuOpen(false) }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
+            return <button key={item.id} title={item.label} aria-label={item.label} className={item.routes.includes(tab) ? 'nav-item active' : 'nav-item'} onClick={() => { setTab(item.defaultTab); setError(''); setMobileMenuOpen(false) }}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span></button>
           })}
         </nav>
         <div className="sidebar-bottom">
@@ -996,20 +992,20 @@ function App() {
       <section className="main-panel">
         <header className="topbar">
           <button className="mobile-menu-toggle" aria-label="Menüyü aç" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}><Menu size={21} /></button><div className="mobile-brand"><span className="brand-mark">C</span> COMPOUND</div>
-          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</b></div>
+          <div className="breadcrumb">Finansal kontrol <ChevronRight size={14} /><b>{tab === 'settings' ? 'Ayarlar' : activeNavSection?.label}</b></div>
           <div className="top-actions"><button className="icon-button" aria-label="Yardım"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Bildirimler"><Bell size={18} /></button><span className="avatar">L</span></div>
         </header>
 
         <div className="content">
           <div className="page-heading">
-            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : tab === 'settings' ? 'Ayarlar' : nav.find(item => item.id === tab)?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
+            <div><p className="eyebrow">{today}</p><h1>{tab === 'overview' ? 'Finansal genel bakış' : tab === 'settings' ? 'Ayarlar' : activeNavSection?.label}</h1><p className="subheading">Paranın kontrolü sende. Büyük resim her zaman net.</p></div>
             {tab === 'overview' && <button className="primary-button" onClick={openNewTransaction}><Plus size={17} /> Yeni işlem</button>}
           </div>
 
           {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={15} /></button></div>}
           {loading ? <div className="panel-card loading-panel">Yerel finans verileri yükleniyor…</div> : null}
 
-          {tab === 'overview' && !loading && <OverviewPanel
+          {activeRoutes.includes('overview') && !loading && <OverviewPanel
             metrics={{consolidatedNetWorth, netWorth, totalCardDebt, tryPosition, spendablePositions, monthPrefix, monthTransactions, monthIncome, monthExpense, monthSavingsRate, netWorthHistory, forecastRows, forecastTotals, cashflowForecast, nextIncome, dailySpendable}}
             accounts={accounts}
             transactions={transactions}
@@ -1028,7 +1024,7 @@ function App() {
             onEditTransaction={editTransaction}
           />}
  
-          {tab === 'exchange' && !loading && <ExchangeRatesPanel
+          {activeRoutes.includes('exchange') && !loading && <ExchangeRatesPanel
             exchangeRates={exchangeRates}
             baseCurrency={rateBaseCurrency}
             setBaseCurrency={setRateBaseCurrency}
@@ -1047,7 +1043,7 @@ function App() {
             onDelete={id => void deleteExchangeRate(id)}
           />}
 
-          {tab === 'accounts' && !loading && <AccountsPanel
+          {activeRoutes.includes('accounts') && !loading && <AccountsPanel
             accounts={accounts}
             transactions={transactions}
             showAccountForm={showAccountForm}
@@ -1076,7 +1072,7 @@ function App() {
             onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
           />}
 
-          {tab === 'transactions' && !loading && <>
+          {activeRoutes.includes('transactions') && !loading && <>
             <div className="section-heading section-heading-top"><div><h2>İşlem geçmişi</h2><p>Gelir ve giderlerini kaydet, nakit akışını izle.</p></div><button className="primary-button" onClick={openNewTransaction}><Plus size={16} /> İşlem ekle</button></div>
             <TransactionEntrySheet
               accounts={accounts}
@@ -1233,9 +1229,9 @@ function App() {
           </>}
 
 
-          {tab === 'statistics' && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
+          {activeRoutes.includes('statistics') && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
 
-          {tab === 'recurring' && !loading && <RecurringTransactionsPanel
+          {activeRoutes.includes('recurring') && !loading && <RecurringTransactionsPanel
             accounts={accounts}
             categories={customCategories}
             recurringItems={recurringItems}
@@ -1284,7 +1280,7 @@ function App() {
             onDelete={id => void recurring.remove(id)}
           />}
 
-          {tab === 'obligations' && !loading && <ObligationsPanel
+          {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
@@ -1313,7 +1309,7 @@ function App() {
             onUnarchiveAccount={async id => { await accountRepo.unarchive(id); await reload() }}
           />}
 
-          {tab === 'debts' && !loading && <DebtsPanel
+          {activeRoutes.includes('debts') && !loading && <DebtsPanel
             debts={debts}
             accounts={accounts}
             categories={customCategories}
@@ -1327,7 +1323,7 @@ function App() {
             }}
           />}
 
-          {tab === 'assets' && !loading && <AssetsPanel
+          {activeRoutes.includes('assets') && !loading && <AssetsPanel
             holdings={assetHoldings}
             valuations={assetValuations}
             exchangeRates={exchangeRates}
@@ -1378,7 +1374,7 @@ function App() {
             }}
           />}
 
-          {tab === 'budgets' && !loading && <BudgetPanel
+          {activeRoutes.includes('budgets') && !loading && <BudgetPanel
             budgets={budgets}
             transactions={transactions}
             categories={customCategories}
@@ -1409,7 +1405,7 @@ function App() {
             }}
           />}
 
-          {tab === 'allocation' && !loading && <AllocationPanel
+          {activeRoutes.includes('allocation') && !loading && <AllocationPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
@@ -1435,7 +1431,7 @@ function App() {
             onExecuteAllocation={executeAllocation}
           />}
 
-          {tab === 'goals' && !loading && <CapitalGoalsPanel
+          {activeRoutes.includes('goals') && !loading && <CapitalGoalsPanel
             goals={capitalGoals}
             accounts={accounts}
             transactions={transactions}
@@ -1502,7 +1498,7 @@ function App() {
             onApplyBackup={mode => void applyBackup(mode)}
             backupMessage={backupMessage}
           />}
-          {tab === 'growth' && !loading && <GrowthSimulatorPanel
+          {activeRoutes.includes('growth') && !loading && <GrowthSimulatorPanel
             initial={growthInitial}
             setInitial={setGrowthInitial}
             monthly={growthMonthly}
