@@ -103,6 +103,7 @@ function App() {
   const [growthInitial, setGrowthInitial] = useState('100.000')
   const [growthMonthly, setGrowthMonthly] = useState('5.000')
   const [growthRate, setGrowthRate] = useState('10')
+  const [growthInflation, setGrowthInflation] = useState('0')
   const [growthYears, setGrowthYears] = useState('10')
   const [rateSyncing, setRateSyncing] = useState(false)
   const [rateSyncMessage, setRateSyncMessage] = useState('')
