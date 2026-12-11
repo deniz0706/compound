@@ -53,7 +53,8 @@
 - [x] Align the Supabase sync schema and mutation RPC allowlist with every local outbox record type, including debts, asset holdings, asset valuations, and card statements; add pgTAP coverage.
 - [ ] Account sign-in and secure per-user cloud data.
 - [ ] Two-way sync between Android and iPhone, including durable offline queue, retry, deduplication, deletion propagation, and conflict handling.
-- [ ] Visible sync status and useful failure messages.
+- [x] Show the durable local sync queue, detected conflicts, and recorded per-operation errors in Settings; refresh status on focus and periodically.
+- [ ] Show remote connection state, last successful sync, retry controls, and server-side failure details once the authenticated cloud transport is enabled.
 - [x] Export and backup/restore independent of cloud sync.
 - [x] Installable iPhone PWA (GitHub Pages deployment verified; user confirmed it works well on iPhone and tablet).
 - [x] Signed Android APK with stable package ID and release signing key (user confirmed complete).
