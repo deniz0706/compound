@@ -84,7 +84,7 @@
 - [x] Apply recognized debt amounts to dashboard cash-flow metrics, statistics, category breakdowns, and budget consumption.
 - [x] Include outstanding payables and receivables in consolidated net worth and historical net-worth calculations, with date-aware principal balances and FX completeness handling.
 - [x] Add atomic repository operations for debt origination and repayment; prevent generic transaction edits/deletes from bypassing debt linkage integrity.
-- [ ] Add the general debt model to the user-facing workflow: create loans, borrowed money, money lent to others, partial repayments, and settlement history.
+- [x] Add a user-facing debt workflow for borrowed/lent money, loans, principal/interest/fee repayments, account selection, and settlement history.
 - [ ] Add repayment schedules and interest accrual/forecasting; annual interest is currently stored as an assumption only.
 - [ ] Support counterparty, principal, currency, dates, optional interest/fees, payment schedule, partial repayments, and outstanding balance.
 - [ ] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
