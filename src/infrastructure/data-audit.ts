@@ -9,6 +9,7 @@ import { validateAllocationRule, type AllocationRule } from '../domain/allocatio
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
+import { validateAssetHolding, validateAssetValuation, type AssetHolding, type AssetValuation } from '../domain/asset'
 import { BACKUP_STORES, type BackupStoreName } from './backup'
 import { validateCardStatementRecord, type CardStatementRecord } from '../domain/card-statement-record'
 import { localDateString } from '../domain/date'
@@ -61,6 +62,8 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   const goals = rows<CapitalGoal>('capitalGoals')
   const recurring = rows<RecurringTransaction>('recurringTransactions')
   const rates = rows<ExchangeRate>('exchangeRates')
+  const assetHoldings = rows<AssetHolding>('assetHoldings')
+  const assetValuations = rows<AssetValuation>('assetValuations')
   const statements = rows<CardStatementRecord>('cardStatements')
 
   const accountById = new Map(accounts.map(item => [item.id, item]))
@@ -102,6 +105,8 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   validate('capitalGoals', goals, validateCapitalGoal)
   validate('recurringTransactions', recurring, validateRecurringTransaction)
   validate('exchangeRates', rates, validateExchangeRate)
+  validate('assetHoldings', assetHoldings, validateAssetHolding)
+  validate('assetValuations', assetValuations, validateAssetValuation)
   validate('cardStatements', statements, validateCardStatementRecord)
 
   for (const item of active<FinancialTransaction>('transactions')) {
@@ -219,6 +224,11 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
         installmentPaymentAmounts.set(allocation.transactionId, total)
       }
     }
+  }
+
+  const holdingIds = new Set(active<AssetHolding>('assetHoldings').map(item => item.id))
+  for (const valuation of active<AssetValuation>('assetValuations')) {
+    if (!holdingIds.has(valuation.holdingId)) add('error', 'orphan-asset-valuation', 'assetValuations', valuation.id, 'Varlık fiyat kaydı etkin bir varlığa bağlı değil.')
   }
 
   const rateKeys = new Set<string>()
