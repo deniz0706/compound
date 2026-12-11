@@ -1,3 +1,12 @@
+## Asset trade ledger domain contract — 2026-12-11
+
+- Added `assetTradeAllocation` metadata to financial ledger transactions, distinguishing principal and fee rows while retaining a stable trade ID, holding ID, direction, quantity, gross amount, and fee amount.
+- Buy principal is represented as an expense-kind cash movement and sell principal as income-kind; both remain in full account cash movements but are excluded from recognized income/expense. A separate non-zero fee row remains an ordinary recognized expense.
+- Added transaction validation and regression tests for principal exclusion, fee recognition, direction/amount/category rules, prohibited category splits, and import restrictions.
+- Protected generic transaction save, bulk save/import, and soft-delete paths from independently mutating trade-linked rows until an atomic trade repository exists.
+- Updated `docs/asset-trade-accounting-design.md` and split the roadmap into completed domain metadata/per-row validation and still-open cross-row pairing/atomic repository enforcement.
+- Verification: GitHub Actions signed-APK workflow started for commit `0cbe6c8a4257ba37f6a458931b25ed20f9ab72c3`; result was still in progress when recorded. No local test/build command was run.
+
 ## Asset trade integration inventory — 2026-12-11
 
 - Completed the first source-level inventory gate from the asset-trade roadmap: recognized income/expense consumers, account/net-worth consumers, generic transaction mutation paths, asset persistence, backup/restore, data audit, and sync outbox/Supabase integration points.
