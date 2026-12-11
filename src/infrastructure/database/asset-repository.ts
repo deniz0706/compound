@@ -1,10 +1,21 @@
 import type { AssetHolding, AssetValuation } from '../../domain/asset'
+import type { FinancialAccount } from '../../domain/account'
 import { calculateAssetValue, validateAssetHolding, validateAssetValuation } from '../../domain/asset'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { validateAssetTradeLedgerPair } from '../../domain/asset-trade'
 import { markDeleted } from '../../domain/record'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
+
+function validateCustodyAccount(holding: AssetHolding, account: FinancialAccount | undefined): void {
+  if (!holding.accountId) return
+  if (!account || account.deleted_at !== null || account.archivedAt != null || account.type === 'credit') {
+    throw new TypeError('Varlığın saklama hesabı etkin ve kredi kartı olmayan bir hesap olmalı.')
+  }
+  if (account.openingBalance.currency === 'XAU') {
+    throw new TypeError('Gram altın bakiyesi saklama hesabı olarak kullanılamaz; aynı altını hesap ve portföyde iki kez sayma riski var.')
+  }
+}
 
 export class IndexedDbAssetRepository {
 
@@ -35,7 +46,7 @@ export class IndexedDbAssetRepository {
       valuationStore.get(valuation.id)
     ])
     if (!account || account.deleted_at !== null || account.archivedAt != null || account.type === 'credit' ||
-        account.openingBalance.currency !== principal.amount.currency) {
+        account.openingBalance.currency === 'XAU' || account.openingBalance.currency !== principal.amount.currency) {
       throw new TypeError('Varlık işlemi etkin, kredi kartı olmayan ve aynı para birimindeki bir hesaba bağlanmalı.')
     }
     if (!holding || holding.deleted_at !== null) throw new TypeError('İşlem yapılacak etkin varlık bulunamadı.')
@@ -87,8 +98,10 @@ export class IndexedDbAssetRepository {
     validateAssetValuation(valuation)
     if (valuation.holdingId !== holding.id) throw new TypeError('İlk fiyat kaydı oluşturulan varlığa ait olmalı.')
     const database = await getDatabase()
-    const tx = database.transaction(['assetHoldings', 'assetValuations', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'assetHoldings', 'assetValuations', 'syncOutbox'], 'readwrite')
     const holdings = tx.objectStore('assetHoldings')
+    const custodyAccount = holding.accountId ? await tx.objectStore('accounts').get(holding.accountId) : undefined
+    validateCustodyAccount(holding, custodyAccount)
     if (await holdings.get(holding.id)) throw new TypeError('Bu varlık kimliği zaten kullanılıyor.')
     await holdings.add(holding)
     await tx.objectStore('assetValuations').add(valuation)
@@ -111,9 +124,11 @@ export class IndexedDbAssetRepository {
   async updateHolding(holding: AssetHolding): Promise<void> {
     validateAssetHolding(holding)
     const database = await getDatabase()
-    const tx = database.transaction(['assetHoldings', 'syncOutbox'], 'readwrite')
+    const tx = database.transaction(['accounts', 'assetHoldings', 'syncOutbox'], 'readwrite')
     const store = tx.objectStore('assetHoldings')
     const previous = await store.get(holding.id)
+    const custodyAccount = holding.accountId ? await tx.objectStore('accounts').get(holding.accountId) : undefined
+    validateCustodyAccount(holding, custodyAccount)
     if (!previous || previous.deleted_at !== null) throw new TypeError('Güncellenecek etkin varlık bulunamadı.')
     await store.put(holding)
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('assetHoldings', holding, previous))
