@@ -118,7 +118,10 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   }
 
   const debtAllocations = new Map<string, number>()
+  const debtOrigins = new Set<string>()
   for (const item of active<FinancialDebt>('debts')) {
+    if (debtOrigins.has(item.originTransactionId)) add('error', 'duplicate-debt-origin-link', 'debts', item.id, 'Bir başlangıç hareketi birden fazla borç kaydına bağlanmış.')
+    debtOrigins.add(item.originTransactionId)
     const origin = transactions.find(transaction => transaction.id === item.originTransactionId)
     try { if (!origin) throw new TypeError('missing'); validateDebtOriginationTransaction(item, origin) }
     catch { add('error', 'invalid-debt-origination-link', 'debts', item.id, 'Borç başlangıç hareketi anapara, yön ve para birimiyle eşleşmiyor.') }
