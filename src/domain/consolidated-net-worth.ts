@@ -2,6 +2,7 @@ import { calculateAccountBalance, type FinancialAccount } from './account'
 import type { ExchangeRate } from './exchange-rate'
 import { convertMoney } from './exchange-rate'
 import type { FinancialTransaction } from './transaction'
+import type { FinancialDebt } from './debt'
 import { createMoney, type CurrencyCode } from './money'
 
 export interface ConsolidatedNetWorth {
@@ -36,7 +37,8 @@ export function calculateConsolidatedNetWorth(
   transactions: FinancialTransaction[],
   rates: ExchangeRate[],
   reportingCurrency: CurrencyCode = 'TRY',
-  at = new Date()
+  at = new Date(),
+  debts: FinancialDebt[] = []
 ): ConsolidatedNetWorth {
   let assetsMinorUnits = 0
   let liabilitiesMinorUnits = 0
@@ -61,6 +63,23 @@ export function calculateConsolidatedNetWorth(
     if (!Number.isSafeInteger(assetsMinorUnits) || !Number.isSafeInteger(liabilitiesMinorUnits)) {
       throw new RangeError('Consolidated net worth exceeds the safe integer range.')
     }
+  }
+  const cutoffDate = at.toISOString().slice(0, 10)
+  for (const debt of debts) {
+    if (debt.openedOn > cutoffDate || (debt.deleted_at !== null && debt.deleted_at <= at.toISOString())) continue
+    const principalPaid = debt.repayments.filter(item => item.paidOn <= cutoffDate).reduce((sum, item) => sum + item.principalMinorUnits, 0)
+    const outstanding = debt.principal.minorUnits - principalPaid
+    if (outstanding <= 0) continue
+    let converted = outstanding
+    if (debt.principal.currency !== reportingCurrency) {
+      const rate = findApplicableRate(rates, debt.principal.currency, reportingCurrency, at)
+      if (!rate) { missing.add(debt.principal.currency); continue }
+      if (at.getTime() - Date.parse(rate.effectiveAt) > 5 * 24 * 60 * 60 * 1000) stale.add(debt.principal.currency)
+      converted = convertMoney(createMoney(outstanding, debt.principal.currency), rate).minorUnits
+    }
+    if (debt.direction === 'payable') liabilitiesMinorUnits += converted
+    else assetsMinorUnits += converted
+    if (!Number.isSafeInteger(assetsMinorUnits) || !Number.isSafeInteger(liabilitiesMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
   }
   const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
   if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
