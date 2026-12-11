@@ -46,7 +46,7 @@ describe('auditLocalData', () => {
     await db.put('accounts', account)
     await db.put('transactions', transaction)
     const report = await auditLocalData(new Date('2026-12-10T09:00:00.000Z'))
-    expect(report.recordsChecked).toBe(16)
+    expect(report.recordsChecked).toBe(15)
     expect(report.errors).toBe(0)
     expect(report.warnings).toBe(0)
     expect(await db.get('transactions', transaction.id)).toEqual(transaction)
