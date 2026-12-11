@@ -86,6 +86,7 @@ export function validateAssetTradeLedgerPair(
     return
   }
   if (!fee) throw new TypeError('Masraf tutarı için ayrı gider hareketi gerekli.')
+  if (fee.id === principal.id) throw new TypeError('Anapara ve masraf hareketleri farklı kayıt kimlikleri kullanmalı.')
   validateTransaction(fee)
   const other = fee.assetTradeAllocation
   if (!other || other.role !== 'fee' || fee.deleted_at !== null ||
