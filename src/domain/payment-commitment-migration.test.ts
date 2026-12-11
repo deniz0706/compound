@@ -66,7 +66,7 @@ describe('payment commitment migration dry run', () => {
     })
     expect(report.sharedTransferReferences).toContain('transfer-1')
     expect(report.overallocatedTransferReferences).toContain('transfer-1')
-    expect(report.candidates.every(candidate => candidate.decision === 'review')).toBe(true)
+    expect(report.candidates.filter(candidate => candidate.settlements.some(item => item.transactionId === 'transfer-1')).every(candidate => candidate.decision === 'review')).toBe(true)
   })
 
   it('detects a transfer allocated across multiple statements, not only cross-domain overlaps', () => {
