@@ -291,3 +291,12 @@
 - GitHub Actions on code commit `30e2c272fb0ecea1043d15af9d602d48269e7635`: **58 test files passed, 379 tests passed, production TypeScript/Vite build passed.**
 - Dependency vulnerability audit and repository-history secret scan passed.
 - No manual PWA/browser or device verification has been performed for this increment.
+
+
+## Product-model simplification audit — 2026-12-11
+
+- Corrected the roadmap's previous claim that Payments was unified: the chronological timeline is a read projection, while obligations, debt contracts/repayments, card statements, transaction-embedded installments, and recurring templates remain separate source records.
+- Recorded the distinction between valid accounting boundaries and duplicated product concepts. Account balances, card liabilities, and investment positions should share one financial-position view without being collapsed into one mutable balance.
+- Added explicit audit work for payment source-of-truth consolidation, migration/reconciliation, portfolio model and custody relationships, planning workflow overlap, AssetsPanel complexity, CSS duplication, IndexedDB aggregate boundaries, and the opaque `compound-assets.zip` archive.
+- No financial records, source models, or user data were migrated or deleted in this audit increment. The archive is intentionally not deleted until its contents and references can be inspected.
+- This is a correction of scope and a decision checkpoint, not a claim that the product has already been simplified.
