@@ -62,8 +62,11 @@ export class IndexedDbDebtRepository {
     const transactionById = new Map(allTransactions.map(item => [item.id, item]))
     const candidateDebts = [...allDebts.filter(item => item.id !== debt.id && item.deleted_at === null), debt]
     const allocatedByTransaction = new Map<string, number>()
+    const originIds = new Set<string>()
     for (const item of candidateDebts) {
       validateDebt(item)
+      if (originIds.has(item.originTransactionId)) throw new TypeError('Bir başlangıç hareketi birden fazla borç kaydına bağlanamaz.')
+      originIds.add(item.originTransactionId)
       const linkedOrigin = transactionById.get(item.originTransactionId)
       if (!linkedOrigin) throw new TypeError('Borç başlangıç hareketi bulunamadı.')
       validateDebtOriginationTransaction(item, linkedOrigin)
@@ -94,8 +97,11 @@ export class IndexedDbDebtRepository {
     const transactionById = new Map(allTransactions.map(item => [item.id, item]))
     const candidateDebts = [...allDebts.filter(item => item.id !== debt.id && item.deleted_at === null), debt]
     const allocatedByTransaction = new Map<string, number>()
+    const originIds = new Set<string>()
     for (const item of candidateDebts) {
       validateDebt(item)
+      if (originIds.has(item.originTransactionId)) throw new TypeError('Bir başlangıç hareketi birden fazla borç kaydına bağlanamaz.')
+      originIds.add(item.originTransactionId)
       const origin = transactionById.get(item.originTransactionId)
       if (!origin) throw new TypeError('Borç başlangıç hareketi bulunamadı.')
       validateDebtOriginationTransaction(item, origin)
