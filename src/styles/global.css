@@ -787,3 +787,17 @@ table,.import-preview,.import-table-wrap{
 .debts-page .form-row input,.debts-page .form-row select{width:100%;min-width:0}
 .debts-page .form-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 @media(max-width:560px){.debts-page .section-heading{align-items:flex-start;gap:10px}.debts-page .section-heading .primary-button{white-space:nowrap}.debt-card .panel-title{flex-direction:column}.debts-page .form-actions>*{flex:1}}
+
+/* Manually valued assets */
+.assets-page{display:flex;flex-direction:column;gap:18px;min-width:0}
+.assets-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.asset-card{display:flex;flex-direction:column;gap:12px;min-width:0}
+.asset-card .panel-title{align-items:flex-start;gap:12px}
+.asset-card .panel-title>strong{white-space:nowrap}
+.asset-actions{display:flex;gap:8px;flex-wrap:wrap}
+.asset-actions button{display:inline-flex;align-items:center;gap:6px}
+.asset-card .entry-form{margin-top:6px}
+.assets-page .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.assets-page .form-row label,.assets-page label{min-width:0}
+.assets-page input,.assets-page select{width:100%;min-width:0}
+@media(max-width:560px){.assets-page .section-heading{align-items:flex-start;gap:10px}.assets-page .section-heading .primary-button{white-space:nowrap}.asset-card .panel-title{flex-direction:column}}
