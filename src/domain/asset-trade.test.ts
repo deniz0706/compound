@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { calculateAssetTradeAmounts, validateAssetTradeInput, type AssetTradeInput } from './asset-trade'
+import { calculateAssetTradeAmounts, validateAssetTradeInput, validateAssetTradeLedgerPair, type AssetTradeInput } from './asset-trade'
+import type { FinancialTransaction } from './transaction'
 
 const base: AssetTradeInput = {
   side: 'buy',
@@ -49,5 +50,44 @@ describe('asset trade accounting amounts', () => {
     expect(() => validateAssetTradeInput({ ...base, fees: { minorUnits: -1, currency: 'USD' } })).toThrow()
     expect(() => validateAssetTradeInput({ ...base, fees: { minorUnits: 10, currency: 'TRY' } })).toThrow()
     expect(() => validateAssetTradeInput({ ...base, occurredAt: 'yesterday' })).toThrow()
+  })
+})
+
+
+describe('asset trade ledger pairing', () => {
+  const timestamp = '2026-12-11T12:00:00.000Z'
+  const allocation = {
+    tradeId: 'trade-1', holdingId: 'holding-btc', side: 'buy' as const,
+    quantityScaled: 2_000_000, grossMinorUnits: 300000, feeMinorUnits: 500
+  }
+  const principal: FinancialTransaction = {
+    id: 'principal-1', created_at: timestamp, updated_at: timestamp, deleted_at: null, owner_id: null,
+    kind: 'expense', amount: { minorUnits: 300000, currency: 'USD' }, title: 'Varlık alımı',
+    categoryId: null, accountId: 'cash-1', destinationAccountId: null, occurredAt: timestamp, note: null,
+    assetTradeAllocation: { ...allocation, role: 'principal' }
+  }
+  const fee: FinancialTransaction = {
+    id: 'fee-1', created_at: timestamp, updated_at: timestamp, deleted_at: null, owner_id: null,
+    kind: 'expense', amount: { minorUnits: 500, currency: 'USD' }, title: 'Varlık işlem masrafı',
+    categoryId: null, accountId: 'cash-1', destinationAccountId: null, occurredAt: timestamp, note: null,
+    assetTradeAllocation: { ...allocation, role: 'fee' }
+  }
+
+  it('accepts a complete matching principal and fee pair', () => {
+    expect(() => validateAssetTradeLedgerPair(principal, fee)).not.toThrow()
+  })
+  it('requires exactly one fee row when the trade metadata declares a fee', () => {
+    expect(() => validateAssetTradeLedgerPair(principal)).toThrow()
+    expect(() => validateAssetTradeLedgerPair({ ...principal, assetTradeAllocation: { ...principal.assetTradeAllocation!, feeMinorUnits: 0 } }, fee)).toThrow()
+  })
+  it('rejects mismatched IDs, accounts, currencies, dates, and fee amounts', () => {
+    expect(() => validateAssetTradeLedgerPair(principal, { ...fee, assetTradeAllocation: { ...fee.assetTradeAllocation!, tradeId: 'other' } })).toThrow()
+    expect(() => validateAssetTradeLedgerPair(principal, { ...fee, accountId: 'other-account' })).toThrow()
+    expect(() => validateAssetTradeLedgerPair(principal, { ...fee, amount: { minorUnits: 500, currency: 'TRY' } })).toThrow()
+    expect(() => validateAssetTradeLedgerPair(principal, { ...fee, occurredAt: '2026-12-12T12:00:00.000Z' })).toThrow()
+    expect(() => validateAssetTradeLedgerPair(principal, { ...fee, amount: { minorUnits: 501, currency: 'USD' } })).toThrow()
+  })
+  it('rejects a fee row reusing the principal transaction ID', () => {
+    expect(() => validateAssetTradeLedgerPair(principal, { ...fee, id: principal.id })).toThrow()
   })
 })
