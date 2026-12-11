@@ -6,6 +6,7 @@
 - [ ] Audit every remaining feature for user value, duplication, data-model complexity, and maintenance cost before deciding whether to keep, merge, redesign, or remove it.
 - [x] Consolidate primary navigation into Overview, Transactions, Wallet & Assets, Planning, Payments, and Analysis; keep existing capabilities accessible inside their relevant product area.
 - [x] Group accounts, portfolio and exchange-rate management in Wallet & Assets; group budgets, allocation, goals and optional growth simulation in Planning; group obligations, debt and recurring schedules in Payments.
+- [x] Support XAU-denominated bank gold accounts and manual XAU exchange-rate records; prevent standalone holdings from being linked to an XAU balance account.
 - [x] Extract the sidebar/navigation shell from the main App component.
 - [ ] Continue decomposing App.tsx business state and workflows into focused hooks/controllers; sidebar/navigation and backup/audit workflows have been extracted, but the main orchestrator remains oversized.
 - [ ] Rework the account/asset/transaction model so balances and portfolio values are represented once; XAU accounts now work as account balances, but the informational `AssetHolding.accountId` link and independent net-worth aggregation still need a proper ledger redesign.
