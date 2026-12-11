@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Archive, Coins, Plus, RefreshCw, Wallet } from 'lucide-react'
 import type { AssetHolding, AssetValuation, AssetKind } from '../../domain/asset'
-import { calculateAssetValuationValue, parseAssetQuantity, ASSET_QUANTITY_SCALE } from '../../domain/asset'
+import { calculateAssetValuationValue, calculateAssetValue, parseAssetQuantity, ASSET_QUANTITY_SCALE } from '../../domain/asset'
 import { formatMoney, parseMoneyInput, type CurrencyCode, type Money } from '../../domain/money'
 import { supportedMarketCode, type MarketPrice } from '../../infrastructure/market-price-provider'
 import { newRecordMetadata } from '../../domain/record'
@@ -45,9 +45,7 @@ function totalPreview(quantityInput: string, unitPriceInput: string, currency: C
   try {
     const quantityScaled = parseAssetQuantity(quantityInput)
     const unitPrice = parseMoneyInput(unitPriceInput, currency)
-    const rounded = (BigInt(quantityScaled) * BigInt(unitPrice.minorUnits) + BigInt(ASSET_QUANTITY_SCALE) / 2n) / BigInt(ASSET_QUANTITY_SCALE)
-    if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) return null
-    return { minorUnits: Number(rounded), currency }
+    return calculateAssetValue(quantityScaled, unitPrice)
   } catch { return null }
 }
 
@@ -197,7 +195,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
       <div className="form-heading"><div><h3>Yeni varlık ekle</h3><p>Miktarı ve birim fiyatı gir. Toplam portföy değeri otomatik hesaplanır; desteklenen varlıklarda piyasa fiyatını tek dokunuşla alabilirsin.</p></div></div>
       <label>Ne tür bir varlık?<select value={kind} onChange={event => applyKind(event.target.value as AssetKind)}><option value="equity">Hisse senedi</option><option value="fund">Fon</option><option value="crypto">Kripto varlık</option><option value="gold">Altın</option><option value="other">Diğer</option></select></label>
       {kind === 'gold' ? <label>Altın türü<select value={preset} onChange={event => applyGoldPreset(event.target.value)}>{goldPresets.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label> : <div className="form-row"><label>Varlık adı<input value={name} onChange={event => setName(event.target.value)} placeholder={kind === 'equity' ? 'Örn. Türk Hava Yolları' : kind === 'fund' ? 'Örn. yatırım fonunun adı' : kind === 'crypto' ? 'Örn. Bitcoin' : 'Varlığın adı'} required maxLength={100}/></label><label>Kod (isteğe bağlı)<input value={code} onChange={event => setCode(event.target.value)} placeholder={kind === "other" ? "Örn. XAG:GRAM (gümüş)" : "Örn. THYAO, TTE, BTC"} maxLength={80}/></label></div>}
-      <div className="form-row"><label>Miktar<input inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} placeholder="Örn. 10 veya 0,5" required/><small>{kind === 'gold' ? (unitFor(kind,preset) === 'gram' ? 'Gram cinsinden miktar' : 'Adet olarak miktar') : kind === 'crypto' ? 'Coin miktarı' : kind === 'equity' || kind === 'fund' ? 'Pay/adet miktarı' : 'Sahip olduğun miktar'}</small></label><label>Birim fiyat<input inputMode="decimal" value={unitPriceInput} onChange={event => { setUnitPriceInput(event.target.value); setPriceSource('') }} placeholder="Örn. 2.500,00" required/></label></div>
+      <div className="form-row"><label>Miktar<input inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} placeholder="Örn. 10 veya 0,5" required/><small>{kind === 'gold' ? (unitFor(kind,preset) === 'gram' ? 'Gram cinsinden miktar' : 'Adet olarak miktar') : kind === 'crypto' ? 'Coin miktarı' : kind === 'equity' || kind === 'fund' ? 'Pay/adet miktarı' : 'Sahip olduğun miktar'}</small></label><label>Birim fiyat<input inputMode="decimal" value={unitPriceInput} onChange={event => { setUnitPriceInput(event.target.value); setPriceSource(''); setSource('') }} placeholder="Örn. 2.500,00" required/></label></div>
       <div className="form-row"><div><button type="button" className="secondary-button" onClick={() => void fetchEntryPrice(kind === 'gold' ? preset : code.trim() || name.trim(), 'create')} disabled={fetchingEntryPrice}>{fetchingEntryPrice ? 'Fiyat alınıyor…' : 'Güncel birim fiyatı getir'}</button><small>BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş desteklenir.</small></div><div className="budget-note"><b>Hesaplanan toplam</b><strong>{createTotalPreview ? formatMoney(createTotalPreview) : '—'}</strong><small>Miktar × birim fiyat</small></div></div>
       <div className="form-row"><label>Değer hangi para biriminde?<select value={currency} onChange={event => setCurrency(event.target.value)}><option value="TRY">Türk lirası (₺)</option><option value="USD">ABD doları ($)</option><option value="EUR">Euro (€)</option></select></label><label>Bu değer hangi tarihe ait?<input type="datetime-local" value={effectiveAt} onChange={event => setEffectiveAt(event.target.value)} required/></label></div>
       <details><summary>İsteğe bağlı ayrıntılar</summary><label>Değer kaynağı<input value={source} onChange={event => setSource(event.target.value)} maxLength={100} placeholder="Örn. banka uygulaması, borsa, kuyumcu"/></label><label>Not<input value={note} onChange={event => setNote(event.target.value)} maxLength={500} placeholder="İsteğe bağlı"/></label></details>
