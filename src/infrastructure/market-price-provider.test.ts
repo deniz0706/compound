@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from './market-price-provider'
+import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, fetchMetalMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from './market-price-provider'
 
 describe('market price provider', () => {
   it('maps known crypto symbols and ignores unsupported symbols', () => {
@@ -18,7 +18,7 @@ describe('market price provider', () => {
     expect(prices[0].source).toBe('CoinGecko')
   })
 
-  it('reads XAUS gold TRY/gram and derives silver TRY/gram from USD/oz and FX', async () => {
+  it('reads XAUS gold and silver spot in USD/gram', async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       xau: { price: 130 },
       silver_usd_oz: 50,
@@ -30,22 +30,17 @@ describe('market price provider', () => {
     expect(prices[0].currency).toBe('USD')
     expect(prices[1].price).toBeCloseTo(50 / 31.1034768, 8)
     expect(prices[1].currency).toBe('USD')
-    expect(prices[1].source).toContain('USD/ons → TRY/gram')
+    expect(prices[1].source).toContain('USD/ons → USD/gram')
     expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('currency=USD'), expect.anything())
   })
 
-  it('rejects stale metal quotes and stale FX used for silver conversion', async () => {
+  it('rejects stale metal quotes', async () => {
     const staleGold = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       xau: { price: 130 }, silver_usd_oz: 50,
       data_state: { status: 'stale' }
     }), { status: 200 }))
     await expect(fetchSupportedMarketPrices(['GOLD:GRAM:24K'], staleGold)).rejects.toThrow(/güncel olmayan/)
 
-    const staleFx = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      xau: { price: 130 }, silver_usd_oz: 50,
-      data_state: { status: 'fresh' }
-    }), { status: 200 }))
-    expect((await fetchSupportedMarketPrices(['XAG:GRAM'], staleFx))[0].currency).toBe('USD')
   })
 
   it('rejects missing or invalid crypto prices', async () => {
@@ -68,6 +63,13 @@ describe('market price provider', () => {
     expect(history).toHaveLength(2)
     expect(history[1].price).toBe(95000)
     expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('days=7'), expect.anything())
+  })
+
+  it('fetches five-day gold history and converts ounce closes to USD per gram', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ symbol: 'xau', points: [{ t: 1796500000, c: 3100 }], data_state: { status: 'fresh' } }), { status: 200 }))
+    const points = await fetchMetalMarketHistory('xau', fetcher)
+    expect(points[0].price).toBeCloseTo(3100 / 31.1034768, 8)
+    expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('range=5d'), expect.anything())
   })
 
   it('converts a unit price to integer minor units', () => {
