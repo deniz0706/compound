@@ -51,7 +51,7 @@ export function useDashboardMetrics(
       .reduce((sum, item) => sum + getRecognizedTransactionAmountMinorUnits(item), 0)
     const monthExpense = monthTransactions
       .filter(item => item.kind === 'expense')
-      .reduce((sum, item) => sum + item.amount.minorUnits, 0)
+      .reduce((sum, item) => sum + getRecognizedTransactionAmountMinorUnits(item), 0)
     const monthSavingsRate = calculateSavingsRate(
       createMoney(monthIncome, 'TRY'),
       monthTransactions.filter(item => item.kind === 'expense').map(item => createMoney(getRecognizedTransactionAmountMinorUnits(item), 'TRY'))
