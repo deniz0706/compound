@@ -10,7 +10,7 @@
 - [ ] Portfolio totals now display both USD and TRY, converting between them with the newest saved USD/TRY exchange-rate record when available; otherwise the labels disclose that only native-currency subtotals are included.
 - [ ] A once-per-24-hour refresh now runs on asset-page entry and rechecks hourly while the page remains open. Unchanged prices do not create duplicate valuation snapshots, and HTTP 429 receives a user-readable retry message. True background refresh, provider-response cache, per-holding stale-state display, and provider key/security review remain open.
 - [ ] CoinGecko free Demo usage may require a Demo API key for stable access; never embed a private key in the app bundle. A secure proxy/configuration decision is still required before production-scale usage.
-- - Verification (commit `12bb7a1`): GitHub Actions passed **54 test files / 317 tests**, TypeScript, and production Vite build. The optional `android-apk` job was skipped; no new APK artifact is claimed. PWA deployment was still running at the time of this update. Android/iPhone device interaction remains untested for these changes.
+- - Verification (commit `12bb7a1`): GitHub Actions passed **54 test files / 317 tests**, TypeScript, and production Vite build. The optional `android-apk` job was skipped; no new APK artifact is claimed. PWA build and GitHub Pages deployment also passed (run `48748294326`). Android/iPhone device interaction remains untested for these changes.
 
 ## Asset market experience redesign — 2026-12-11
 
