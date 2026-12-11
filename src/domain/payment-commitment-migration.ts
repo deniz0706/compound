@@ -95,7 +95,9 @@ export function buildPaymentCommitmentMigrationReport(
   const missingTransactionReferences = new Set<string>()
   const missingAccountReferences = new Set<string>()
   for (const obligation of obligations) {
-    if (obligation.deleted_at === null && obligation.accountId && (!accountById.has(obligation.accountId) || accountById.get(obligation.accountId)?.deleted_at !== null)) {
+    const account = obligation.accountId ? accountById.get(obligation.accountId) : undefined
+    if (obligation.deleted_at === null && obligation.accountId &&
+        (!account || account.deleted_at !== null || account.openingBalance.currency !== obligation.amount.currency)) {
       missingAccountReferences.add('obligation:' + obligation.id + ':' + obligation.accountId)
     }
   }
@@ -118,7 +120,8 @@ export function buildPaymentCommitmentMigrationReport(
     } as PaymentCommitment)
     const settlements: PaymentSettlement[] = []
     const reasons: string[] = []
-    if (!accountById.has(statement.accountId) || accountById.get(statement.accountId)?.deleted_at !== null) {
+    const statementAccount = accountById.get(statement.accountId)
+    if (!statementAccount || statementAccount.deleted_at !== null || statementAccount.openingBalance.currency !== statement.currency) {
       missingAccountReferences.add('statement:' + statement.id + ':' + statement.accountId)
       reasons.push('Ekstre hesabı bulunamadı veya silinmiş.')
     }
@@ -155,7 +158,8 @@ export function buildPaymentCommitmentMigrationReport(
       const sourceKey = getPaymentCommitmentSourceKey({ id: 'preview', origin } as PaymentCommitment)
       const settlements: PaymentSettlement[] = []
       const reasons: string[] = []
-      if (!accountById.has(purchase.accountId) || accountById.get(purchase.accountId)?.deleted_at !== null) {
+      const purchaseAccount = accountById.get(purchase.accountId)
+      if (!purchaseAccount || purchaseAccount.deleted_at !== null || purchaseAccount.openingBalance.currency !== purchase.amount.currency) {
         missingAccountReferences.add('installment:' + purchase.id + ':' + purchase.accountId)
         reasons.push('Taksit satın alım hesabı bulunamadı veya silinmiş.')
       }
@@ -196,22 +200,29 @@ export function buildPaymentCommitmentMigrationReport(
       item.amount.minorUnits === occurrence.amount.minorUnits &&
       item.title.trim().toLocaleLowerCase('tr-TR') === occurrence.title.trim().toLocaleLowerCase('tr-TR')
     )
-    if (!accountById.has(occurrence.accountId) || accountById.get(occurrence.accountId)?.deleted_at !== null) {
+    const recurringAccount = accountById.get(occurrence.accountId)
+    if (!recurringAccount || recurringAccount.deleted_at !== null || recurringAccount.openingBalance.currency !== occurrence.amount.currency) {
       missingAccountReferences.add('recurring:' + occurrence.templateId + ':' + occurrence.accountId)
     }
     addCandidate({
       sourceKey, origin, title: occurrence.title, dueOn: occurrence.dueOn,
       amountMinorUnits: occurrence.amount.minorUnits, currency: occurrence.amount.currency,
       accountId: occurrence.accountId, settlements: [], manualSettledAt: null,
-      decision: manualOverlap || !accountById.has(occurrence.accountId) || accountById.get(occurrence.accountId)?.deleted_at !== null ? 'review' : 'safe',
+      decision: manualOverlap || !recurringAccount || recurringAccount.deleted_at !== null || recurringAccount.openingBalance.currency !== occurrence.amount.currency ? 'review' : 'safe',
       reasons: [
         ...(manualOverlap ? ['Aynı tarih/tutar/başlıkta manuel ödeme var; otomatik eşleştirme yapılmadı.'] : []),
-        ...(!accountById.has(occurrence.accountId) || accountById.get(occurrence.accountId)?.deleted_at !== null ? ['Tekrarlayan ödeme hesabı bulunamadı veya silinmiş.'] : [])
+        ...(!recurringAccount || recurringAccount.deleted_at !== null ? ['Tekrarlayan ödeme hesabı bulunamadı veya silinmiş.'] : []),
+        ...(recurringAccount && recurringAccount.openingBalance.currency !== occurrence.amount.currency ? ['Tekrarlayan ödeme ile hesap para birimi uyuşmuyor.'] : [])
       ]
     })
   }
 
   for (const debt of activeDebts) {
+    if (!transactionById.has(debt.originTransactionId)) missingTransactionReferences.add('debt-origin:' + debt.id + ':' + debt.originTransactionId)
+    for (const repayment of debt.repayments) {
+      const transaction = transactionById.get(repayment.transactionId)
+      if (!transaction || transaction.deleted_at !== null) missingTransactionReferences.add('debt-repayment:' + debt.id + ':' + repayment.transactionId)
+    }
     if (!debt.dueOn || debt.outstandingPrincipalMinorUnits <= 0) continue
     const origin: PaymentCommitmentOrigin = { kind: 'debt', debtId: debt.id }
     const sourceKey = getPaymentCommitmentSourceKey({ id: 'preview', origin } as PaymentCommitment)
