@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildPaymentCommitmentMigrationReport } from './payment-commitment-migration'
+import type { FinancialAccount } from './account'
 import type { FinancialObligation } from './obligation'
 import type { CardStatementRecord } from './card-statement-record'
 import type { FinancialTransaction } from './transaction'
 import type { RecurringTransaction } from './recurring-transaction'
 
 const metadata = { created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', deleted_at: null, owner_id: null }
+const bank: FinancialAccount = { ...metadata, id: 'bank', name: 'Banka', type: 'bank', openingBalance: { minorUnits: 100000, currency: 'TRY' }, institution: null }
+const card: FinancialAccount = { ...metadata, id: 'card', name: 'Kart', type: 'credit', openingBalance: { minorUnits: 0, currency: 'TRY' }, institution: null }
 const manual: FinancialObligation = {
   ...metadata, id: 'manual-rent', title: 'Kira', amount: { minorUnits: 100000, currency: 'TRY' },
   dueOn: '2026-12-15', accountId: 'bank', status: 'pending', note: null
@@ -43,7 +46,7 @@ const recurring: RecurringTransaction = {
 describe('payment commitment migration dry run', () => {
   it('surfaces shared statement/installment transfer evidence for review without double-counting it', () => {
     const report = buildPaymentCommitmentMigrationReport({
-      obligations: [], statements: [statement], debts: [], transactions: [transfer, purchase],
+      accounts: [bank, card], obligations: [], statements: [statement], debts: [], transactions: [transfer, purchase],
       recurringTemplates: [], fromDate: '2026-12-01', throughDate: '2026-12-31'
     })
     expect(report.sharedTransferReferences).toEqual(['transfer-1'])
