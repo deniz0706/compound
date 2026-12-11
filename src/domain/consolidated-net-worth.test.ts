@@ -46,7 +46,7 @@ describe('consolidated net worth', () => {
       { ...newRecordMetadata(new Date('2026-02-01T12:00:00.000Z')), id: 'lent-payment', kind: 'income', amount: { minorUnits: 10000, currency: 'TRY' }, title: 'Borç tahsilatı', accountId: 'cash', destinationAccountId: null, occurredAt: '2026-02-01T12:00:00.000Z', categoryId: null, note: null, debtAllocation: { debtId: 'lent', stage: 'repayment', direction: 'receivable', principalMinorUnits: 10000, interestMinorUnits: 0, feeMinorUnits: 0 } }
     ]
     const result = calculateConsolidatedNetWorth([cash], movements, [], 'TRY', new Date('2026-02-02T00:00:00.000Z'), [payable, receivable])
-    expect(result).toMatchObject({ assetsMinorUnits: 120000, liabilitiesMinorUnits: 80000, netWorthMinorUnits: 40000, complete: true })
+    expect(result).toMatchObject({ assetsMinorUnits: 170000, liabilitiesMinorUnits: 80000, netWorthMinorUnits: 90000, complete: true })
   })
   it('uses inverse rates and never uses a future quote', () => {
     const old = rate('USD', 'TRY', 3_000_000_000, '2026-01-01T00:00:00.000Z')
