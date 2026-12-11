@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Archive, Coins, Link2, Plus, RefreshCw, Wallet } from 'lucide-react'
+import { Archive, Link2, Plus, RefreshCw, Wallet } from 'lucide-react'
 import './assets.css'
 import {
   ASSET_KIND_LABELS, ASSET_KINDS, calculateAssetValuationValue, formatUnitPrice, parseAssetQuantity, parseUnitPriceInput, quantityToNumber,
