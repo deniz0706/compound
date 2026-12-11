@@ -41,8 +41,8 @@ interface Props {
 }
 
 const REFRESH_KEY = 'compound.assets.lastMarketRefreshAt'
-const AUTO_REFRESH_INTERVAL_MS = 15 * 60 * 1000
-const MIN_AUTO_RECORD_GAP_MS = 60 * 60 * 1000
+const AUTO_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000
+const MIN_AUTO_RECORD_GAP_MS = 24 * 60 * 60 * 1000
 const RANGE_LABELS: Record<PortfolioRange, string> = { '1w': '1 Hafta', '1m': '1 Ay', all: 'Tüm zamanlar' }
 const HISTORY_RANGE: Record<PortfolioRange, PriceHistoryRange> = { '1w': '1w', '1m': '1m', all: '1y' }
 const accountRepository = new IndexedDbAccountRepository()
@@ -148,7 +148,11 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
         const valuation = latestValuation(item.id, currentValuations)
         return valuation !== undefined && (force || Date.now() - Date.parse(valuation.effectiveAt) > MIN_AUTO_RECORD_GAP_MS)
       })
-      if (!due.length) { if (force) setMessage('Fiyatlar zaten güncel.'); return }
+      if (!due.length) {
+        try { localStorage.setItem(REFRESH_KEY, String(Date.now())) } catch { /* storage may be unavailable */ }
+        if (force) setMessage('Fiyatlar son 24 saat içinde güncellenmiş; yeni değer kaydı oluşturulmadı.')
+        return
+      }
       const codes = [...new Set(due.map(item => supportedMarketCode(item.instrumentCode) as string))]
       const prices = await fetchSupportedMarketPrices(codes)
       let updated = 0
