@@ -48,6 +48,7 @@ type Props = {
   onDateChange: (value: string) => void
   onClose: () => void
   onSubmit: FormEventHandler<HTMLFormElement>
+  saving?: boolean
 }
 
 export function TransactionEntrySheet(props: Props) {
@@ -85,11 +86,11 @@ export function TransactionEntrySheet(props: Props) {
         {categoryId && title.trim() && !editingId && <button type="button" className="text-button" onClick={onSaveCategoryRule}>Bunu hep uygula</button>}
       </>}
       {quickAddMode && !editingId && <button type="button" className="text-button" onClick={onRepeatLast}>Son işlemi tekrar ekle</button>}
-      {kind !== 'transfer' && <div className="transaction-extra-fields">
+      {!quickAddMode && kind !== 'transfer' && <div className="transaction-extra-fields">
         <label className="check-label"><input type="checkbox" checked={splitEnabled} onChange={event => onSplitEnabledChange(event.target.checked)} /> İşlemi iki kategoriye böl</label>
         {splitEnabled && <div className="form-row"><label>İkinci kategori<CategoryPicker categories={categories} kind={kind} value={splitCategoryId} onChange={onSplitCategoryChange} required /></label><label>İkinci kategori tutarı<input inputMode="decimal" value={splitAmount} onChange={event => onSplitAmountChange(event.target.value)} placeholder="0,00" required /></label></div>}
       </div>}
-      <label>Etiketler (virgülle ayır)<input value={tags} onChange={event => onTagsChange(event.target.value)} placeholder="market, aile, iş" maxLength={200} /></label>
+      {!quickAddMode && <label>Etiketler (virgülle ayır)<input value={tags} onChange={event => onTagsChange(event.target.value)} placeholder="market, aile, iş" maxLength={200} /></label>}
       {kind === 'expense' && selectedAccount?.type === 'credit' && <div className="installment-entry">
         <label className="check-label"><input type="checkbox" checked={installmentEnabled || Boolean(editingTransaction?.installmentPlan)} disabled={Boolean(editingTransaction?.installmentPlan)} onChange={event => onInstallmentEnabledChange(event.target.checked)} /> Taksitli alışveriş</label>
         {installmentEnabled && !editingId && <div className="form-row">
@@ -102,7 +103,7 @@ export function TransactionEntrySheet(props: Props) {
       {!quickAddMode && kind === 'transfer' && <label>Hedef hesap<select value={destinationAccountId} onChange={event => onDestinationChange(event.target.value)} required><option value="">Hedef hesap seç</option>{accounts.filter(account => account.archivedAt == null && account.id !== accountId && account.openingBalance.currency === selectedAccount?.openingBalance.currency).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>}
       {!quickAddMode && <label>Tarih<input type="date" value={date} onChange={event => onDateChange(event.target.value)} required /></label>}
       {!accounts.length && <p className="form-hint">İşlem kaydetmek için önce Hesaplar bölümünden hesap oluştur.</p>}
-      <div className="form-actions"><button type="button" className="secondary-button" onClick={onClose}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length}>{editingId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
+      <div className="form-actions"><button type="button" className="secondary-button" onClick={onClose}>Vazgeç</button><button className="primary-button" type="submit" disabled={!accounts.length || saving}>{saving ? 'Kaydediliyor…' : editingId ? 'Değişiklikleri kaydet' : 'İşlemi kaydet'}</button></div>
     </form>
   </div>
 }
