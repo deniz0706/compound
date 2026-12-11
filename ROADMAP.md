@@ -111,7 +111,12 @@
 - [ ] Select and contract separate reliable providers for crypto market discovery/history and physical gold/silver spot + historical prices; verify API terms, limits, timestamp semantics, and currency conversion before enabling each instrument. Do not use tokenized-gold prices as physical retail-gold quotes. Initial provider review: `docs/market-data-provider-review.md`.
 - [x] Keep manual valuation as a fallback for instruments without a verified feed; distinguish global spot prices from local retail buy/sell prices and premiums.
 - [x] Extend asset unit-price precision beyond the current two decimal places (backward-compatible model/backup support) so low-priced crypto tokens can be tracked without material rounding.
-- [ ] Link asset purchases and sales to ledger transfers so acquisition/disposal accounting is automatic and cannot double-count cash or investment accounts. Current manual holdings are standalone valuations; do not also include the same value in account balances.
+- [ ] Link asset purchases and sales to ledger cash movements without counting trade principal as ordinary income/expense; preserve the single-counted net-worth model. Current manual holdings remain standalone valuations and their account link is informational only.
+  - [ ] Implement the accounting and integrity model in `docs/asset-trade-accounting-design.md` (dedicated trade metadata, fees, buy/sell quantity changes, closed positions, atomic persistence, idempotency, and compensating corrections).
+  - [ ] Update every income/expense, budget, savings-rate, category, cash-flow, and historical net-worth calculation to use recognized amounts consistently.
+  - [ ] Extend backup/restore, data audit, generic edit/delete/import/undo protections, sync outbox, Supabase constraints/RPC, and conflict handling for linked trades.
+  - [ ] Add buy/sell UI with account, quantity, execution price, fees, timestamp, and an explicit settlement preview.
+  - [ ] Verify domain/repository regression tests, rollback/idempotency, typecheck, full tests, production build, Supabase tests, PWA deployment, and signed APK; device interaction remains a separate verification item.
 - [x] Add automatic market-price adapters for BTC/ETH/SOL and searchable CoinGecko assets (USD quotes), 24k gram gold (XAUS USD/gram), and gram silver (XAUS USD/oz converted to USD/gram); persist provider observations as dated valuations while retaining manual valuations.
 - [ ] Expand automatic coverage to BIST equities and investment funds only after selecting a licensed/reliable provider; add automatic feeds for 22k/coin retail gold separately from spot pricing.
 - [ ] Add scheduled/background refresh with explicit freshness status and retry; current first release refreshes on user action.
