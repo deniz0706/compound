@@ -13,7 +13,7 @@ function validateCustodyAccount(holding: AssetHolding, account: FinancialAccount
     throw new TypeError('Varlığın saklama hesabı etkin ve kredi kartı olmayan bir hesap olmalı.')
   }
   if (account.openingBalance.currency === 'XAU') {
-    throw new TypeError('Gram altın bakiyesi saklama hesabı olarak kullanılamaz; aynı altını hesap ve portföyde iki kez sayma riski var.')
+    throw new TypeError('XAU gram altın bakiyesi saklama hesabı olarak kullanılamaz; aynı altını hesap ve portföyde iki kez sayma riski var.')
   }
 }
 
