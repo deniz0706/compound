@@ -46,6 +46,7 @@ import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
 import { useTransactionEntryActions } from '../features/transactions/useTransactionEntryActions'
+import { usePaymentActions } from '../features/payments/usePaymentActions'
 import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -580,34 +581,6 @@ function App() {
     await reload()
   }
 
-  async function saveObligation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const parsed = parseMoneyInput(obligationAmount, obligationCurrency)
-      if (parsed.minorUnits <= 0) throw new Error('Ödeme tutarı sıfırdan büyük olmalı.')
-      const obligation: FinancialObligation = { ...newRecordMetadata(), title: obligationTitle.trim(), amount: parsed, dueOn: obligationDueOn, accountId: obligationAccount || null, status: 'pending', note: null }
-      await obligationRepo.save(obligation)
-      setObligationTitle('')
-      setObligationAmount('')
-      setObligationAccount('')
-      setShowObligationForm(false)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Ödeme kaydedilemedi.')
-    }
-  }
-
-  async function updateObligationStatus(item: FinancialObligation, status: FinancialObligation['status']) {
-    await obligationRepo.save({ ...item, status, updated_at: new Date().toISOString() })
-    await reload()
-  }
-
-  async function deleteObligation(id: string) {
-    await obligationRepo.softDelete(id)
-    await reload()
-  }
-
   async function saveCategoryAutomationRule() {
     if (!entryTitle.trim() || !entryCategory || entryKind === 'transfer') return
     try {
@@ -638,35 +611,6 @@ function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Toplu kategorilendirme başarısız.') }
   }
 
-  async function updateInstallmentStatus(transaction: FinancialTransaction, index: number, status: 'pending' | 'paid') {
-    if (!transaction.installmentPlan) return
-    const target = transaction.installmentPlan.installments[index]
-    const matchedAmount = getInstallmentPaidMinorUnits(target)
-    if (status === 'paid' && target.payments?.length && matchedAmount < target.amountMinorUnits) {
-      setError('Kısmi transfer eşleştirmesi bulunan taksit, kalan tutar ödenmeden tamamen ödendi işaretlenemez.')
-      return
-    }
-    if (status === 'pending' && matchedAmount === target.amountMinorUnits && matchedAmount > 0) {
-      setError('Bu taksit gerçek bir kart transferiyle tamamen eşleştirilmiş. Önce eşleşmeyi kaldır.')
-      return
-    }
-    const installments = transaction.installmentPlan.installments.map((item, itemIndex) => itemIndex === index ? { ...item, status, paidAt: status === 'paid' ? new Date().toISOString() : null } : item)
-    await transactionRepo.save({ ...transaction, installmentPlan: { ...transaction.installmentPlan, installments }, updated_at: new Date().toISOString() })
-    await reload()
-  }
-
-  async function reconcileInstallmentPayment(payment: FinancialTransaction) {
-    const result = await installmentReconciliationRepo.reconcilePayment(payment.id)
-    await reload()
-    return result
-  }
-
-  async function unreconcileInstallmentPayment(payment: FinancialTransaction) {
-    const count = await installmentReconciliationRepo.unreconcilePayment(payment.id)
-    await reload()
-    return count
-  }
-
   async function deleteTransaction(id: string) {
     await transactionRepo.softDelete(id)
     await reload()
@@ -686,6 +630,21 @@ function App() {
     await accountRepo.unarchive(id)
     await reload()
   }
+
+
+  const {
+    saveObligation, updateObligationStatus, deleteObligation,
+    updateInstallmentStatus, reconcileInstallmentPayment, unreconcileInstallmentPayment
+  } = usePaymentActions({
+    transactions, obligationTitle, obligationAmount, obligationCurrency, obligationDueOn, obligationAccount,
+    setObligationTitle, setObligationAmount, setObligationAccount, setShowObligationForm, setError,
+    persistObligation: item => obligationRepo.save(item),
+    deleteObligationRecord: id => obligationRepo.softDelete(id),
+    persistTransaction: item => transactionRepo.save(item),
+    reconcilePayment: id => installmentReconciliationRepo.reconcilePayment(id),
+    unreconcilePayment: id => installmentReconciliationRepo.unreconcilePayment(id),
+    reload
+  })
 
   let minimumTransactionMinorUnits: number | null = null
   let maximumTransactionMinorUnits: number | null = null
