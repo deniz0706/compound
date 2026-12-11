@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { buildPaymentTimeline } from './payment-timeline'
 import type { FinancialAccount } from './account'
 import type { FinancialObligation } from './obligation'
-import type { FinancialDebt } from './debt'
 import type { FinancialTransaction } from './transaction'
 import type { CardStatementRecord } from './card-statement-record'
 
