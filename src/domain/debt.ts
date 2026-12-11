@@ -1,5 +1,6 @@
 import type { Money } from './money'
 import type { RecordMetadata } from './record'
+import type { FinancialTransaction } from './transaction'
 
 export type DebtDirection = 'payable' | 'receivable'
 export type DebtStatus = 'active' | 'settled'
@@ -85,4 +86,18 @@ export function calculateDebtNetWorthEffect(debts: FinancialDebt[], currency: Mo
     if (!Number.isSafeInteger(total)) throw new RangeError('Borç net varlık toplamı güvenli sınırı aşıyor.')
   }
   return total
+}
+
+/** Ensures a repayment is linked to the correct cash-flow direction and currency. */
+export function validateDebtRepaymentTransaction(
+  debt: FinancialDebt,
+  repayment: DebtRepayment,
+  transaction: FinancialTransaction
+): void {
+  const expectedKind = debt.direction === 'payable' ? 'expense' : 'income'
+  if (transaction.deleted_at !== null || transaction.kind !== expectedKind ||
+      transaction.amount.currency !== debt.principal.currency ||
+      transaction.amount.minorUnits < repayment.amount.minorUnits) {
+    throw new TypeError('Borç geri ödemesi doğru yönde, etkin ve yeterli tutarda bir defter işlemine bağlanmalı.')
+  }
 }
