@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { FinancialAccount } from '../../domain/account'
 import { calculateAccountBalance } from '../../domain/account'
-import type { FinancialTransaction } from '../../domain/transaction'
+import { getRecognizedTransactionAmountMinorUnits, type FinancialTransaction } from '../../domain/transaction'
 import type { ExchangeRate } from '../../domain/exchange-rate'
 import type { FinancialObligation } from '../../domain/obligation'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
@@ -48,13 +48,13 @@ export function useDashboardMetrics(
     )
     const monthIncome = monthTransactions
       .filter(item => item.kind === 'income' && accounts.find(account => account.id === item.accountId)?.type !== 'credit')
-      .reduce((sum, item) => sum + item.amount.minorUnits, 0)
+      .reduce((sum, item) => sum + getRecognizedTransactionAmountMinorUnits(item), 0)
     const monthExpense = monthTransactions
       .filter(item => item.kind === 'expense')
       .reduce((sum, item) => sum + item.amount.minorUnits, 0)
     const monthSavingsRate = calculateSavingsRate(
       createMoney(monthIncome, 'TRY'),
-      monthTransactions.filter(item => item.kind === 'expense').map(item => item.amount)
+      monthTransactions.filter(item => item.kind === 'expense').map(item => createMoney(getRecognizedTransactionAmountMinorUnits(item), 'TRY'))
     )
     const netWorthHistory = calculateNetWorthHistory(activeAccounts, transactions, 'TRY', new Date(), 6, exchangeRates)
     const forecastStart = new Date()
