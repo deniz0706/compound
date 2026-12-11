@@ -27,6 +27,19 @@ describe('category budgets', () => {
     ])).toBe(5000)
   })
 
+  it('counts debt interest and fees but excludes principal from budgets', () => {
+    const debtExpense: FinancialTransaction = {
+      ...transaction('debt-payment', parent.id, 10000),
+      debtAllocation: { debtId: 'loan', stage: 'repayment', direction: 'payable', principalMinorUnits: 8000, interestMinorUnits: 1500, feeMinorUnits: 500 }
+    }
+    const debtOrigination: FinancialTransaction = {
+      ...transaction('debt-origin', parent.id, 50000),
+      kind: 'income',
+      debtAllocation: { debtId: 'loan', stage: 'origination', direction: 'payable', principalMinorUnits: 50000, interestMinorUnits: 0, feeMinorUnits: 0 }
+    }
+    expect(calculateBudgetSpent({ ...budget, includeDescendants: false }, categories, [debtExpense, debtOrigination])).toBe(2000)
+  })
+
   it('excludes child categories when includeDescendants is false', () => {
     expect(calculateBudgetSpent({ ...budget, includeDescendants: false }, [...categories, child], [
       transaction('parent', parent.id, 2000), transaction('child', child.id, 3000)
