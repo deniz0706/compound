@@ -42,6 +42,7 @@ export function ObligationsPanel(props: ObligationsPanelProps) {
     onToggleForm, onCloseForm, onSubmit, onTitleChange, onAmountChange, onCurrencyChange, onDueOnChange, onAccountChange,
     onReconcileInstallmentPayment, onUnreconcileInstallmentPayment, onUpdateObligation, onDeleteObligation, onSaveTransaction, onArchiveAccount, onUnarchiveAccount
   } = props
+  const [installmentMatchMessage, setInstallmentMatchMessage] = useState('')
   const matchedInstallmentPayments = useMemo(() => {
     const ids = new Set(transactions.flatMap(item => item.installmentPlan?.installments ?? []).flatMap(part => part.payments ?? []).map(payment => payment.transactionId))
     return transactions.filter(item => ids.has(item.id) && item.kind === 'transfer')
