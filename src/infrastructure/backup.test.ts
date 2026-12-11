@@ -23,7 +23,7 @@ describe('compound backup', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules','cardStatements'], 'readwrite')
+    const tx = db.transaction(['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','assetHoldings','assetValuations','syncOutbox','syncConflicts','categoryRules','cardStatements'], 'readwrite')
     for (const name of ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','syncOutbox','syncConflicts','categoryRules','cardStatements'] as const) await tx.objectStore(name).clear()
     await tx.done
   })
@@ -35,6 +35,8 @@ describe('compound backup', () => {
     expect(backup.app).toBe('COMPOUND')
     expect(backup.data.accounts).toEqual([account])
     expect(backup.data.exchangeRates).toEqual([])
+    expect(backup.data.assetHoldings).toEqual([])
+    expect(backup.data.assetValuations).toEqual([])
     expect(backup.data.syncOutbox).toEqual([])
     expect(backup.data.syncConflicts).toEqual([])
     expect(backup.data.categoryRules).toEqual([])
