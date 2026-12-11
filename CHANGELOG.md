@@ -540,3 +540,15 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [x] Record user confirmation that a new APK updates the previous installation in place without losing local data.
 - [ ] Android ↔ iPhone authenticated cloud synchronization remains incomplete.
 
+
+## Implementation checkpoint — general debt repayment integrity hardening — 2026-12-11
+
+- [x] Tighten debt repayment links so payable repayments reference expense transactions and receivable collections reference income transactions.
+- [x] Require each linked ledger transaction to be active, currency-matched, and large enough for its allocation.
+- [x] Enforce aggregate allocations across active debts so one ledger transaction cannot be allocated beyond its amount.
+- [x] Apply the same invariants in the IndexedDB debt repository, portable backup validation, and read-only data audit.
+- [x] Add domain regression coverage for direction and insufficient transaction amount.
+- [ ] Verify the latest full Vitest suite, strict TypeScript, production build, and PWA deployment in GitHub Actions.
+- [ ] Add explicit ledger metadata for debt-originated movements and integrate principal exclusions into income/expense analytics before exposing debt workflows.
+
+**Behavior boundary:** This is integrity hardening for the debt foundation only. It does not yet create, post, or edit debt repayments from the UI, and it does not yet change monthly income/expense analytics. Principal must remain excluded from realized income/expense totals when the posting workflow is implemented.
