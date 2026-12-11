@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Plus, X } from 'lucide-react'
 import type { FinancialAccount } from '../../domain/account'
-import type { FinancialDebt, DebtRepayment } from '../../domain/debt'
+import { calculateDebtInterestAccrued, type FinancialDebt, type DebtRepayment } from '../../domain/debt'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { FinancialCategory } from '../../domain/category'
 import { createMoney, formatMoney, parseMoneyInput } from '../../domain/money'
@@ -189,6 +189,11 @@ export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: D
       <div className="debts-list">{[...debts].sort((a,b) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31')).map(debt => <article className="panel-card debt-card" key={debt.id}>
         <div className="panel-title"><div><h3>{debt.title}</h3><p>{debt.counterparty} · {debt.direction === 'payable' ? 'Ödenecek borç' : 'Tahsil edilecek alacak'} · {debt.status === 'settled' ? 'Kapandı' : 'Aktif'}</p></div><strong>{formatMoney(createMoney(debt.outstandingPrincipalMinorUnits, debt.principal.currency))}</strong></div>
         <div className="budget-note">Başlangıç: {formatMoney(debt.principal)} · Açılış: {debt.openedOn}{debt.dueOn ? ' · Vade: ' + debt.dueOn : ''}{debt.annualInterestBasisPoints !== null ? ' · Yıllık faiz: %' + (debt.annualInterestBasisPoints / 100).toLocaleString('tr-TR') : ''}</div>
+        {debt.status === 'active' && debt.annualInterestBasisPoints !== null && <div className="debt-interest-estimate">
+          <div><span>Bugüne kadar tahmini birikmiş faiz</span><b>{formatMoney(calculateDebtInterestAccrued(debt, localDateString()))}</b></div>
+          {debt.dueOn && debt.dueOn >= localDateString() && <div><span>Vade gününe tahmini faiz</span><b>{formatMoney(calculateDebtInterestAccrued(debt, debt.dueOn))}</b></div>}
+          <small>Basit faiz tahminidir; son ödeme tarihinden sonra kalan anapara üzerinden hesaplanır. Sözleşmedeki bileşik faiz, ödeme planı ve banka masraflarının yerine geçmez.</small>
+        </div>}
         {debt.repayments.length > 0 && <details className="debt-history"><summary>{debt.repayments.length} geri ödeme / tahsilat kaydı</summary>{debt.repayments.map(item => <div className="forecast-event-list" key={item.transactionId}><div><span>{item.paidOn}</span><b>{formatMoney(item.amount)}</b><strong>Anapara {formatMoney(createMoney(item.principalMinorUnits, item.amount.currency))} · Faiz/masraf {formatMoney(createMoney(item.interestMinorUnits + item.feeMinorUnits, item.amount.currency))}</strong></div></div>)}</details>}
         {debt.status === 'active' && <button className="secondary-button" onClick={() => { setRepayingDebtId(repayingDebtId === debt.id ? '' : debt.id); setRepaymentDate(localDateString()); setRepaymentPrincipal(''); setRepaymentInterest(''); setRepaymentFee('') }}>{debt.direction === 'payable' ? 'Geri ödeme kaydet' : 'Tahsilat kaydet'}</button>}
         {repayingDebtId === debt.id && <form className="entry-form" onSubmit={event => void postRepayment(debt, event)}>
