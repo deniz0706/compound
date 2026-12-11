@@ -1,5 +1,5 @@
 import type { Money } from './money'
-import { calculateAssetValue, ASSET_QUANTITY_SCALE, MAX_UNIT_PRICE_EXTRA_DIGITS } from './asset'
+import { calculateAssetValue, MAX_UNIT_PRICE_EXTRA_DIGITS } from './asset'
 
 export type AssetTradeSide = 'buy' | 'sell'
 
@@ -67,8 +67,5 @@ export function validateAssetTradeInput(input: AssetTradeInput): void {
   }
   if (typeof input.occurredAt !== 'string' || !Number.isFinite(Date.parse(input.occurredAt))) {
     throw new TypeError('İşlem tarihi geçersiz.')
-  }
-  if (input.quantityScaled > ASSET_QUANTITY_SCALE * Number.MAX_SAFE_INTEGER) {
-    throw new RangeError('İşlem miktarı desteklenen sınırı aşıyor.')
   }
 }
