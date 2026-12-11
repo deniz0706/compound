@@ -47,7 +47,7 @@ export function usePaymentActions(params: Params) {
   }
 
   const updateObligationStatus = async (item: FinancialObligation, status: FinancialObligation['status']) => {
-    await params.persistObligation({ ...item, status, updated_at: new Date().toISOString() })
+    await params.persistObligation({ ...item, status, manualSettledAt: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
     await params.reload()
   }
 
