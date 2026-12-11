@@ -13,6 +13,7 @@ import { validateAssetHolding, validateAssetValuation, type AssetHolding, type A
 import { BACKUP_STORES, type BackupStoreName } from './backup'
 import { validateCardStatementRecord, type CardStatementRecord } from '../domain/card-statement-record'
 import { localDateString } from '../domain/date'
+import { validateAssetTradeLedger } from '../domain/asset-trade'
 
 export interface DataAuditIssue {
   severity: 'error' | 'warning'
@@ -97,6 +98,13 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
 
   validate('accounts', accounts, validateAccount)
   validate('transactions', transactions, validateTransaction)
+  try {
+    validateAssetTradeLedger(transactions)
+  } catch (cause) {
+    add('error', 'invalid-asset-trade-ledger', 'transactions', null,
+      cause instanceof Error ? cause.message : 'Varlık işlem anapara/masraf eşleşmesi doğrulanamadı.')
+  }
+
   validate('budgets', budgets, validateBudget)
   for (const category of categories) { try { validateCategory(category, categories) } catch (cause) { add('error', 'invalid-record', 'categories', category.id, cause instanceof Error ? cause.message : 'Kategori doğrulanamadı.') } }
   validate('obligations', obligations, validateObligation)
@@ -106,6 +114,13 @@ export async function auditLocalData(now = new Date()): Promise<DataAuditReport>
   validate('recurringTransactions', recurring, validateRecurringTransaction)
   validate('exchangeRates', rates, validateExchangeRate)
   validate('assetHoldings', assetHoldings, validateAssetHolding)
+  const knownHoldingIds = new Set(assetHoldings.map(item => item.id))
+  for (const trade of active<FinancialTransaction>('transactions').filter(item => item.assetTradeAllocation)) {
+    if (!knownHoldingIds.has(trade.assetTradeAllocation!.holdingId)) {
+      add('error', 'missing-asset-trade-holding', 'transactions', trade.id, 'Varlık işlem hareketinin bağlı olduğu portföy kaydı bulunamadı.')
+    }
+  }
+
   for (const holding of active<AssetHolding>('assetHoldings')) {
     if (!holding.accountId) continue
     const custody = accountById.get(holding.accountId)
