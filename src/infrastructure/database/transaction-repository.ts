@@ -15,6 +15,7 @@ export interface TransactionRepository {
 export class IndexedDbTransactionRepository implements TransactionRepository {
   async save(transaction: FinancialTransaction): Promise<void> {
     if (transaction.debtAllocation) throw new TypeError('Borç bağlantılı hareketleri borç deposu üzerinden kaydet.')
+    if (transaction.assetTradeAllocation) throw new TypeError('Varlık işlem hareketleri atomik varlık işlem deposu üzerinden kaydedilmelidir.')
     validateTransaction(transaction)
     const database = await getDatabase()
     const tx = database.transaction(['accounts', 'categories', 'transactions', 'syncOutbox'], 'readwrite')
@@ -76,6 +77,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     if (items.length === 0) return
     for (const item of items) {
       if (item.debtAllocation) throw new TypeError('Borç bağlantılı hareketler toplu işlem veya ekstre içe aktarma ile kaydedilemez.')
+      if (item.assetTradeAllocation) throw new TypeError('Varlık işlem hareketleri toplu işlem veya ekstre içe aktarma ile kaydedilemez.')
       validateTransaction(item)
     }
     const database = await getDatabase()
@@ -156,6 +158,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     const store = tx.objectStore('transactions'), transaction = await store.get(id)
     if (!transaction || transaction.deleted_at !== null) { await tx.done; return }
     if (transaction.debtAllocation) throw new TypeError('Borç bağlantılı hareket silinemez; borç kaydını geri ödemelerle kapat.')
+    if (transaction.assetTradeAllocation) throw new TypeError('Varlık işlem hareketleri tek başına silinemez; atomik düzeltme işlemi kullanılmalıdır.')
     const deleted = markDeleted(transaction, now)
     await store.put(deleted)
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('transactions', deleted, transaction, now))
