@@ -117,12 +117,12 @@ export function buildPaymentCommitmentMigrationReport(
       id: 'preview', origin
     } as PaymentCommitment)
     const settlements: PaymentSettlement[] = []
+    const reasons: string[] = []
     if (!accountById.has(statement.accountId) || accountById.get(statement.accountId)?.deleted_at !== null) {
       missingAccountReferences.add('statement:' + statement.id + ':' + statement.accountId)
       reasons.push('Ekstre hesabı bulunamadı veya silinmiş.')
     }
     let remaining = statement.actualMinimumPaymentMinorUnits
-    const reasons: string[] = []
     for (const payment of [...statement.payments].sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.transactionId.localeCompare(b.transactionId))) {
       const transaction = transactionById.get(payment.transactionId)
       if (!transaction || transaction.deleted_at !== null || transaction.kind !== 'transfer' ||
