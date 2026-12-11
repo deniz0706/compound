@@ -119,12 +119,6 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   })), [portfolio.rows, displayCurrency, exchangeRates])
   const displayTotal = useMemo(() => sumAssetDisplayValues(displayRows.map(row => row.displayValue)), [displayRows])
   const displayMissingCurrencies = [...new Set(displayRows.filter(row => row.value && !row.displayValue).map(row => row.value!.currency))].sort()
-  const chartRateAvailable = displayCurrency === 'TRY' || Boolean(findApplicableRate(exchangeRates, 'TRY', displayCurrency, new Date()))
-  const chartCurrency: CurrencyCode = chartRateAvailable ? displayCurrency : 'TRY'
-  const chartPoints = series.points.map(point => ({
-    timestamp: point.timestamp,
-    value: convertAssetChartValue(point.valueTry, chartCurrency, exchangeRates) ?? point.valueTry
-  }))
 
   const refreshPrices = useCallback(async (force: boolean) => {
     if (refreshingRef.current) return
@@ -227,6 +221,13 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     return buildPortfolioSeries({ holdings: active, valuations, rates: exchangeRates, priceHistory, from, to: nowMs, points: 72 })
   }, [active, valuations, exchangeRates, priceHistory, range])
   const seriesChange = describeChange(series.points)
+
+  const chartRateAvailable = displayCurrency === 'TRY' || Boolean(findApplicableRate(exchangeRates, 'TRY', displayCurrency, new Date()))
+  const chartCurrency: CurrencyCode = chartRateAvailable ? displayCurrency : 'TRY'
+  const chartPoints = series.points.map(point => ({
+    timestamp: point.timestamp,
+    value: convertAssetChartValue(point.valueTry, chartCurrency, exchangeRates) ?? point.valueTry
+  }))
 
   const rowChanges = useMemo(() => {
     const nowMs = Date.now()
