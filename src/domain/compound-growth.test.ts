@@ -3,7 +3,7 @@ import { simulateCompoundGrowth } from './compound-growth'
 
 describe('simulateCompoundGrowth', () => {
   it('keeps the initial capital unchanged at a zero return rate', () => {
-    const points = simulateCompoundGrowth({ initialCapitalMinorUnits: 100_000, monthlyContributionMinorUnits: 0, annualReturnPercent: 0, years: 1 })
+    const points = simulateCompoundGrowth({ initialCapitalMinorUnits: 100_000, monthlyContributionMinorUnits: 0, annualReturnPercent:  0, years: 1 })
     expect(points).toHaveLength(13)
     expect(points[0]).toMatchObject({ month: 0, balanceMinorUnits: 100_000, gainMinorUnits: 0 })
     expect(points.at(-1)?.balanceMinorUnits).toBe(100_000)
@@ -37,9 +37,34 @@ describe('simulateCompoundGrowth', () => {
     expect(Math.abs(points.at(-1)!.realBalanceMinorUnits - 100_000)).toBeLessThan(2)
   })
 
-  it('rejects invalid inflation assumptions', () => {
+  it('applies a different inflation assumption to each projection year', () => {
+    const points = simulateCompoundGrowth({
+      initialCapitalMinorUnits: 100_000,
+      monthlyContributionMinorUnits: 0,
+      annualReturnPercent: 0,
+      annualInflationRates: [20, 10],
+      years: 2
+    })
+    expect(points[12].realBalanceMinorUnits).toBe(83_333)
+    expect(points[24].realBalanceMinorUnits).toBe(75_758)
+  })
+
+  it('carries the last inflation assumption forward for longer projections', () => {
+    const points = simulateCompoundGrowth({
+      initialCapitalMinorUnits: 100_000,
+      monthlyContributionMinorUnits: 0,
+      annualReturnPercent: 0,
+      annualInflationRates: [20, 10],
+      years: 3
+    })
+    expect(points[36].realBalanceMinorUnits).toBeLessThan(points[24].realBalanceMinorUnits)
+  })
+
+  it('rejects invalid inflation assumptions and paths', () => {
     expect(() => simulateCompoundGrowth({ initialCapitalMinorUnits: 0, monthlyContributionMinorUnits: 0, annualReturnPercent: 5, annualInflationPercent: -1, years: 1 })).toThrow()
     expect(() => simulateCompoundGrowth({ initialCapitalMinorUnits: 0, monthlyContributionMinorUnits: 0, annualReturnPercent: 5, annualInflationPercent: 101, years: 1 })).toThrow()
+    expect(() => simulateCompoundGrowth({ initialCapitalMinorUnits: 0, monthlyContributionMinorUnits: 0, annualReturnPercent: 5, annualInflationRates: [], years: 1 })).toThrow()
+    expect(() => simulateCompoundGrowth({ initialCapitalMinorUnits: 0, monthlyContributionMinorUnits: 0, annualReturnPercent: 5, annualInflationRates: [20, 101], years: 1 })).toThrow()
   })
 
   it('rejects invalid money, rate, duration and unsafe results', () => {
