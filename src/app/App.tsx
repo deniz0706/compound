@@ -104,7 +104,8 @@ function App() {
   const [growthInitial, setGrowthInitial] = useState('100.000')
   const [growthMonthly, setGrowthMonthly] = useState('5.000')
   const [growthRate, setGrowthRate] = useState('10')
-  const [growthInflation, setGrowthInflation] = useState('0')
+  const [growthInflation, setGrowthInflation] = useState('20')
+  const [growthInflationMode, setGrowthInflationMode] = useState<'tcmb' | 'manual'>('tcmb')
   const [growthYears, setGrowthYears] = useState('10')
   const [rateSyncing, setRateSyncing] = useState(false)
   const [rateSyncMessage, setRateSyncMessage] = useState('')
@@ -1477,6 +1478,8 @@ function App() {
             setYears={setGrowthYears}
             annualInflation={growthInflation}
             setAnnualInflation={setGrowthInflation}
+            inflationMode={growthInflationMode}
+            setInflationMode={setGrowthInflationMode}
           />}
 
           {incomeAllocationPrompt && <IncomeAllocationPrompt
