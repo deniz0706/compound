@@ -801,3 +801,8 @@ table,.import-preview,.import-table-wrap{
 .assets-page .form-row label,.assets-page label{min-width:0}
 .assets-page input,.assets-page select{width:100%;min-width:0}
 @media(max-width:560px){.assets-page .section-heading{align-items:flex-start;gap:10px}.assets-page .section-heading .primary-button{white-space:nowrap}.asset-card .panel-title{flex-direction:column}}
+
+.asset-history{border-top:1px solid var(--border-subtle);padding-top:10px}
+.asset-history summary{cursor:pointer;color:var(--text-secondary);font-size:13px;font-weight:650}
+.asset-history-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:12px}
+.asset-history-row small{color:var(--text-secondary)}
