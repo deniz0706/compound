@@ -67,4 +67,16 @@ describe('buildFinancialInsights', () => {
     })
     expect(insights).toEqual([])
   })
+  it('explains missing and stale asset prices separately from exchange rates', () => {
+    const insights = buildFinancialInsights({
+      spendablePositions: [], cashflowForecast: [], budgets: [], categories: [], transactions: [],
+      monthIncome: 0, monthExpense: 0, savingsRate: null,
+      missingAssets: ['gold:gram:24k'], staleAssets: ['gold:quarter:22k']
+    })
+    expect(insights).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'missing-asset-valuations', action: expect.stringContaining('Altın & Varlıklar') }),
+      expect.objectContaining({ id: 'stale-asset-valuations', action: expect.stringContaining('değerleme') })
+    ]))
+  })
+
 })
