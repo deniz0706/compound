@@ -254,4 +254,4 @@
 - Split CSV statement import and recurring/subscription detection into two independent, collapsed tools instead of presenting them as one combined utilities drawer.
 - Moved category creation, editing, merging and archiving from the transaction history tools into Settings. Transaction history retains only transaction-specific bulk categorization and retroactive-rule actions.
 - This keeps category taxonomy management in one predictable settings location while preserving quick categorization where it is needed during transaction review.
-- Verification: pending the latest GitHub Actions run.
+- Verification: GitHub Actions passed on the implementation commit: `npm install`, `npm test`, and `npm run build`. No device verification has been performed.
