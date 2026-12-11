@@ -14,6 +14,7 @@ import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate
 import { validateAssetHolding, validateAssetValuation, type AssetHolding, type AssetValuation } from '../domain/asset'
 import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
 import { localDateString } from '../domain/date'
+import { validateAssetTradeLedger } from '../domain/asset-trade'
 
 export const BACKUP_FORMAT_VERSION = 7
 export const BACKUP_DATABASE_VERSION = 15
@@ -220,6 +221,12 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   })
   const transactionMap = new Map((data.transactions as FinancialTransaction[]).map(item => [item.id, item]))
+  try {
+    validateAssetTradeLedger(data.transactions as FinancialTransaction[])
+  } catch (cause) {
+    throw new TypeError('Yedekte varlık alım/satım hareketlerinin anapara-masraf eşleşmesi bozuk: ' + (cause instanceof Error ? cause.message : 'Bilinmeyen hata.'))
+  }
+
   validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row); const category = categoryMap.get(row.categoryId); if (!category || category.kind !== 'expense') throw new TypeError('Bütçe kategorisi yedekte bulunamadı.') })
   const debtRepaymentAllocations = new Map<string, number>()
   const debtOriginIds = new Set<string>()
@@ -241,6 +248,12 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   })
   const assetHoldingRows = validateRows<AssetHolding>(data.assetHoldings, 'Varlık', validateAssetHolding)
   const assetHoldingIds = new Set(assetHoldingRows.map(item => item.id))
+  for (const trade of (data.transactions as FinancialTransaction[]).filter(item => item.deleted_at === null && item.assetTradeAllocation)) {
+    if (!assetHoldingIds.has(trade.assetTradeAllocation!.holdingId)) {
+      throw new TypeError('Varlık işlem hareketi yedekte bulunmayan bir portföy kaydına bağlı.')
+    }
+  }
+
   for (const holding of assetHoldingRows) {
     if (!holding.accountId) continue
     const custody = accountMap.get(holding.accountId)
