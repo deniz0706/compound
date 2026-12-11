@@ -100,3 +100,29 @@ export function validateAssetTradeLedgerPair(
     throw new TypeError('Varlık işlem anapara ve masraf hareketleri birbiriyle eşleşmiyor.')
   }
 }
+
+
+/**
+ * Validates the complete active ledger representation of every trade in a dataset.
+ * This is used at import/audit boundaries where individual rows may have been
+ * separated from the atomic local write by a damaged backup or remote conflict.
+ */
+export function validateAssetTradeLedger(transactions: FinancialTransaction[]): void {
+  const groups = new Map<string, FinancialTransaction[]>()
+  for (const transaction of transactions) {
+    if (transaction.deleted_at !== null || !transaction.assetTradeAllocation) continue
+    const tradeId = transaction.assetTradeAllocation.tradeId
+    const group = groups.get(tradeId) ?? []
+    group.push(transaction)
+    groups.set(tradeId, group)
+  }
+
+  for (const [tradeId, group] of groups) {
+    const principals = group.filter(item => item.assetTradeAllocation?.role === 'principal')
+    const fees = group.filter(item => item.assetTradeAllocation?.role === 'fee')
+    if (principals.length !== 1 || fees.length > 1) {
+      throw new TypeError('Varlık işlemi ' + tradeId + ' için tek bir anapara ve en fazla bir masraf satırı bulunmalı.')
+    }
+    validateAssetTradeLedgerPair(principals[0], fees[0])
+  }
+}
