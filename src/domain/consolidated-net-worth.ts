@@ -2,7 +2,7 @@ import { calculateAccountBalance, type FinancialAccount } from './account'
 import type { ExchangeRate } from './exchange-rate'
 import { convertMoney } from './exchange-rate'
 import type { FinancialTransaction } from './transaction'
-import type { FinancialDebt } from './debt'
+import { validateDebt, type FinancialDebt } from './debt'
 import { createMoney, type CurrencyCode } from './money'
 
 export interface ConsolidatedNetWorth {
@@ -66,6 +66,7 @@ export function calculateConsolidatedNetWorth(
   }
   const cutoffDate = at.toISOString().slice(0, 10)
   for (const debt of debts) {
+    validateDebt(debt)
     if (debt.openedOn > cutoffDate || (debt.deleted_at !== null && debt.deleted_at <= at.toISOString())) continue
     const principalPaid = debt.repayments.filter(item => item.paidOn <= cutoffDate).reduce((sum, item) => sum + item.principalMinorUnits, 0)
     const outstanding = debt.principal.minorUnits - principalPaid
