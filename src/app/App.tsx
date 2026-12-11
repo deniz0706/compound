@@ -147,6 +147,7 @@ function App() {
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null)
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [showTransactionForm, setShowTransactionForm] = useState(false)
+  const [savingTransaction, setSavingTransaction] = useState(false)
   const [quickAddMode, setQuickAddMode] = useState(false)
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>([])
   const [retroactiveRule, setRetroactiveRule] = useState<CategoryRule | null>(null)
@@ -762,6 +763,8 @@ function App() {
 
   async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (savingTransaction) return
+    setSavingTransaction(true)
     setError('')
     try {
       const selected = accounts.find(account => account.id === entryAccount)
@@ -785,7 +788,7 @@ function App() {
         ...metadata,
         kind: entryKind as TransactionKind,
         amount: parsed,
-        title: entryTitle.trim() || (quickAddMode ? customCategories.find(category => category.id === entryCategory)?.name ?? 'Harcama' : ''),
+        title: entryTitle.trim() || (quickAddMode ? customCategories.find(category => category.id === entryCategory)?.name ?? SYSTEM_CATEGORIES.find(category => category.id === entryCategory)?.name ?? 'Harcama' : ''),
         categoryId: entryKind === 'transfer' ? null : entryCategory || null,
         accountId: selected.id,
         destinationAccountId: destination?.id ?? null,
@@ -818,6 +821,8 @@ function App() {
       await reload()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'İşlem kaydedilemedi.')
+    } finally {
+      setSavingTransaction(false)
     }
   }
 
@@ -1125,6 +1130,7 @@ function App() {
               onDateChange={setEntryDate}
               onClose={() => setShowTransactionForm(false)}
               onSubmit={saveTransaction}
+              saving={savingTransaction}
             />
 
             <TransactionListPanel
