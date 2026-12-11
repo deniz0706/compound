@@ -5,6 +5,7 @@ import type { CategoryBudget } from '../../domain/budget'
 import type { FinancialCategory } from '../../domain/category'
 import { SYSTEM_CATEGORIES, createSystemCategories } from '../../domain/category'
 import type { FinancialObligation } from '../../domain/obligation'
+import type { FinancialDebt } from '../../domain/debt'
 import type { AllocationRule } from '../../domain/allocation'
 import type { CapitalGoal } from '../../domain/capital-goal'
 import type { RecurringTransaction } from '../../domain/recurring-transaction'
@@ -21,7 +22,7 @@ interface CompoundDB extends DBSchema {
   capitalGoals: { key: string; value: CapitalGoal; indexes: { 'by-updated-at': string } }
   allocationRules: { key: string; value: AllocationRule; indexes: { 'by-updated-at': string } }
   recurringTransactions: { key: string; value: RecurringTransaction; indexes: { 'by-updated-at': string; 'by-next-due-on': string } }
-  obligations: { key: string; value: FinancialObligation; indexes: { 'by-updated-at': string; 'by-due-on': string } }
+  obligations: { key: string; value: FinancialObligation; indexes: { 'by-updated-at': string; 'by-due-on': string } }\n  debts: { key: string; value: FinancialDebt; indexes: { 'by-updated-at': string; 'by-due-on': string } }
   exchangeRates: { key: string; value: ExchangeRate; indexes: { 'by-effective-at': string; 'by-pair': [string, string] } }
   syncOutbox: { key: string; value: SyncOutboxEntry; indexes: { 'by-created-at': string; 'by-record-id': string } }
   syncConflicts: { key: string; value: SyncConflictEntry; indexes: { 'by-detected-at': string; 'by-record-id': string } }
@@ -30,7 +31,7 @@ interface CompoundDB extends DBSchema {
 }
 
 const DATABASE_NAME = 'compound-local'
-const DATABASE_VERSION = 13
+const DATABASE_VERSION = 14
 
 const databasePromises = new Map<string, Promise<IDBPDatabase<CompoundDB>>>()
 
@@ -202,7 +203,7 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           obligations.createIndex('by-due-on', 'dueOn')
         }
         if (oldVersion < 12) database.createObjectStore('categoryRules', { keyPath: 'id' })
-        if (oldVersion < 13) {
+        if (oldVersion < 14) {\n          const debts = database.createObjectStore('debts', { keyPath: 'id' })\n          debts.createIndex('by-updated-at', 'updated_at')\n          debts.createIndex('by-due-on', 'dueOn')\n        }\n        if (oldVersion < 13) {
           const statements = database.createObjectStore('cardStatements', { keyPath: 'id' })
           statements.createIndex('by-account', 'accountId')
           statements.createIndex('by-closing-date', 'closingDate')
