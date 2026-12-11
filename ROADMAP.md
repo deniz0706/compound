@@ -88,7 +88,8 @@
 - [x] Include outstanding payables and receivables in consolidated net worth and historical net-worth calculations, with date-aware principal balances and FX completeness handling.
 - [x] Add atomic repository operations for debt origination and repayment; prevent generic transaction edits/deletes from bypassing debt linkage integrity.
 - [x] Add a user-facing debt workflow for borrowed/lent money, loans, principal/interest/fee repayments, account selection, and settlement history.
-- [ ] Add repayment schedules and interest accrual/forecasting; annual interest is currently stored as an assumption only.
+- [x] Estimate simple interest accrued on outstanding principal from opening/last repayment date through today or the due date; clearly label estimates and avoid treating them as contractual figures.
+- [ ] Add configurable amortization/repayment schedules with payment-by-payment principal and interest forecasts; exact lender compounding and fees remain contract-specific.
 - [x] Support counterparty, principal, currency, dates, optional interest/fees, partial repayments, and outstanding balance (scheduled repayments remain a separate open item above).
 - [x] Distinguish liabilities from receivables and include both correctly in net worth without counting principal repayment as income/expense.
 - [x] Link repayments to existing ledger records and prevent duplicates; interest and fees remain expenses.
