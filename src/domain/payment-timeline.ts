@@ -121,7 +121,7 @@ export function buildPaymentTimeline(input: PaymentTimelineInput): PaymentTimeli
   for (const item of recurring) {
     if (item.kind !== 'expense') continue
     const represented = obligations.some(obligation =>
-      obligation.deleted_at === null && obligation.status === 'pending' &&
+      obligation.deleted_at === null && obligation.status !== 'cancelled' &&
       obligation.dueOn === item.dueOn && obligation.amount.currency === item.amount.currency &&
       obligation.amount.minorUnits === item.amount.minorUnits &&
       obligation.title.trim().toLocaleLowerCase('tr-TR') === item.title.trim().toLocaleLowerCase('tr-TR')
