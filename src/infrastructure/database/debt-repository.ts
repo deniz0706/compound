@@ -48,7 +48,7 @@ export class IndexedDbDebtRepository {
     const previousDebt = await debtStore.get(debt.id)
     if (!previousDebt || previousDebt.deleted_at !== null) throw new TypeError('Güncellenecek borç kaydı bulunamadı.')
     const account = await tx.objectStore('accounts').get(transaction.accountId)
-    if (!account || account.deleted_at !== null || account.type === 'credit' || account.openingBalance.currency !== transaction.amount.currency) {
+    if (!account || account.deleted_at !== null || account.archivedAt != null || account.type === 'credit' || account.openingBalance.currency !== transaction.amount.currency) {
       throw new TypeError('Borç geri ödeme hareketi kredi kartı olmayan ve aynı para biriminde bir hesaba bağlı olmalı.')
     }
     if (transaction.categoryId) {
