@@ -6,6 +6,14 @@ export type TransactionKind = 'income' | 'expense' | 'transfer'
 
 export interface TransactionSplit { categoryId: string | null; amountMinorUnits: number; note?: string | null }
 
+export interface DebtTransactionAllocation {
+  debtId: string
+  direction: 'payable' | 'receivable'
+  principalMinorUnits: number
+  interestMinorUnits: number
+  feeMinorUnits: number
+}
+
 export interface FinancialTransaction extends RecordMetadata {
   kind: TransactionKind
   amount: Money
@@ -23,6 +31,8 @@ export interface FinancialTransaction extends RecordMetadata {
   importHash?: string
   tags?: string[]
   splits?: TransactionSplit[]
+  /** Separates debt principal (balance-sheet movement) from recognized interest/fees. */
+  debtAllocation?: DebtTransactionAllocation
 }
 
 export function validateTransaction(transaction: FinancialTransaction): void {
@@ -45,6 +55,18 @@ export function validateTransaction(transaction: FinancialTransaction): void {
   if (transaction.importBatchId !== undefined && !transaction.importBatchId.trim()) throw new TypeError('Import batch ID cannot be empty.')
   if (transaction.importHash !== undefined && !transaction.importHash.trim()) throw new TypeError('Import hash cannot be empty.')
   if (transaction.tags && (transaction.tags.length > 20 || transaction.tags.some(tag => !tag.trim() || tag.length > 30))) throw new TypeError('Transaction tags must contain up to 20 non-empty labels of at most 30 characters.')
+  if (transaction.debtAllocation) {
+    const allocation = transaction.debtAllocation
+    if (transaction.kind === 'transfer' || !allocation.debtId.trim()) throw new TypeError('Debt allocation requires an income or expense transaction and a debt ID.')
+    if ((allocation.direction === 'payable' && transaction.kind !== 'expense') ||
+        (allocation.direction === 'receivable' && transaction.kind !== 'income')) throw new TypeError('Debt allocation direction must match the transaction kind.')
+    for (const value of [allocation.principalMinorUnits, allocation.interestMinorUnits, allocation.feeMinorUnits]) {
+      if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('Debt allocation components must be non-negative safe integers.')
+    }
+    const allocated = allocation.principalMinorUnits + allocation.interestMinorUnits + allocation.feeMinorUnits
+    if (!Number.isSafeInteger(allocated) || allocated !== transaction.amount.minorUnits) throw new RangeError('Debt allocation components must equal the transaction amount.')
+    if (transaction.splits) throw new TypeError('Debt allocation transactions cannot also use category splits.')
+  }
   if (transaction.splits) {
     if (transaction.kind === 'transfer' || transaction.splits.length < 2 || transaction.splits.length > 20) throw new TypeError('Only income or expense transactions can have 2 to 20 splits.')
     let splitTotal = 0
@@ -56,4 +78,13 @@ export function validateTransaction(transaction: FinancialTransaction): void {
     if (splitTotal !== transaction.amount.minorUnits) throw new RangeError('Split amounts must equal the transaction amount.')
   }
   if (Boolean(transaction.importBatchId) !== Boolean(transaction.importHash)) throw new TypeError('Import batch and hash must be provided together.')
+}
+
+/** Amount recognized as income/expense. Principal changes the balance sheet, not profit or spending. */
+export function getRecognizedTransactionAmountMinorUnits(transaction: FinancialTransaction): number {
+  if (transaction.deleted_at !== null) return 0
+  if (!transaction.debtAllocation) return transaction.amount.minorUnits
+  const recognized = transaction.debtAllocation.interestMinorUnits + transaction.debtAllocation.feeMinorUnits
+  if (!Number.isSafeInteger(recognized)) throw new RangeError('Recognized debt movement exceeds the safe integer range.')
+  return recognized
 }
