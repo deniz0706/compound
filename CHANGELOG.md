@@ -1,7 +1,8 @@
 ## Implementation checkpoint — first automatic market-price refresh — 2026-12-11
 
 - [x] Add CoinGecko TRY spot-price adapter for Bitcoin, Ethereum, and Solana.
-- [x] Add XAUS TRY-per-gram spot adapter for 24k gram gold and gram silver.
+- [x] Add XAUS TRY-per-gram spot pricing for 24k gram gold; derive gram silver from XAUS silver USD/troy-ounce spot × response USD/TRY rate ÷ 31.1034768, rejecting stale metal data and stale FX.
+- [x] Use XAUS compact responses to avoid downloading the unused full FX table.
 - [x] Add a one-tap “Fiyatları güncelle” action and automatically refresh supported assets when the portfolio screen opens; append dated valuation snapshots using the latest known quantity.
 - [x] Preserve old valuation snapshots and label the source on each new snapshot.
 - [x] Reject invalid/non-positive prices and reject metal responses explicitly marked stale.
