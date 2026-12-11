@@ -1,4 +1,20 @@
 # COMPOUND — Changelog
+## Implementation checkpoint — manual gold and investment holdings — 2026-12-11
+
+- [x] Add separate asset-instrument and dated valuation models; quantity is fixed to six decimal places and value is calculated with integer arithmetic.
+- [x] Add presets for 24k/22k gram gold and quarter, half, full, and Cumhuriyet coins. Different purities and instruments have distinct identities and units.
+- [x] Add manual holdings for equities, funds, crypto assets, and custom assets with user-defined instrument codes and units.
+- [x] Add a dedicated “Altın & Varlıklar” screen to create holdings and append new quantity/price snapshots with currency, source, and effective timestamp.
+- [x] Preserve valuation history and use the latest snapshot effective at each reporting date in current and six-month historical net worth.
+- [x] Convert non-TRY valuation currencies using the applicable dated FX rate; report missing FX/price data and flag manual prices older than five days.
+- [x] Add IndexedDB v15 stores, local repository operations, sync outbox records, backup format v7 compatibility, and data-audit checks.
+- [x] Add regression tests for exact quantity × price arithmetic, atomic persistence, stale-price warnings, and historical valuation snapshots.
+- [ ] Link purchases and sales to cash/investment ledger movements. Until then, manually tracked holdings are standalone valuations and must not also be included in account balances.
+- [ ] Add automatic market-price feeds; manual valuation remains the offline baseline.
+- [ ] Verify the new screen and net-worth totals on Android and iPhone PWA after CI/build.
+
+**Behavior boundary:** This is manual portfolio valuation, not brokerage/trading integration. It does not create buy/sell ledger transactions or automatically reconcile investment account cash. A holding's dated snapshot contains both quantity and unit price so changes to quantity do not rewrite earlier net-worth history.
+
 
 ## Implementation checkpoint — personal debts and receivables workflow — 2026-12-11
 
