@@ -1,3 +1,4 @@
+import type { FinancialAccount } from './account'
 import type { CardStatementRecord } from './card-statement-record'
 import type { FinancialDebt } from './debt'
 import type { PaymentCommitment, PaymentCommitmentOrigin, PaymentSettlement } from './obligation'
@@ -7,6 +8,7 @@ import { forecastRecurringOccurrences, type RecurringTransaction } from './recur
 import type { FinancialTransaction } from './transaction'
 
 export interface PaymentCommitmentMigrationInput {
+  accounts: FinancialAccount[]
   obligations: PaymentCommitment[]
   statements: CardStatementRecord[]
   debts: FinancialDebt[]
@@ -41,10 +43,12 @@ export interface PaymentCommitmentMigrationReport {
     installmentOccurrences: number
     recurringTemplates: number
     recurringOccurrences: number
+    legacyManualPaid: number
   }
   candidates: PaymentMigrationCandidate[]
   duplicateSourceKeys: string[]
   missingTransactionReferences: string[]
+  missingAccountReferences: string[]
   sharedTransferReferences: string[]
   summary: { safe: number; review: number; excluded: number }
 }
@@ -57,7 +61,8 @@ export interface PaymentCommitmentMigrationReport {
 export function buildPaymentCommitmentMigrationReport(
   input: PaymentCommitmentMigrationInput
 ): PaymentCommitmentMigrationReport {
-  const { obligations, statements, debts, transactions, recurringTemplates, fromDate, throughDate } = input
+  const { accounts, obligations, statements, debts, transactions, recurringTemplates, fromDate, throughDate } = input
+  const accountById = new Map(accounts.map(account => [account.id, account]))
   const transactionById = new Map(transactions.map(transaction => [transaction.id, transaction]))
   const activeStatements = statements.filter(item => item.deleted_at === null)
   const activeDebts = debts.filter(item => item.deleted_at === null && item.status === 'active')
@@ -88,6 +93,12 @@ export function buildPaymentCommitmentMigrationReport(
   const sharedTransferReferences = [...statementTransfers].filter(id => installmentTransfers.has(id)).sort()
   const sharedTransferSet = new Set(sharedTransferReferences)
   const missingTransactionReferences = new Set<string>()
+  const missingAccountReferences = new Set<string>()
+  for (const obligation of obligations) {
+    if (obligation.deleted_at === null && obligation.accountId && (!accountById.has(obligation.accountId) || accountById.get(obligation.accountId)?.deleted_at !== null)) {
+      missingAccountReferences.add('obligation:' + obligation.id + ':' + obligation.accountId)
+    }
+  }
   const candidates: PaymentMigrationCandidate[] = []
 
   const addCandidate = (candidate: PaymentMigrationCandidate) => {
@@ -106,6 +117,10 @@ export function buildPaymentCommitmentMigrationReport(
       id: 'preview', origin
     } as PaymentCommitment)
     const settlements: PaymentSettlement[] = []
+    if (!accountById.has(statement.accountId) || accountById.get(statement.accountId)?.deleted_at !== null) {
+      missingAccountReferences.add('statement:' + statement.id + ':' + statement.accountId)
+      reasons.push('Ekstre hesabı bulunamadı veya silinmiş.')
+    }
     let remaining = statement.actualMinimumPaymentMinorUnits
     const reasons: string[] = []
     for (const payment of [...statement.payments].sort((a, b) => a.paidAt.localeCompare(b.paidAt) || a.transactionId.localeCompare(b.transactionId))) {
@@ -140,6 +155,10 @@ export function buildPaymentCommitmentMigrationReport(
       const sourceKey = getPaymentCommitmentSourceKey({ id: 'preview', origin } as PaymentCommitment)
       const settlements: PaymentSettlement[] = []
       const reasons: string[] = []
+      if (!accountById.has(purchase.accountId) || accountById.get(purchase.accountId)?.deleted_at !== null) {
+        missingAccountReferences.add('installment:' + purchase.id + ':' + purchase.accountId)
+        reasons.push('Taksit satın alım hesabı bulunamadı veya silinmiş.')
+      }
       for (const payment of part.payments ?? []) {
         const transaction = transactionById.get(payment.transactionId)
         if (!transaction || transaction.deleted_at !== null || transaction.kind !== 'transfer' ||
@@ -177,12 +196,18 @@ export function buildPaymentCommitmentMigrationReport(
       item.amount.minorUnits === occurrence.amount.minorUnits &&
       item.title.trim().toLocaleLowerCase('tr-TR') === occurrence.title.trim().toLocaleLowerCase('tr-TR')
     )
+    if (!accountById.has(occurrence.accountId) || accountById.get(occurrence.accountId)?.deleted_at !== null) {
+      missingAccountReferences.add('recurring:' + occurrence.templateId + ':' + occurrence.accountId)
+    }
     addCandidate({
       sourceKey, origin, title: occurrence.title, dueOn: occurrence.dueOn,
       amountMinorUnits: occurrence.amount.minorUnits, currency: occurrence.amount.currency,
       accountId: occurrence.accountId, settlements: [], manualSettledAt: null,
-      decision: manualOverlap ? 'review' : 'safe',
-      reasons: manualOverlap ? ['Aynı tarih/tutar/başlıkta manuel ödeme var; otomatik eşleştirme yapılmadı.'] : []
+      decision: manualOverlap || !accountById.has(occurrence.accountId) || accountById.get(occurrence.accountId)?.deleted_at !== null ? 'review' : 'safe',
+      reasons: [
+        ...(manualOverlap ? ['Aynı tarih/tutar/başlıkta manuel ödeme var; otomatik eşleştirme yapılmadı.'] : []),
+        ...(!accountById.has(occurrence.accountId) || accountById.get(occurrence.accountId)?.deleted_at !== null ? ['Tekrarlayan ödeme hesabı bulunamadı veya silinmiş.'] : [])
+      ]
     })
   }
 
@@ -215,11 +240,14 @@ export function buildPaymentCommitmentMigrationReport(
       installmentPlans,
       installmentOccurrences,
       recurringTemplates: activeTemplates.length,
-      recurringOccurrences: recurringOccurrences.filter(item => item.kind === 'expense').length
+      recurringOccurrences: recurringOccurrences.filter(item => item.kind === 'expense').length,
+      legacyManualPaid: obligations.filter(item => item.deleted_at === null && item.status === 'paid' &&
+        (item.origin === undefined || item.origin.kind === 'manual') && !item.manualSettledAt && !(item.settlements?.length)).length
     },
     candidates,
     duplicateSourceKeys: [...duplicateSourceKeys].sort(),
     missingTransactionReferences: [...missingTransactionReferences].sort(),
+    missingAccountReferences: [...missingAccountReferences].sort(),
     sharedTransferReferences,
     summary
   }
