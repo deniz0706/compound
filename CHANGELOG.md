@@ -1,3 +1,13 @@
+## Asset market experience redesign — 2026-12-11
+
+- The previous “type a symbol, then press a price-fetch button” flow is being retired as the primary asset-entry experience. It asks the user to know provider-specific codes and puts the market action in the wrong place.
+- Target flow: choose an asset class, search/select a real market instrument from a provider-backed catalogue, then enter owned quantity. The app fills the instrument identity, native quote currency, current unit price, 24-hour movement, and seven-day chart where supported.
+- Crypto and internationally quoted metals should use USD as their native quote currency; portfolio reporting should show both USD and TRY equivalents using a dated FX observation.
+- Gold and silver require a physical spot feed and historical series. A tokenized-gold crypto quote is not a substitute for gram gold or retail coin prices. Retail premiums/spreads must be disclosed separately.
+- Market data should refresh on entry and on a daily cadence with caching, freshness labels, rate-limit handling, and deduplicated valuation snapshots. Manual refresh and manual valuation remain fallbacks.
+- Provider research: CoinGecko documents market discovery/search, USD market quotes, 24-hour percentage changes, and historical market-chart endpoints; the free Demo tier currently documents 100 requests/minute and 10,000 requests/month. Historical granularity and exact access remain plan-dependent. Bullion API documents daily gold/silver spot history, but is an authenticated API and explicitly says values are estimates, not executable quotes. These facts are not sufficient to enable a provider until access, terms, and app-side behavior are validated.
+- No UI/provider implementation is claimed complete in this checkpoint; the current code still uses manual instrument entry and a user-triggered price button. Next implementation checkpoint must build the selector and history view, then validate real API responses and tests.
+
 ## Asset entry correction — unit price and calculated total — 2026-12-11
 
 - Replaced the misleading total-value input with a unit-price input for both new holdings and valuation updates.
