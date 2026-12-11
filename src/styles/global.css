@@ -806,3 +806,19 @@ table,.import-preview,.import-table-wrap{
 .asset-history summary{cursor:pointer;color:var(--text-secondary);font-size:13px;font-weight:650}
 .asset-history-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:12px}
 .asset-history-row small{color:var(--text-secondary)}
+
+.crypto-market-picker{display:grid;gap:9px;position:relative}
+.crypto-market-picker>label{display:grid;gap:7px}
+.crypto-market-results{display:grid;max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised,#172019)}
+.crypto-market-result{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.crypto-market-result:last-child{border-bottom:0}
+.crypto-market-result:hover{background:rgba(166,215,169,.08)}
+.crypto-market-result img{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.crypto-market-result>span{display:grid;gap:3px;flex:1;min-width:0}
+.crypto-market-result small,.crypto-market-result>strong{font-size:11px;color:var(--muted)}
+.crypto-market-result>strong{font-variant-numeric:tabular-nums;text-align:right}
+.crypto-selected{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(166,215,169,.045)}
+.crypto-selected>span,.crypto-sparkline small{font-size:11px;color:var(--muted)}
+.crypto-sparkline{display:grid;gap:5px}
+.crypto-sparkline svg{width:100%;height:88px;color:var(--accent,#a6d7a9);overflow:visible}
+.crypto-sparkline small{text-align:right}
