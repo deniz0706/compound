@@ -85,7 +85,7 @@ export function buildPaymentTimeline(input: PaymentTimelineInput): PaymentTimeli
     if (purchase.deleted_at !== null || !purchase.installmentPlan) continue
     purchase.installmentPlan.installments.forEach((part, index) => {
       const paid = getInstallmentPaidMinorUnits(part)
-      const remaining = Math.max(0, part.amountMinorUnits - paid)
+      const remaining = part.status === 'paid' ? 0 : Math.max(0, part.amountMinorUnits - paid)
       if (remaining <= 0) return
       rows.push({
         id: 'installment:' + purchase.id + ':' + index, date: part.dueOn,
