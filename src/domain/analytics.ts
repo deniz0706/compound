@@ -25,6 +25,7 @@ export function calculateSavingsRate(income: Money, expenses: Money[]): number |
 import { calculateAccountBalance, type FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 import { validateDebt, type FinancialDebt } from './debt'
+import { calculateAssetValuationValue, validateAssetHolding, validateAssetValuation, type AssetHolding, type AssetValuation } from './asset'
 
 export interface NetWorthHistoryPoint {
   month: string
