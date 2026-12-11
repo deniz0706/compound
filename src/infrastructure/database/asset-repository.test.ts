@@ -102,6 +102,16 @@ describe('IndexedDbAssetRepository', () => {
     expect(getRecognizedTransactionAmountMinorUnits(fee)).toBe(500)
   })
 
+  it('allows trading from a cash account in a different currency than the prior valuation', async () => {
+    const repository = new IndexedDbAssetRepository()
+    await repository.createWithValuation(holding, { ...valuation, unitPrice: { minorUnits: 40000, currency: 'USD' } })
+    const db = await getDatabase()
+    await db.add('accounts', account)
+    const rows = tradeRows('buy')
+    await expect(repository.saveTrade(rows.principal, rows.fee, rows.nextValuation)).resolves.toBeUndefined()
+    expect((await db.getAll('assetValuations')).map(item => item.unitPrice.currency)).toEqual(['USD', 'TRY'])
+  })
+
   it('closes a position atomically when the final units are sold', async () => {
     const repository = new IndexedDbAssetRepository()
     await repository.createWithValuation(holding, valuation)
