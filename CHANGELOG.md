@@ -3,7 +3,7 @@
 - Imported the supplied asset domain, portfolio, provider, and assets UI implementation from compound-assets.zip.
 - Added/updated tests for asset domain, portfolio calculations, and market-price provider.
 - Moved transactionMap creation immediately after transaction validation and before debt validation, fixing backup restore TDZ failure.
-- Verification: npm run typecheck and npm test passed in the import workflow.
+- Verification: `npm run typecheck` passed; `npm test` passed with 55 test files / 338 tests. The final source commit was `8864c43`.
 
 ## Implementation checkpoint — searchable USD crypto and metal market data — 2026-12-11
 
