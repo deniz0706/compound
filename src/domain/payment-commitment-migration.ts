@@ -102,12 +102,19 @@ export function buildPaymentCommitmentMigrationReport(
     }
   }
   const candidates: PaymentMigrationCandidate[] = []
+  const proposedSourceKeys = new Set<string>()
 
   const addCandidate = (candidate: PaymentMigrationCandidate) => {
     const existing = existingKeys.has(candidate.sourceKey)
     if (existing) {
       candidate.decision = 'excluded'
       candidate.reasons.push('Bu kaynak olayı için taahhüt kaydı zaten var.')
+    } else if (proposedSourceKeys.has(candidate.sourceKey)) {
+      duplicateSourceKeys.add(candidate.sourceKey)
+      candidate.decision = 'excluded'
+      candidate.reasons.push('Aynı kaynak olayı için raporda yinelenen aday bulundu.')
+    } else {
+      proposedSourceKeys.add(candidate.sourceKey)
     }
     candidates.push(candidate)
   }
