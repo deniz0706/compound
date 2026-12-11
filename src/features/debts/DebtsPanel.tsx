@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Plus, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Plus, X } from 'lucide-react'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialDebt, DebtRepayment } from '../../domain/debt'
 import type { FinancialTransaction } from '../../domain/transaction'
