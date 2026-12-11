@@ -134,6 +134,25 @@ describe('IndexedDbTransactionRepository', () => {
     expect((await repository.findActive()).filter(item => item.id.startsWith('allocation-overflow-'))).toHaveLength(0)
   })
 
+
+  it('prevents generic save and bulk edit from stripping an existing asset-trade link', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', testAccount('account-local', 'Günlük hesap', 10000))
+    const linked: FinancialTransaction = {
+      ...sample,
+      assetTradeAllocation: {
+        tradeId: 'trade-protected', holdingId: 'holding-protected', side: 'buy', role: 'principal',
+        quantityScaled: 1_000_000, grossMinorUnits: sample.amount.minorUnits, feeMinorUnits: 0
+      }
+    }
+    await db.put('transactions', linked)
+    const repository = new IndexedDbTransactionRepository()
+    const stripped = { ...linked, assetTradeAllocation: undefined, title: 'Bağlantıyı koparmaya çalış' }
+    await expect(repository.save(stripped)).rejects.toThrow(/varlık işlem hareketleri genel düzenleme/)
+    await expect(repository.saveMany([stripped])).rejects.toThrow(/varlık işlem hareketleri toplu düzenleme/)
+    expect(await db.get('transactions', linked.id)).toEqual(linked)
+  })
+
   it('soft-deletes without physically removing the record', async () => {
     const db = await getDatabase()
     await db.put('transactions', sample)
