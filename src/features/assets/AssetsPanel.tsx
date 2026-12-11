@@ -126,7 +126,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     const patch = patches[item.id]
     return patch && patch.updated_at > item.updated_at ? patch : item
   }), [holdings, patches])
-  const linkableAccounts = useMemo(() => accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit'), [accounts])
+  const linkableAccounts = useMemo(() => accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit' && account.openingBalance.currency !== 'XAU'), [accounts])
   const portfolio = useMemo(() => buildPortfolio(active, valuations, exchangeRates), [active, valuations, exchangeRates])
   useEffect(() => {
     try { localStorage.setItem('compound.assets.displayCurrency', displayCurrency) } catch { /* preference storage may be unavailable */ }
