@@ -1,5 +1,5 @@
 import type { Money } from './money'
-import type { FinancialTransaction } from './transaction'
+import { validateTransaction, type FinancialTransaction } from './transaction'
 import { calculateAssetValue, MAX_UNIT_PRICE_EXTRA_DIGITS } from './asset'
 
 export type AssetTradeSide = 'buy' | 'sell'
@@ -100,5 +100,3 @@ export function validateAssetTradeLedgerPair(
     throw new TypeError('Varlık işlem anapara ve masraf hareketleri birbiriyle eşleşmiyor.')
   }
 }
-
-import { validateTransaction } from './transaction'
