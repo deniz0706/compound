@@ -43,3 +43,11 @@
 - Verification pending GitHub Actions. No Android/PWA device interaction test has been performed for this checkpoint.
 
 
+
+
+## Asset screen usability follow-up — 2026-12-11
+
+- Automatic-price assets can no longer be saved with a manually entered fallback price when the live quote fails; the market quote is read-only in the add flow.
+- Added native currency plus TRY equivalent display for non-TRY asset values, and USD equivalent for TRY-valued holdings when a saved FX quote is available.
+- Refined asset cards, market picker surfaces, portfolio summary spacing, and mobile layout.
+- Verification pending GitHub Actions after commit. Existing-holding auto-price update form remains a follow-up.
