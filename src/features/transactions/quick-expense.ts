@@ -6,7 +6,8 @@ import { SYSTEM_CATEGORIES, type FinancialCategory } from '../../domain/category
 export function getQuickExpenseAccountId(accounts: FinancialAccount[], transactions: FinancialTransaction[]): string | null {
   const eligible = accounts.filter(account => account.deleted_at === null && account.archivedAt == null && account.type !== 'credit')
   if (eligible.length === 0) return null
-  return eligible.find(account => account.id === transactions[0]?.accountId)?.id ?? eligible[0].id
+  const lastUsedTransaction = [...transactions].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.created_at.localeCompare(a.created_at))[0]
+  return eligible.find(account => account.id === lastUsedTransaction?.accountId)?.id ?? eligible[0].id
 }
 
 /** Quick entries keep a readable title without forcing the user to type one. */
