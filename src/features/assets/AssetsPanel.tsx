@@ -41,6 +41,8 @@ interface Props {
 }
 
 const REFRESH_KEY = 'compound.assets.lastMarketRefreshAt'
+const REFRESH_ATTEMPT_KEY = 'compound.assets.lastMarketRefreshAttemptAt'
+const AUTO_RETRY_INTERVAL_MS = 60 * 60 * 1000
 const AUTO_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000
 const MIN_AUTO_RECORD_GAP_MS = 24 * 60 * 60 * 1000
 const RANGE_LABELS: Record<PortfolioRange, string> = { '1w': '1 Hafta', '1m': '1 Ay', all: 'Tüm zamanlar' }
@@ -140,6 +142,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     if (refreshingRef.current) return
     refreshingRef.current = true
     setRefreshing(true)
+    try { localStorage.setItem(REFRESH_ATTEMPT_KEY, String(Date.now())) } catch { /* storage may be unavailable */ }
     try {
       const { holdings: currentHoldings, valuations: currentValuations } = latest.current
       const supported = currentHoldings.filter(item => item.deleted_at === null && supportedMarketCode(item.instrumentCode))
@@ -184,9 +187,15 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   useEffect(() => {
     const tick = () => {
       if (!latest.current.holdings.some(item => item.deleted_at === null && supportedMarketCode(item.instrumentCode))) return
-      let last = 0
-      try { last = Number(localStorage.getItem(REFRESH_KEY) || 0) } catch { /* refresh on next tick */ }
-      if (!Number.isFinite(last) || Date.now() - last >= AUTO_REFRESH_INTERVAL_MS) void refreshPrices(false)
+      let lastSuccess = 0
+      let lastAttempt = 0
+      try {
+        lastSuccess = Number(localStorage.getItem(REFRESH_KEY) || 0)
+        lastAttempt = Number(localStorage.getItem(REFRESH_ATTEMPT_KEY) || 0)
+      } catch { /* refresh on next tick */ }
+      const now = Date.now()
+      if ((!Number.isFinite(lastSuccess) || now - lastSuccess >= AUTO_REFRESH_INTERVAL_MS) &&
+          (!Number.isFinite(lastAttempt) || now - lastAttempt >= AUTO_RETRY_INTERVAL_MS)) void refreshPrices(false)
     }
     tick()
     const timer = window.setInterval(tick, 5 * 60 * 1000)
