@@ -11,7 +11,7 @@
 - Added an additive Supabase migration to allow all record types already emitted by the IndexedDB sync outbox: debts, asset holdings, asset valuations, and card statements.
 - Updated both database table constraints and the authenticated mutation RPC allowlist; existing owner isolation, idempotency, optimistic concurrency, and tombstone behavior are preserved.
 - Added pgTAP coverage for debt, asset holding, and asset valuation mutations.
-- Verification: GitHub Actions database migration and pgTAP run pending.
+- Verification: Supabase database migration + pgTAP passed in [run 48814661486](https://github.com/deniz0706/compound/actions/runs/48814661486). TypeScript, full unit suite, and production build passed in [run 48814700875](https://github.com/deniz0706/compound/actions/runs/48814700875).
 
 ## Asset market experience rewrite — 2026-12-11
 
