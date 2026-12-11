@@ -1,4 +1,18 @@
 # COMPOUND — Changelog
+## Implementation checkpoint — automatic inflation assumptions in growth simulator — 2026-12-11
+
+- [x] Replace the zero-inflation default with a prefilled TCMB-based scenario; users no longer need to know an annual inflation rate to get a real-value estimate.
+- [x] Add a clear source/method label and link to the TCMB Inflation Report 2026-IV (published 12 November 2026).
+- [x] Apply the published path year by year: 2027 21%, 2028 13.5%, 2029 9%, then 5% medium-term target carried forward.
+- [x] Preserve an explicit manual mode for users who want a constant custom annual inflation assumption.
+- [x] Extend the compound-growth domain calculation to support a year-by-year inflation path and carry the final assumption forward.
+- [x] Add regression tests for annual rate changes, carry-forward behavior, and invalid inflation paths.
+- [ ] Verify strict TypeScript, all Vitest tests, production build, and PWA deployment in GitHub Actions.
+- [ ] Check the source-label layout and scenario controls on Android and iPhone PWA.
+
+**Behavior boundary:** The default is a dated snapshot of TCMB's published forecast/target path, not a live data feed and not a guarantee. The first three annual assumptions reflect TCMB year-end estimates for 2027–2029; the 5% medium-term target is used for later years. Manual mode applies one user-entered annual rate throughout the scenario. Offline use works because the assumptions are bundled with the app.
+
+
 ## Implementation checkpoint — inflation-aware growth simulator — 2026-12-11
 
 - [x] Add an optional annual inflation assumption independently from nominal annual return.
