@@ -6,7 +6,7 @@ export const SYNCABLE_STORES = [
   'transactions',
   'budgets',
   'categories',
-  'obligations',
+  'obligations',\n  'debts',
   'allocationRules',
   'capitalGoals',
   'recurringTransactions',
