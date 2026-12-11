@@ -4,6 +4,7 @@ import { convertMoney } from './exchange-rate'
 import type { FinancialTransaction } from './transaction'
 import { validateDebt, type FinancialDebt } from './debt'
 import { createMoney, type CurrencyCode } from './money'
+import { calculateAssetValuationValue, validateAssetHolding, validateAssetValuation, type AssetHolding, type AssetValuation } from './asset'
 
 export interface ConsolidatedNetWorth {
   currency: CurrencyCode
@@ -38,7 +39,9 @@ export function calculateConsolidatedNetWorth(
   rates: ExchangeRate[],
   reportingCurrency: CurrencyCode = 'TRY',
   at = new Date(),
-  debts: FinancialDebt[] = []
+  debts: FinancialDebt[] = [],
+  assetHoldings: AssetHolding[] = [],
+  assetValuations: AssetValuation[] = []
 ): ConsolidatedNetWorth {
   let assetsMinorUnits = 0
   let liabilitiesMinorUnits = 0
@@ -81,6 +84,25 @@ export function calculateConsolidatedNetWorth(
     if (debt.direction === 'payable') liabilitiesMinorUnits += converted
     else assetsMinorUnits += converted
     if (!Number.isSafeInteger(assetsMinorUnits) || !Number.isSafeInteger(liabilitiesMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
+  }
+  const activeAssetHoldings = assetHoldings.filter(holding => holding.deleted_at === null && holding.created_at <= at.toISOString())
+  for (const holding of activeAssetHoldings) {
+    validateAssetHolding(holding)
+    const valuation = assetValuations
+      .filter(item => item.deleted_at === null && item.holdingId === holding.id && item.effectiveAt <= at.toISOString())
+      .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.updated_at.localeCompare(a.updated_at))[0]
+    if (!valuation) { missing.add('asset:' + holding.instrumentCode); continue }
+    validateAssetValuation(valuation)
+    const value = calculateAssetValuationValue(valuation)
+    let converted = value.minorUnits
+    if (value.currency !== reportingCurrency) {
+      const rate = findApplicableRate(rates, value.currency, reportingCurrency, at)
+      if (!rate) { missing.add(value.currency); continue }
+      if (at.getTime() - Date.parse(rate.effectiveAt) > 5 * 24 * 60 * 60 * 1000) stale.add(value.currency)
+      converted = convertMoney(value, rate).minorUnits
+    }
+    assetsMinorUnits += converted
+    if (!Number.isSafeInteger(assetsMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
   }
   const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
   if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Consolidated net worth exceeds the safe integer range.')
