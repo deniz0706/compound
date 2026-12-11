@@ -236,6 +236,7 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
         if (oldVersion < 16) {
           const obligations = transaction.objectStore('obligations')
           obligations.createIndex('by-source-key', 'sourceKey', { unique: true })
+          void transaction.done.catch(() => undefined)
           void migratePaymentCommitmentOrigins(transaction).catch(() => transaction.abort())
         }
         if (oldVersion < 11) {
