@@ -15,6 +15,7 @@ describe('general debts', () => {
   it('validates principal, repayment allocation and outstanding principal', () => {
     expect(() => validateDebt(base)).not.toThrow()
     expect(() => validateDebt({ ...base, outstandingPrincipalMinorUnits: 60000 })).toThrow()
+    expect(() => validateDebt({ ...base, repayments: [{ ...base.repayments[0], paidOn: '2025-12-31' }] })).toThrow()
     expect(() => validateDebt({ ...base, repayments: [...base.repayments, base.repayments[0]] })).toThrow()
   })
   it('separates liabilities and receivables in net worth by currency', () => {
