@@ -2,7 +2,7 @@ import type { Money } from './money'
 import type { RecordMetadata } from './record'
 import type { FinancialCategory } from './category'
 import { getCategoryDescendantIds } from './category'
-import type { FinancialTransaction } from './transaction'
+import { getRecognizedTransactionAmountMinorUnits, type FinancialTransaction } from './transaction'
 
 export type BudgetPeriod = 'monthly'
 
@@ -38,6 +38,12 @@ export function calculateBudgetSpent(
   let total = 0
   for (const transaction of transactions) {
     if (transaction.deleted_at !== null || transaction.kind !== 'expense' || transaction.amount.currency !== budget.amount.currency) continue
+    if (transaction.debtAllocation) {
+      const recognized = getRecognizedTransactionAmountMinorUnits(transaction)
+      if (categoryIds.has(transaction.categoryId ?? '') && !Number.isSafeInteger(total + recognized)) throw new RangeError('Budget spend exceeds the safe integer range.')
+      if (categoryIds.has(transaction.categoryId ?? '')) total += recognized
+      continue
+    }
     if (transaction.splits) {
       for (const split of transaction.splits) {
         if (!categoryIds.has(split.categoryId ?? '')) continue
