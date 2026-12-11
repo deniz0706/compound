@@ -11,14 +11,15 @@ import { validateAllocationRule, type AllocationRule } from '../domain/allocatio
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
 import { validateRecurringTransaction, type RecurringTransaction } from '../domain/recurring-transaction'
 import { validateExchangeRate, type ExchangeRate } from '../domain/exchange-rate'
+import { validateAssetHolding, validateAssetValuation, type AssetHolding, type AssetValuation } from '../domain/asset'
 import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
 import { localDateString } from '../domain/date'
 
-export const BACKUP_FORMAT_VERSION = 6
-export const BACKUP_DATABASE_VERSION = 14
+export const BACKUP_FORMAT_VERSION = 7
+export const BACKUP_DATABASE_VERSION = 15
 export const BACKUP_STORES = [
   'accounts', 'transactions', 'budgets', 'categories', 'obligations', 'debts',
-  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'syncOutbox', 'syncConflicts', 'categoryRules', 'cardStatements'
+  'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'assetHoldings', 'assetValuations', 'syncOutbox', 'syncConflicts', 'categoryRules', 'cardStatements'
 ] as const
 
 export type BackupStoreName = typeof BACKUP_STORES[number]
@@ -74,6 +75,8 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
   const cloned = JSON.parse(JSON.stringify(input)) as Record<string, unknown>
   const data = cloned.data as Record<string, unknown[]>
   data.debts = data.debts ?? []
+  data.assetHoldings = data.assetHoldings ?? []
+  data.assetValuations = data.assetValuations ?? []
   data.cardStatements = data.cardStatements ?? []
   data.syncOutbox = data.syncOutbox ?? []
   data.syncConflicts = data.syncConflicts ?? []
@@ -234,6 +237,15 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
       if (!Number.isSafeInteger(allocated) || allocated > transaction.amount.minorUnits) throw new TypeError('Borç geri ödeme eşleştirmeleri defter işlem tutarını aşıyor.')
       debtRepaymentAllocations.set(repayment.transactionId, allocated)
     }
+  })
+  const assetHoldingRows = validateRows<AssetHolding>(data.assetHoldings, 'Varlık', validateAssetHolding)
+  const assetHoldingIds = new Set(assetHoldingRows.map(item => item.id))
+  const valuationIds = new Set<string>()
+  validateRows<AssetValuation>(data.assetValuations, 'Varlık değerlemesi', row => {
+    validateAssetValuation(row)
+    if (!assetHoldingIds.has(row.holdingId)) throw new TypeError('Varlık değerlemesi yedekte var olmayan bir varlığa bağlı.')
+    if (valuationIds.has(row.id)) throw new TypeError('Varlık değerlemesinde yinelenen kimlik var.')
+    valuationIds.add(row.id)
   })
   validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
     validateMoney(row.amount, 'Ödeme')
