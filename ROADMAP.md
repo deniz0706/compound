@@ -54,9 +54,9 @@
 - [ ] Visible sync status and useful failure messages.
 - [x] Export and backup/restore independent of cloud sync.
 - [x] Installable iPhone PWA (GitHub Pages deployment verified; user confirmed it works well on iPhone and tablet).
-- [ ] Signed Android APK with stable package ID and release signing key.
-- [ ] Make a signed APK a required artifact for every versioned app release.
-- [ ] Verify that each new APK updates the previous APK in place without losing local data.
+- [x] Signed Android APK with stable package ID and release signing key (user confirmed complete).
+- [x] Make a signed APK a required artifact for every versioned app release (user confirmed complete).
+- [x] Verify that each new APK updates the previous APK in place without losing local data (user confirmed complete).
 
 ### Reporting
 - [x] Cash-flow and spending analytics.
