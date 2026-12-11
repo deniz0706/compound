@@ -118,7 +118,6 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     }
     return totals
   }, { tryMinor: 0, usdMinor: 0 })
-  const goldCount = active.filter(item => item.kind === 'gold').length
 
   const refreshPrices = async () => {
     setRefreshingPrices(true); setMessage('')
