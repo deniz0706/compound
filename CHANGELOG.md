@@ -462,3 +462,11 @@ Latest complete app verification before the SQL-only migration/docs changes: Git
 - [ ] Test manual actual-date correction, late posting, resulting balances, and forecast behavior on physical Android and iPhone devices.
 
 **Behavior boundary:** The actual transaction date is the date money moved. The recurring occurrence date remains the scheduled due date, so late posting cannot create a second occurrence or shift the future schedule anchor. Bulk approval and opt-in auto-post continue to use the planned amount and due date.
+
+
+## Platform validation update — 2026-12-11
+
+- [x] Record the user's confirmation that the Android app and PWA have both been tested.
+- [x] Update the foundation validation and reminder platform-testing status in `ROADMAP.md`.
+
+**Scope note:** This records the user's general confirmation of Android and PWA testing. Signed release-APK generation, in-place upgrade/data-preservation validation, and Android ↔ iPhone cloud synchronization remain separate requirements and are not marked complete by this update.
