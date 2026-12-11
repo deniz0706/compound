@@ -108,6 +108,8 @@
 - [x] Show nominal projected value and inflation-adjusted value in today's TRY side by side, including inflation-adjusted contributions and real gain.
 - [x] Explain assumptions and uncertainty; do not imply a forecast is guaranteed.
 - [x] Test zero inflation, zero return, equal return/inflation, and multi-year compounding.
+- [x] Default the simulator to the published TCMB 2027–2029 forecast path and 5% medium-term target; allow an explicit constant-rate manual scenario.
+- [x] Apply inflation year by year rather than repeating one rate across the full horizon, and disclose the report date, source, assumptions, and uncertainty.
 
 ## Phase 2 — v1.5: connected finance and assets
 - [ ] Evaluate Turkish open-banking provider coverage, costs, consent, and API terms.
