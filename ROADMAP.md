@@ -190,7 +190,7 @@ Payment initiation, brokerage/exchange trading, custody of funds, social feature
 
 ## Quick transaction flow — 2026-12-11
 
-- [x] Show expense, income, and transfer type controls in quick mode rather than locking the flow to its initial kind.
+- [x] Keep expense/income switching in quick mode; transfer remains in the full form because it requires an explicit source and destination account.
 - [x] Surface the user's most-used categories as one-tap chips, ranked by usage and recency, with the full category picker retained as fallback.
 - [x] Show the preselected account in the quick-entry heading and distinguish quick save from the full form.
 - [x] Keep repeat-last as a prefill action and preserve the full form for tags, splits, installments, destination account, and explicit date/account editing.
