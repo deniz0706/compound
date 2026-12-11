@@ -57,3 +57,36 @@
 
 .asset-history-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 6px 0; border-top: 1px solid rgba(128, 128, 128, 0.2); }
 .asset-history-row small { grid-column: 1 / -1; opacity: 0.7; }
+
+
+/* Asset portfolio visual refresh */
+.assets-page { display: grid; gap: 16px; }
+.assets-page .section-heading-top { align-items: flex-start; gap: 14px; }
+.assets-page .section-heading-top h2 { letter-spacing: -0.035em; }
+.assets-page .stat-grid { gap: 12px; }
+.assets-page .stat-card { border-radius: 18px; padding: 17px; min-width: 0; }
+.assets-page .stat-card strong { font-size: clamp(1.2rem, 3vw, 1.7rem); letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.assets-page .asset-chart-card { border-radius: 20px; padding: 18px; }
+.assets-page .asset-card { border-radius: 18px; padding: 16px; display: grid; gap: 10px; }
+.assets-page .asset-card > .panel-title { align-items: flex-start; }
+.assets-page .asset-card > .panel-title strong { font-size: 1.2rem; text-align: right; overflow-wrap: anywhere; }
+.assets-page .asset-card .budget-note { margin: 0; line-height: 1.55; }
+.assets-page .asset-secondary-value { color: var(--text-secondary, #8b91a0); font-weight: 600; }
+.assets-page .asset-pill { border-color: color-mix(in srgb, currentColor 16%, transparent); background: color-mix(in srgb, currentColor 4%, transparent); }
+.assets-page .asset-pill.active { background: color-mix(in srgb, var(--accent, #6887ff) 16%, transparent); border-color: var(--accent, #6887ff); }
+.assets-page .asset-option { border-radius: 14px; padding: 13px 14px; transition: border-color .15s ease, background .15s ease; }
+.assets-page .asset-option:hover { border-color: var(--accent, #6887ff); }
+.assets-page .asset-detail { border: 0; border-radius: 16px; background: color-mix(in srgb, currentColor 5%, transparent); padding: 16px; }
+.asset-market-price-field { display: grid; align-content: center; gap: 5px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 5%, transparent); }
+.asset-market-price-field span, .asset-market-price-field small { font-size: .82rem; opacity: .7; }
+.asset-market-price-field strong { overflow-wrap: anywhere; }
+.assets-page .asset-history { border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); padding-top: 8px; }
+@media (max-width: 600px) {
+  .assets-page .section-heading-top { display: grid; }
+  .assets-page .section-heading-top .asset-actions { width: 100%; }
+  .assets-page .section-heading-top .asset-actions button { flex: 1; justify-content: center; }
+  .assets-page .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .assets-page .stat-card:first-child { grid-column: 1 / -1; }
+  .assets-page .asset-card > .panel-title { display: grid; grid-template-columns: 1fr; }
+  .assets-page .asset-card > .panel-title strong { text-align: left; }
+}
