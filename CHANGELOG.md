@@ -1,5 +1,16 @@
 # COMPOUND — Changelog
 
+## General debt and receivable foundation — 2026-12-11
+
+- Added a separate debt domain model for payables (money owed) and receivables (money lent), distinct from credit-card liabilities and scheduled bill obligations.
+- Captures counterparty, principal and currency, opening/due dates, optional annual interest assumption, fees, repayment allocations, outstanding principal, and settlement state.
+- Enforces safe integer arithmetic, currency consistency, unique linked ledger transaction IDs, repayment component totals, and exact reconciliation between principal, repayments, and remaining principal.
+- Added an IndexedDB v14 debts store, local repository with soft deletion and sync outbox writes, and added debts to the syncable record contract.
+- Bumped backup format/database versions to 6/14 while retaining import compatibility for format 5 and earlier supported backups; validates debt records and their linked ledger transaction references.
+- Not yet implemented: user-facing debt screens, repayment posting semantics that exclude principal from income/expense analytics, schedules, interest accrual, and net-worth dashboard integration. These remain open until ledger accounting semantics are completed; no debt feature is presented as usable yet.
+- Verification: automated CI/build pending.
+
+
 ## Quick expense capture — first usable home-screen flow — 2026-12-11
 
 - Added a dedicated “Hızlı harcama” action to the dashboard.
