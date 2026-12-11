@@ -5,7 +5,7 @@ import { validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, createSystemCategories, SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
-import { validateObligation, type FinancialObligation } from '../domain/obligation'
+import { getPaymentCommitmentSourceKey, normalizePaymentCommitment, validateObligation, type FinancialObligation } from '../domain/obligation'
 import { validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
@@ -16,8 +16,8 @@ import { validateCategoryRule, type CategoryRule } from '../domain/categorizatio
 import { localDateString } from '../domain/date'
 import { validateAssetTradeLedger } from '../domain/asset-trade'
 
-export const BACKUP_FORMAT_VERSION = 7
-export const BACKUP_DATABASE_VERSION = 15
+export const BACKUP_FORMAT_VERSION = 8
+export const BACKUP_DATABASE_VERSION = 16
 export const BACKUP_STORES = [
   'accounts', 'transactions', 'budgets', 'categories', 'obligations', 'debts',
   'allocationRules', 'capitalGoals', 'recurringTransactions', 'exchangeRates', 'assetHoldings', 'assetValuations', 'syncOutbox', 'syncConflicts', 'categoryRules', 'cardStatements'
@@ -75,6 +75,7 @@ function validateRows<T>(rows: unknown[], label: string, validator: (row: T) => 
 function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<string, unknown> {
   const cloned = JSON.parse(JSON.stringify(input)) as Record<string, unknown>
   const data = cloned.data as Record<string, unknown[]>
+  data.obligations = data.obligations ?? []
   data.debts = data.debts ?? []
   data.assetHoldings = data.assetHoldings ?? []
   data.assetValuations = data.assetValuations ?? []
@@ -82,6 +83,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
   data.syncOutbox = data.syncOutbox ?? []
   data.syncConflicts = data.syncConflicts ?? []
   data.categoryRules = data.categoryRules ?? []
+  data.obligations = data.obligations.map(row => normalizePaymentCommitment(row as FinancialObligation))
   const exportedAt = typeof cloned.exportedAt === 'string' ? cloned.exportedAt : new Date().toISOString()
   const legacyCategories = (data.categories ?? []) as Array<Record<string, unknown>>
   const categories: Array<Record<string, unknown>> = legacyCategories.map(category => ({
@@ -176,7 +178,7 @@ function normalizeLegacyCategoryBackup(input: Record<string, unknown>): Record<s
 export function validateCompoundBackup(value: unknown): CompoundBackup {
   if (!isObject(value) || value.app !== 'COMPOUND') throw new TypeError('Bu dosya geçerli bir COMPOUND yedeği değil.')
   let backupValue: Record<string, unknown> = value
-  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== 3 && backupValue.formatVersion !== 4 && backupValue.formatVersion !== 5 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
+  if (typeof backupValue.formatVersion !== 'number' || (backupValue.formatVersion !== 1 && backupValue.formatVersion !== 2 && backupValue.formatVersion !== 3 && backupValue.formatVersion !== 4 && backupValue.formatVersion !== 5 && backupValue.formatVersion !== 6 && backupValue.formatVersion !== 7 && backupValue.formatVersion !== BACKUP_FORMAT_VERSION)) throw new TypeError('Desteklenmeyen yedek dosyası sürümü.')
   if (backupValue.formatVersion < BACKUP_FORMAT_VERSION) backupValue = normalizeLegacyCategoryBackup(backupValue)
   if (typeof backupValue.databaseVersion !== 'number' || backupValue.databaseVersion > BACKUP_DATABASE_VERSION || backupValue.databaseVersion < 1) {
     throw new TypeError('Bu yedek dosyası uygulamanın bu sürümüyle uyumlu değil.')
@@ -268,9 +270,14 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     if (valuationIds.has(row.id)) throw new TypeError('Varlık değerlemesinde yinelenen kimlik var.')
     valuationIds.add(row.id)
   })
+  const commitmentSourceKeys = new Set<string>()
   validateRows<FinancialObligation>(data.obligations, 'Ödeme', row => {
     validateMoney(row.amount, 'Ödeme')
     validateObligation(row)
+    if (!row.origin || !row.sourceKey) throw new TypeError('Ödeme kaydının kaynak kimliği eksik.')
+    const sourceKey = getPaymentCommitmentSourceKey(row)
+    if (commitmentSourceKeys.has(sourceKey)) throw new TypeError('Yedekte aynı kaynak için birden fazla ödeme taahhüdü var: ' + sourceKey)
+    commitmentSourceKeys.add(sourceKey)
     if (row.accountId) {
       const account = accountMap.get(row.accountId)
       if (!account || account.openingBalance.currency !== row.amount.currency) throw new TypeError('Ödeme hesabı bulunamadı veya para birimi uyuşmuyor.')
