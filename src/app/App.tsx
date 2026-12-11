@@ -332,8 +332,10 @@ function App() {
     monthExpense,
     savingsRate: monthSavingsRate,
     missingCurrencies: consolidatedNetWorth.missingCurrencies,
-    staleCurrencies: consolidatedNetWorth.staleCurrencies
-  }), [spendablePositions, cashflowForecast, budgets, customCategories, transactions, monthIncome, monthExpense, monthSavingsRate, consolidatedNetWorth.missingCurrencies, consolidatedNetWorth.staleCurrencies])
+    staleCurrencies: consolidatedNetWorth.staleCurrencies,
+    missingAssets: consolidatedNetWorth.missingAssets,
+    staleAssets: consolidatedNetWorth.staleAssets
+  }), [spendablePositions, cashflowForecast, budgets, customCategories, transactions, monthIncome, monthExpense, monthSavingsRate, consolidatedNetWorth.missingCurrencies, consolidatedNetWorth.staleCurrencies, consolidatedNetWorth.missingAssets, consolidatedNetWorth.staleAssets])
   const budgetNotificationWarnings = useMemo(() => budgets.filter(budget=>budget.startsOn.slice(0,7)===localMonthKey()&&budget.amount.currency==='TRY').flatMap(budget=>{
     const spent=calculateBudgetSpent(budget,customCategories,transactions.filter(item=>item.kind==='expense'&&localMonthKey(new Date(item.occurredAt))===localMonthKey()&&item.amount.currency==='TRY'))
     return spent>=Math.ceil(budget.amount.minorUnits*.8)?[(customCategories.find(category=>category.id===budget.categoryId)?.name??'Kategori')+' bütçesi %'+Math.round(spent/budget.amount.minorUnits*100)+' kullanıldı.']:[] 
