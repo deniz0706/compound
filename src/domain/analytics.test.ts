@@ -33,6 +33,7 @@ import { calculateNetWorthHistory } from './analytics'
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 import type { FinancialDebt } from './debt'
+import type { AssetHolding, AssetValuation } from './asset'
 
 const metadata = (id: string, created = '2026-01-01T00:00:00.000Z') => ({
   id, created_at: created, updated_at: created, deleted_at: null, owner_id: null
@@ -59,6 +60,14 @@ describe('calculateNetWorthHistory', () => {
       { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000, missingCurrencies: [], complete: true },
       { month: '2026-12', assetsMinorUnits: 17000, liabilitiesMinorUnits: 2000, netWorthMinorUnits: 15000, missingCurrencies: [], complete: true }
     ])
+  })
+
+  it('reconstructs manually valued assets using the price effective at each month end', () => {
+    const holding: AssetHolding = { ...metadata('gold', '2026-11-01T00:00:00.000Z'), name: '24 ayar gram altın', kind: 'gold', instrumentCode: 'gold:gram:24k', unit: 'gram', purity: '24 ayar', note: null }
+    const first: AssetValuation = { ...metadata('gold-price-nov', '2026-11-10T00:00:00.000Z'), holdingId: 'gold', quantityScaled: 2_000_000, unitPrice: { minorUnits: 600000, currency: 'TRY' }, effectiveAt: '2026-11-10T00:00:00.000Z', sourceLabel: 'Kuyumcu' }
+    const second: AssetValuation = { ...metadata('gold-price-dec', '2026-12-05T00:00:00.000Z'), holdingId: 'gold', quantityScaled: 2_000_000, unitPrice: { minorUnits: 650000, currency: 'TRY' }, effectiveAt: '2026-12-05T00:00:00.000Z', sourceLabel: 'Kuyumcu' }
+    const rows = calculateNetWorthHistory([], [], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 2, [], [], [holding], [first, second])
+    expect(rows.map(row => row.netWorthMinorUnits)).toEqual([1200000, 1300000])
   })
 
   it('reconstructs debt principal at each historical cutoff date', () => {
