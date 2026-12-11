@@ -284,6 +284,6 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
           </form>}
         </article>
       })}</div>}
-    <p className="budget-note">Kripto varlıklar CoinGecko kataloğundan seçilir ve USD fiyatıyla izlenir; 24 saatlik değişim ve 7 günlük grafik gösterilir. Altın, gümüş, hisse, fon ve ziynet altını için fiyat kapsamı ayrı sağlayıcı doğrulamasına bağlıdır. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Portföy toplamlarında USD ve TRY varlıkları en yeni kayıtlı USD/TRY kuruyla birbirine çevrilir; EUR ve diğer para birimleri bu iki toplamın dışında kalır. Aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
+    <p className="budget-note">Kripto varlıklar CoinGecko kataloğundan seçilir ve USD fiyatıyla izlenir. Mevcut para modeli birim fiyatı iki ondalıkla sakladığı için hassas yuvarlama sınırını aşan çok düşük fiyatlı token'lar şimdilik listelenmez. Altın, gümüş, hisse, fon ve ziynet altını için fiyat kapsamı ayrı sağlayıcı doğrulamasına bağlıdır. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Portföy toplamlarında USD ve TRY varlıkları en yeni kayıtlı USD/TRY kuruyla birbirine çevrilir; EUR ve diğer para birimleri bu iki toplamın dışında kalır. Aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
   </div>
 }
