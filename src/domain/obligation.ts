@@ -54,6 +54,7 @@ export function getPaymentCommitmentSourceKey(commitment: PaymentCommitment): st
     case 'installment': return 'installment:' + origin.purchaseTransactionId + ':' + origin.installmentIndex
     case 'debt': return 'debt:' + origin.debtId
     case 'recurring': return 'recurring:' + origin.templateId + ':' + origin.dueOn
+    default: throw new TypeError('Unsupported payment commitment origin.')
   }
 }
 
@@ -136,6 +137,9 @@ export function validateObligation(obligation: FinancialObligation): void {
   if (settled > obligation.amount.minorUnits) throw new RangeError('Payment settlements cannot exceed the commitment amount.')
   if (settled === obligation.amount.minorUnits && obligation.status !== 'paid') {
     throw new TypeError('A fully settled commitment must be marked paid.')
+  }
+  if (settled > 0 && settled < obligation.amount.minorUnits && obligation.status === 'paid' && !obligation.manualSettledAt) {
+    throw new TypeError('A partially settled commitment requires an explicit manual confirmation to be marked paid.')
   }
   if (obligation.status === 'cancelled' && (settled > 0 || obligation.manualSettledAt)) {
     throw new TypeError('A cancelled commitment cannot also be settled.')
