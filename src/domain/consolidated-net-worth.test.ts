@@ -4,6 +4,7 @@ import { newRecordMetadata } from './record'
 import type { FinancialAccount } from './account'
 import type { FinancialTransaction } from './transaction'
 import type { ExchangeRate } from './exchange-rate'
+import type { FinancialDebt } from './debt'
 
 const account = (id: string, currency: string, balance: number, type: 'bank' | 'credit' = 'bank'): FinancialAccount => ({
   ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id, name: id, type,
@@ -19,6 +20,33 @@ describe('consolidated net worth', () => {
     const accounts = [account('try', 'TRY', 100_000), account('usd', 'USD', 10_000), account('card', 'USD', 2_000, 'credit')]
     const result = calculateConsolidatedNetWorth(accounts, [], [rate('USD', 'TRY', 3_200_000_000, '2026-01-02T00:00:00.000Z')], 'TRY', new Date('2026-01-03T00:00:00.000Z'))
     expect(result).toMatchObject({ assetsMinorUnits: 420_000, liabilitiesMinorUnits: 64_000, netWorthMinorUnits: 356_000, complete: true })
+  })
+  it('includes personal liabilities and receivables without counting principal as income or expense', () => {
+    const payable: FinancialDebt = {
+      ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'loan',
+      direction: 'payable', title: 'Kredi', counterparty: 'Banka',
+      principal: { minorUnits: 100000, currency: 'TRY' }, originTransactionId: 'loan-origin',
+      outstandingPrincipalMinorUnits: 80000, openedOn: '2026-01-01', dueOn: null,
+      annualInterestBasisPoints: null, totalFeeMinorUnits: 0, status: 'active', note: null,
+      repayments: [{ transactionId: 'loan-payment', amount: { minorUnits: 30000, currency: 'TRY' }, paidOn: '2026-02-01', principalMinorUnits: 20000, interestMinorUnits: 10000, feeMinorUnits: 0 }]
+    }
+    const receivable: FinancialDebt = {
+      ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'lent',
+      direction: 'receivable', title: 'Verdiğim borç', counterparty: 'Arkadaş',
+      principal: { minorUnits: 50000, currency: 'TRY' }, originTransactionId: 'lent-origin',
+      outstandingPrincipalMinorUnits: 40000, openedOn: '2026-01-01', dueOn: null,
+      annualInterestBasisPoints: null, totalFeeMinorUnits: 0, status: 'active', note: null,
+      repayments: [{ transactionId: 'lent-payment', amount: { minorUnits: 10000, currency: 'TRY' }, paidOn: '2026-02-01', principalMinorUnits: 10000, interestMinorUnits: 0, feeMinorUnits: 0 }]
+    }
+    const cash = account('cash', 'TRY', 100000)
+    const movements: FinancialTransaction[] = [
+      { ...newRecordMetadata(new Date('2026-01-01T12:00:00.000Z')), id: 'loan-origin', kind: 'income', amount: { minorUnits: 100000, currency: 'TRY' }, title: 'Kredi', accountId: 'cash', destinationAccountId: null, occurredAt: '2026-01-01T12:00:00.000Z', categoryId: null, note: null, debtAllocation: { debtId: 'loan', stage: 'origination', direction: 'payable', principalMinorUnits: 100000, interestMinorUnits: 0, feeMinorUnits: 0 } },
+      { ...newRecordMetadata(new Date('2026-02-01T12:00:00.000Z')), id: 'loan-payment', kind: 'expense', amount: { minorUnits: 30000, currency: 'TRY' }, title: 'Kredi ödemesi', accountId: 'cash', destinationAccountId: null, occurredAt: '2026-02-01T12:00:00.000Z', categoryId: null, note: null, debtAllocation: { debtId: 'loan', stage: 'repayment', direction: 'payable', principalMinorUnits: 20000, interestMinorUnits: 10000, feeMinorUnits: 0 } },
+      { ...newRecordMetadata(new Date('2026-01-01T12:00:00.000Z')), id: 'lent-origin', kind: 'expense', amount: { minorUnits: 50000, currency: 'TRY' }, title: 'Verilen borç', accountId: 'cash', destinationAccountId: null, occurredAt: '2026-01-01T12:00:00.000Z', categoryId: null, note: null, debtAllocation: { debtId: 'lent', stage: 'origination', direction: 'receivable', principalMinorUnits: 50000, interestMinorUnits: 0, feeMinorUnits: 0 } },
+      { ...newRecordMetadata(new Date('2026-02-01T12:00:00.000Z')), id: 'lent-payment', kind: 'income', amount: { minorUnits: 10000, currency: 'TRY' }, title: 'Borç tahsilatı', accountId: 'cash', destinationAccountId: null, occurredAt: '2026-02-01T12:00:00.000Z', categoryId: null, note: null, debtAllocation: { debtId: 'lent', stage: 'repayment', direction: 'receivable', principalMinorUnits: 10000, interestMinorUnits: 0, feeMinorUnits: 0 } }
+    ]
+    const result = calculateConsolidatedNetWorth([cash], movements, [], 'TRY', new Date('2026-02-02T00:00:00.000Z'), [payable, receivable])
+    expect(result).toMatchObject({ assetsMinorUnits: 120000, liabilitiesMinorUnits: 80000, netWorthMinorUnits: 40000, complete: true })
   })
   it('uses inverse rates and never uses a future quote', () => {
     const old = rate('USD', 'TRY', 3_000_000_000, '2026-01-01T00:00:00.000Z')
