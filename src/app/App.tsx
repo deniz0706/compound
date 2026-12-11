@@ -883,7 +883,7 @@ function App() {
             onEditTransaction={editTransaction}
           />}
  
-<details className="advanced-planning-section"><summary>Gelişmiş kur yönetimi</summary>
+{activeRoutes.includes('accounts') && !loading && <details className="advanced-planning-section"><summary>Gelişmiş kur yönetimi</summary>
                     {activeRoutes.includes('exchange') && !loading && <ExchangeRatesPanel
             exchangeRates={exchangeRates}
             baseCurrency={rateBaseCurrency}
@@ -1094,7 +1094,7 @@ function App() {
 
           {activeRoutes.includes('statistics') && !loading && <StatisticsPanel transactions={transactions} categories={customCategories} />}
 
-<details className="advanced-planning-section"><summary>Tekrarlayan ödeme şablonları</summary>
+{activeRoutes.includes('obligations') && !loading && <details className="advanced-planning-section"><summary>Tekrarlayan ödeme şablonları</summary>
                     {activeRoutes.includes('recurring') && !loading && <RecurringTransactionsPanel
             accounts={accounts}
             categories={customCategories}
@@ -1272,7 +1272,7 @@ function App() {
             }}
           />}
 
-<details className="advanced-planning-section"><summary>Gelir dağılımı kuralları</summary>
+{activeRoutes.includes('budgets') && !loading && <details className="advanced-planning-section"><summary>Gelir dağılımı kuralları</summary>
                     {activeRoutes.includes('allocation') && !loading && <AllocationPanel
             accounts={accounts}
             transactions={transactions}
