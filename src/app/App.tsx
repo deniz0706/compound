@@ -265,6 +265,7 @@ function App() {
     setEntrySplitAmount, setEntryDate, setInstallmentEnabled, setInstallmentCount,
     setInstallmentFirstDueOn, setEditingTransactionId, setQuickAddMode, setShowTransactionForm,
     setShowAccountForm, setTab,
+    persistTransaction: item => transactionRepo.save(item),
     persistCategoryRule: rule => categoryRuleRepo.save(rule),
     onIncomeCreated: (transaction, accountId) => { setIncomeAllocationPrompt(transaction); setAllocationSourceAccount(accountId) },
     reload
