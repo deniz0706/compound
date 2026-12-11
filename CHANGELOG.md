@@ -1,3 +1,14 @@
+## Asset entry correction — unit price and calculated total — 2026-12-11
+
+- Replaced the misleading total-value input with a unit-price input for both new holdings and valuation updates.
+- Calculate the total portfolio value live from quantity × unit price, using the shared fixed-precision integer calculation used by saved valuations.
+- Added a one-tap current unit-price lookup in create and update flows for BTC/ETH/SOL, 24k gram gold, and gram silver. The price source is retained with the dated valuation.
+- Keep manual unit-price entry for BIST shares, funds, coin/22k gold, and other instruments without a validated live feed.
+- Added regression coverage for direct quantity × unit-price calculation.
+- Verification: GitHub Actions check pending; live provider and Android/PWA interaction still require device validation.
+
+**Behavior boundary:** Total value is no longer an input the user must calculate. The user supplies quantity and unit price; the app calculates the total. Current-price lookup is available only for the explicitly supported instruments, not every asset.
+
 ## Implementation checkpoint — first automatic market-price refresh — 2026-12-11
 
 - [x] Add CoinGecko TRY spot-price adapter for Bitcoin, Ethereum, and Solana.
