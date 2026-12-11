@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Archive, Coins, Plus, RefreshCw, Wallet } from 'lucide-react'
 import type { AssetHolding, AssetValuation, AssetKind } from '../../domain/asset'
 import { calculateAssetValuationValue, parseAssetQuantity, ASSET_QUANTITY_SCALE } from '../../domain/asset'
@@ -74,6 +74,7 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [refreshingPrices, setRefreshingPrices] = useState(false)
+  const autoRefreshStarted = useRef(false)
 
   const active = holdings.filter(item => item.deleted_at === null)
   const latestRows = useMemo(() => active.map(holding => ({ holding, valuation: latestFor(holding, valuations) })), [active, valuations])
@@ -89,6 +90,13 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
     catch (error) { setMessage(error instanceof Error ? error.message : 'Piyasa fiyatları alınamadı.') }
     finally { setRefreshingPrices(false) }
   }
+
+  useEffect(() => {
+    if (autoRefreshStarted.current) return
+    if (!holdings.some(item => item.deleted_at === null && ['BTC', 'BITCOIN', 'ETH', 'ETHEREUM', 'SOL', 'SOLANA', 'GOLD:GRAM:24K', 'XAU:GRAM', 'XAG:GRAM', 'SILVER:GRAM'].includes(item.instrumentCode.trim().toUpperCase()))) return
+    autoRefreshStarted.current = true
+    void refreshPrices()
+  }, [])
 
   const applyKind = (next: AssetKind) => {
     setKind(next)
