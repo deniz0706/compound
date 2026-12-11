@@ -69,3 +69,36 @@ export function validateAssetTradeInput(input: AssetTradeInput): void {
     throw new TypeError('İşlem tarihi geçersiz.')
   }
 }
+
+
+import type { FinancialTransaction } from './transaction'
+
+/** Validates the complete ledger representation of one trade before persistence. */
+export function validateAssetTradeLedgerPair(
+  principal: FinancialTransaction,
+  fee?: FinancialTransaction
+): void {
+  const allocation = principal.assetTradeAllocation
+  if (!allocation || allocation.role !== 'principal') throw new TypeError('Varlık işlemi anapara hareketi gerekli.')
+  validateTransaction(principal)
+  const expectedKind = allocation.side === 'buy' ? 'expense' : 'income'
+  if (principal.kind !== expectedKind || principal.deleted_at !== null) throw new TypeError('Varlık işlemi anapara yönü veya durumu geçersiz.')
+  if (allocation.feeMinorUnits === 0) {
+    if (fee) throw new TypeError('Masrafsız varlık işleminde masraf satırı bulunamaz.')
+    return
+  }
+  if (!fee) throw new TypeError('Masraf tutarı için ayrı gider hareketi gerekli.')
+  validateTransaction(fee)
+  const other = fee.assetTradeAllocation
+  if (!other || other.role !== 'fee' || fee.deleted_at !== null ||
+      other.tradeId !== allocation.tradeId || other.holdingId !== allocation.holdingId ||
+      other.side !== allocation.side || other.quantityScaled !== allocation.quantityScaled ||
+      other.grossMinorUnits !== allocation.grossMinorUnits || other.feeMinorUnits !== allocation.feeMinorUnits ||
+      fee.kind !== 'expense' || fee.accountId !== principal.accountId ||
+      fee.amount.currency !== principal.amount.currency || fee.occurredAt !== principal.occurredAt ||
+      fee.amount.minorUnits !== allocation.feeMinorUnits) {
+    throw new TypeError('Varlık işlem anapara ve masraf hareketleri birbiriyle eşleşmiyor.')
+  }
+}
+
+import { validateTransaction } from './transaction'
