@@ -1,3 +1,9 @@
+## Roadmap and changelog separation — 2026-12-11
+
+- Removed duplicated dated implementation/checkpoint sections from `ROADMAP.md`; the roadmap now contains current scope and checkbox status only.
+- Kept implementation details and verification history in `CHANGELOG.md`, where they belong.
+- No application code or runtime behavior changed.
+
 ## Market refresh cadence and retry backoff — 2026-12-11
 
 - Automatic spot-price refresh now runs on asset-page entry when the last successful refresh is at least 24 hours old.
