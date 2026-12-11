@@ -1,3 +1,11 @@
+## Saved holding market history — 2026-12-11
+
+- Added a per-holding market-price history chart to saved asset cards, using the provider's available recent history (up to seven days for crypto; the metal provider currently supplies a shorter window).
+- Added an approximate 24-hour absolute and percentage movement derived from timestamped provider history. If the provider does not supply a sufficiently close baseline, the movement is omitted rather than guessed.
+- Kept the portfolio-wide range selector and per-holding valuation-history list intact.
+- History requests share the existing 15-minute in-memory cache and use the same market provider functions as the instrument picker.
+- Verification: TypeScript, unit tests, production build, PWA deployment, and signed APK workflow pending.
+
 ## Automated security scanning — 2026-12-11
 
 - Added a weekly, push, pull-request, and manual GitHub Actions security workflow.
