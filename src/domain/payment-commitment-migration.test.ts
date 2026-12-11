@@ -95,6 +95,39 @@ describe('payment commitment migration dry run', () => {
     expect(report.candidates[0].reasons[0]).toContain('gerçek taksit planı')
   })
 
+  it('excludes an occurrence that already exists and reports the deterministic source key', () => {
+    const existing: FinancialObligation = {
+      ...metadata, id: 'existing-recurring', title: 'Kira', amount: { minorUnits: 100000, currency: 'TRY' },
+      dueOn: '2026-12-15', accountId: 'bank', status: 'pending', note: null,
+      origin: { kind: 'recurring', templateId: 'rent-template', dueOn: '2026-12-15' },
+      sourceKey: 'recurring:rent-template:2026-12-15'
+    }
+    const report = buildPaymentCommitmentMigrationReport({
+      accounts: [bank, card], obligations: [existing], statements: [], debts: [], transactions: [],
+      recurringTemplates: [recurring], fromDate: '2026-12-01', throughDate: '2026-12-31'
+    })
+    expect(report.candidates[0].decision).toBe('excluded')
+    expect(report.candidates[0].sourceKey).toBe(existing.sourceKey)
+    expect(report.summary.excluded).toBe(1)
+  })
+
+  it('reports legacy manually paid obligations without inventing transaction evidence', () => {
+    const report = buildPaymentCommitmentMigrationReport({
+      accounts: [bank, card], obligations: [{ ...manual, status: 'paid' }], statements: [], debts: [],
+      transactions: [], recurringTemplates: [], fromDate: '2026-12-01', throughDate: '2026-12-31'
+    })
+    expect(report.sourceCounts.legacyManualPaid).toBe(1)
+  })
+
+  it('reports account references with missing or incompatible currency', () => {
+    const report = buildPaymentCommitmentMigrationReport({
+      accounts: [bank], obligations: [], statements: [statement], debts: [], transactions: [],
+      recurringTemplates: [], fromDate: '2026-12-01', throughDate: '2026-12-31'
+    })
+    expect(report.missingAccountReferences).toContain('statement:statement-1:card')
+    expect(report.candidates[0].decision).toBe('review')
+  })
+
   it('reports missing statement transfer references instead of silently discarding them', () => {
     const report = buildPaymentCommitmentMigrationReport({
       accounts: [bank, card], obligations: [], statements: [{ ...statement, payments: [{ ...statement.payments[0], transactionId: 'missing-transfer' }] }],
