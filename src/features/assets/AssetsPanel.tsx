@@ -157,9 +157,8 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   const chooseSilver = async () => { setName('Gram gümüş'); setCode('XAG:GRAM'); setUnitPriceInput(''); setCurrency('USD'); setPriceSource(''); setSource(''); void fetchEntryPrice('XAG:GRAM','create'); void loadMetalHistory('silver') }
   const chooseCrypto = async (coin: CryptoMarketInstrument) => {
     setSelectedCrypto(coin); setName(coin.name); setCode('CG:' + coin.id); setCurrency('USD')
-    setUnitPriceInput(new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 10 }).format(coin.currentPriceUsd))
-    setPriceSource('CoinGecko · USD'); setSource('CoinGecko · USD'); setEffectiveAt(localDateTimeValue(new Date().toISOString())); setCryptoResults([]); setCryptoQuery(coin.name)
-    try { setCryptoHistory(await onFetchCryptoHistory(coin.id)) } catch { setCryptoHistory([]) }
+    setCryptoResults([]); setCryptoQuery(coin.name)
+    await Promise.all([fetchEntryPrice('CG:' + coin.id, 'create'), (async () => { try { setCryptoHistory(await onFetchCryptoHistory(coin.id)) } catch { setCryptoHistory([]) } })()])
   }
   const applyKind = (next: AssetKind) => {
     setKind(next)
