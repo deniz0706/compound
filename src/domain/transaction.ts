@@ -15,6 +15,16 @@ export interface DebtTransactionAllocation {
   feeMinorUnits: number
 }
 
+export interface AssetTradeTransactionAllocation {
+  tradeId: string
+  holdingId: string
+  side: 'buy' | 'sell'
+  role: 'principal' | 'fee'
+  quantityScaled: number
+  grossMinorUnits: number
+  feeMinorUnits: number
+}
+
 export interface FinancialTransaction extends RecordMetadata {
   kind: TransactionKind
   amount: Money
@@ -34,6 +44,8 @@ export interface FinancialTransaction extends RecordMetadata {
   splits?: TransactionSplit[]
   /** Separates debt principal (balance-sheet movement) from recognized interest/fees. */
   debtAllocation?: DebtTransactionAllocation
+  /** Links the cash principal or separately recognized fee row of an asset trade. */
+  assetTradeAllocation?: AssetTradeTransactionAllocation
 }
 
 export function validateTransaction(transaction: FinancialTransaction): void {
@@ -70,6 +82,32 @@ export function validateTransaction(transaction: FinancialTransaction): void {
     if (!Number.isSafeInteger(allocated) || allocated !== transaction.amount.minorUnits) throw new RangeError('Debt allocation components must equal the transaction amount.')
     if (transaction.splits) throw new TypeError('Debt allocation transactions cannot also use category splits.')
   }
+  if (transaction.assetTradeAllocation) {
+    const trade = transaction.assetTradeAllocation
+    if (transaction.kind === 'transfer' || transaction.debtAllocation || transaction.installmentPlan ||
+        transaction.recurringTemplateId || transaction.importBatchId || transaction.splits) {
+      throw new TypeError('Varlık işlemi bağlantılı hareketler transfer, borç, taksit, tekrar, içe aktarma veya kategori bölme içeremez.')
+    }
+    if (typeof trade.tradeId !== 'string' || !trade.tradeId.trim() ||
+        typeof trade.holdingId !== 'string' || !trade.holdingId.trim() ||
+        !['buy', 'sell'].includes(trade.side) || !['principal', 'fee'].includes(trade.role)) {
+      throw new TypeError('Varlık işlem bağlantısı geçersiz.')
+    }
+    for (const value of [trade.quantityScaled, trade.grossMinorUnits, trade.feeMinorUnits]) {
+      if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('Varlık işlem tutarları pozitif güvenli tam sayı olmalı.')
+    }
+    if (trade.quantityScaled <= 0 || trade.grossMinorUnits <= 0) throw new RangeError('Varlık işlem miktarı ve anapara pozitif olmalı.')
+    if (trade.role === 'principal') {
+      const expectedKind = trade.side === 'buy' ? 'expense' : 'income'
+      if (transaction.kind !== expectedKind || transaction.amount.minorUnits !== trade.grossMinorUnits ||
+          transaction.amount.currency !== transaction.amount.currency || transaction.categoryId !== null) {
+        throw new TypeError('Varlık işlem anaparası yön, tutar ve kategori kurallarına uymuyor.')
+      }
+    } else if (transaction.kind !== 'expense' || trade.feeMinorUnits <= 0 ||
+        transaction.amount.minorUnits !== trade.feeMinorUnits || transaction.categoryId !== null) {
+      throw new TypeError('Varlık işlem masrafı ayrı ve pozitif bir gider olmalı.')
+    }
+  }
   if (transaction.splits) {
     if (transaction.kind === 'transfer' || transaction.splits.length < 2 || transaction.splits.length > 20) throw new TypeError('Only income or expense transactions can have 2 to 20 splits.')
     let splitTotal = 0
@@ -86,6 +124,7 @@ export function validateTransaction(transaction: FinancialTransaction): void {
 /** Amount recognized as income/expense. Principal changes the balance sheet, not profit or spending. */
 export function getRecognizedTransactionAmountMinorUnits(transaction: FinancialTransaction): number {
   if (transaction.deleted_at !== null) return 0
+  if (transaction.assetTradeAllocation?.role === 'principal') return 0
   if (!transaction.debtAllocation) return transaction.amount.minorUnits
   if (transaction.debtAllocation.stage === 'origination') return 0
   const recognized = transaction.debtAllocation.interestMinorUnits + transaction.debtAllocation.feeMinorUnits
