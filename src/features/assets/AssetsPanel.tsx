@@ -20,7 +20,7 @@ import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
 import {
   fetchInstrumentPriceHistory, fetchSupportedMarketPrices, marketPriceToUnitPrice, supportedMarketCode,
-  type CryptoMarketInstrument, type MarketHistoryPoint, type MarketPrice, type PriceHistoryRange
+  type MarketHistoryPoint, type MarketPrice, type PriceHistoryRange
 } from '../../infrastructure/market-price-provider'
 import { IndexedDbAccountRepository } from '../../infrastructure/database/account-repository'
 import { IndexedDbAssetRepository } from '../../infrastructure/database/asset-repository'
