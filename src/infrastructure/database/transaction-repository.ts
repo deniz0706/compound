@@ -41,6 +41,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     }
     const store = tx.objectStore('transactions')
     const previous = await store.get(transaction.id)
+    if (previous?.assetTradeAllocation) throw new TypeError('Bağlantılı varlık işlem hareketleri genel düzenleme ile değiştirilemez.')
     await store.put(transaction)
     await tx.objectStore('syncOutbox').add(createSyncOutboxEntry('transactions', transaction, previous))
     await tx.done
@@ -110,6 +111,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
           if (existing.some(row => row.deleted_at === null && row.importHash === item.importHash)) throw new TypeError('Bu ekstre satırı daha önce içe aktarılmış.')
         }
         const previous = await store.get(item.id)
+        if (previous?.assetTradeAllocation) throw new TypeError('Bağlantılı varlık işlem hareketleri toplu düzenleme ile değiştirilemez.')
         if (requireNewIds && previous) throw new TypeError('İçe aktarma işlem kimliği zaten mevcut.')
         await store.put(item)
         await outbox.add(createSyncOutboxEntry('transactions', item, previous))
@@ -133,6 +135,7 @@ export class IndexedDbTransactionRepository implements TransactionRepository {
     const tx = database.transaction(['transactions', 'syncOutbox'], 'readwrite')
     const store = tx.objectStore('transactions'), outbox = tx.objectStore('syncOutbox')
     const rows = (await store.getAll()).filter(item => item.importBatchId === batchId && item.deleted_at === null)
+    if (rows.some(item => item.assetTradeAllocation)) throw new TypeError('Varlık işlem hareketleri içe aktarma geri alımıyla silinemez.')
     for (const item of rows) {
       const deleted = markDeleted(item, now)
       await store.put(deleted)
