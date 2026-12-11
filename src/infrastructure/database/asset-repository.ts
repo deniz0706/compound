@@ -1,10 +1,87 @@
 import type { AssetHolding, AssetValuation } from '../../domain/asset'
-import { validateAssetHolding, validateAssetValuation } from '../../domain/asset'
+import { calculateAssetValue, validateAssetHolding, validateAssetValuation } from '../../domain/asset'
+import type { FinancialTransaction } from '../../domain/transaction'
+import { validateAssetTradeLedgerPair } from '../../domain/asset-trade'
 import { markDeleted } from '../../domain/record'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
 export class IndexedDbAssetRepository {
+
+  /**
+   * Commits the principal, optional fee, and resulting quantity snapshot atomically.
+   * The supplied valuation must represent the post-trade quantity at the execution price.
+   */
+  async saveTrade(principal: FinancialTransaction, fee: FinancialTransaction | undefined, valuation: AssetValuation): Promise<void> {
+    validateAssetTradeLedgerPair(principal, fee)
+    validateAssetValuation(valuation)
+    const allocation = principal.assetTradeAllocation!
+    if (valuation.holdingId !== allocation.holdingId || valuation.effectiveAt !== principal.occurredAt) {
+      throw new TypeError('Varlık işlem değerlemesi aynı varlık ve işlem zamanına ait olmalı.')
+    }
+    const database = await getDatabase()
+    const tx = database.transaction(['accounts', 'transactions', 'assetHoldings', 'assetValuations', 'syncOutbox'], 'readwrite')
+    const accounts = tx.objectStore('accounts')
+    const transactionStore = tx.objectStore('transactions')
+    const holdingStore = tx.objectStore('assetHoldings')
+    const valuationStore = tx.objectStore('assetValuations')
+    const [account, holding, transactions, valuations, existingPrincipal, existingFee, existingValuation] = await Promise.all([
+      accounts.get(principal.accountId),
+      holdingStore.get(allocation.holdingId),
+      transactionStore.getAll(),
+      valuationStore.getAll(),
+      transactionStore.get(principal.id),
+      fee ? transactionStore.get(fee.id) : Promise.resolve(undefined),
+      valuationStore.get(valuation.id)
+    ])
+    if (!account || account.deleted_at !== null || account.archivedAt != null || account.type === 'credit' ||
+        account.openingBalance.currency !== principal.amount.currency) {
+      throw new TypeError('Varlık işlemi etkin, kredi kartı olmayan ve aynı para birimindeki bir hesaba bağlanmalı.')
+    }
+    if (!holding || holding.deleted_at !== null) throw new TypeError('İşlem yapılacak etkin varlık bulunamadı.')
+    if (holding.accountId && holding.accountId !== principal.accountId) throw new TypeError('Varlık başka bir hesaba bağlı.')
+    if (existingPrincipal || existingFee || existingValuation) throw new TypeError('Varlık işlem kayıt kimliği zaten kullanılıyor.')
+    if (transactions.some(row => row.assetTradeAllocation?.tradeId === allocation.tradeId)) {
+      throw new TypeError('Bu varlık işlemi daha önce kaydedilmiş.')
+    }
+    const holdingValuations = valuations.filter(row => row.holdingId === holding.id && row.deleted_at === null)
+      .sort((left, right) => right.effectiveAt.localeCompare(left.effectiveAt))
+    const latest = holdingValuations[0]
+    if (!latest) throw new TypeError('Varlığın başlangıç miktarı/değerlemesi bulunamadı.')
+    if (principal.occurredAt < latest.effectiveAt) throw new TypeError('Geçmiş tarihli varlık işlemi mevcut değerleme geçmişini bozacağı için kabul edilmedi.')
+    if (latest.unitPrice.currency !== principal.amount.currency) throw new TypeError('İşlem hesabı ve varlığın son değerleme para birimi eşleşmiyor.')
+    const nextQuantity = allocation.side === 'buy'
+      ? latest.quantityScaled + allocation.quantityScaled
+      : latest.quantityScaled - allocation.quantityScaled
+    if (!Number.isSafeInteger(nextQuantity) || nextQuantity < 0 || (allocation.side === 'sell' && nextQuantity === 0)) {
+      throw new RangeError('Satış miktarı mevcut varlık miktarını aşamaz; sıfır bakiye için varlık kapatma akışı henüz desteklenmiyor.')
+    }
+    const expectedGross = calculateAssetValue(
+      allocation.quantityScaled,
+      valuation.unitPrice,
+      valuation.unitPriceExtraDigits ?? 0
+    )
+    if (expectedGross.minorUnits !== allocation.grossMinorUnits || expectedGross.currency !== principal.amount.currency ||
+        valuation.quantityScaled !== nextQuantity) {
+      throw new TypeError('İşlem fiyatı, anapara ve işlem sonrası varlık miktarı birbiriyle uyuşmuyor.')
+    }
+    const updatedHolding: AssetHolding = {
+      ...holding,
+      accountId: principal.accountId,
+      updated_at: principal.updated_at
+    }
+    await transactionStore.add(principal)
+    if (fee) await transactionStore.add(fee)
+    await holdingStore.put(updatedHolding)
+    await valuationStore.add(valuation)
+    const outbox = tx.objectStore('syncOutbox')
+    await outbox.add(createSyncOutboxEntry('transactions', principal, undefined))
+    if (fee) await outbox.add(createSyncOutboxEntry('transactions', fee, undefined))
+    await outbox.add(createSyncOutboxEntry('assetHoldings', updatedHolding, holding))
+    await outbox.add(createSyncOutboxEntry('assetValuations', valuation, undefined))
+    await tx.done
+  }
+
   async createWithValuation(holding: AssetHolding, valuation: AssetValuation): Promise<void> {
     validateAssetHolding(holding)
     validateAssetValuation(valuation)
