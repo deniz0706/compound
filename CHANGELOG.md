@@ -77,6 +77,8 @@
 - It opens the existing transaction sheet in quick mode, preselecting the most recently used active cash/bank account (or the first active cash/bank account).
 - Quick mode asks for the amount, allows an optional category, and omits the required title field; the saved title is derived from the chosen category or defaults to “Harcama”.
 - It writes through the existing canonical transaction repository and validation path; no parallel ledger or new persistence model was introduced. The full editor remains available.
+- Extracted and tested last-used active cash/bank account selection and custom/built-in category-derived titles. Quick mode hides secondary tags/split fields, keeps the category optional, and disables the save button while the transaction is being persisted to prevent duplicate taps.
+- Closing the entry sheet without submitting writes nothing; successful quick entries use the same IndexedDB transaction repository and offline path as full entries.
 - Quick entry defaults to expense and today's date. Credit-card accounts are not selected as the default cash account.
 - Verification: implementation and docs committed; CI/build and device usability verification pending.
 
