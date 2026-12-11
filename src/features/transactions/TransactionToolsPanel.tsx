@@ -64,10 +64,10 @@ export function TransactionToolsPanel(props: Props) {
   } = props
 
   return <details className="transaction-utilities">
-    <summary>İçe aktarma, otomasyon ve kategori yönetimi <span>CSV · SMS · Abonelik · Kategoriler</span></summary>
+    <summary>İçe aktarma, otomasyon ve kategori yönetimi <span>CSV · Abonelik · Kategoriler</span></summary>
     <div className="transaction-tools-grid">
       <StatementImportPanel accounts={accounts} transactions={transactions} categories={categories} rules={rules} onImport={onImport} onUndo={onUndoImport} />
-      <AccountMaintenancePanel sections={['sms', 'subscriptions']} accounts={accounts} transactions={transactions} onSave={onSaveTransaction} onArchive={onArchiveAccount} onUnarchive={onUnarchiveAccount} onCreateRecurring={onCreateRecurring} />
+      <AccountMaintenancePanel sections={['subscriptions']} accounts={accounts} transactions={transactions} onSave={onSaveTransaction} onArchive={onArchiveAccount} onUnarchive={onUnarchiveAccount} onCreateRecurring={onCreateRecurring} />
     </div>
     {(unassignedExpenses.length > 0 || unassignedIncomes.length > 0) && <section className="panel-card unassigned-panel">
       <div className="panel-title"><div><h3>Kategorisizler</h3><p>Kategori atanmamış işlemleri tek seferde düzenle.</p></div><span>{unassignedExpenses.length + unassignedIncomes.length}</span></div>
