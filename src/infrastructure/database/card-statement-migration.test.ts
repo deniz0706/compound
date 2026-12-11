@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterAll, describe, expect, it } from 'vitest'
 import { closeDatabaseForTests, getDatabase } from './db'
 
-describe('IndexedDB v15 asset and card statement migration', () => {
+describe('IndexedDB v16 payment commitment migration', () => {
   afterAll(async () => closeDatabaseForTests())
 
   it('adds the cardStatements store and indexes without clearing existing account data', async () => {
@@ -25,7 +25,7 @@ describe('IndexedDB v15 asset and card statement migration', () => {
     })
 
     const database = await getDatabase()
-    expect(database.version).toBe(15)
+    expect(database.version).toBe(16)
     expect(database.objectStoreNames.contains('cardStatements')).toBe(true)
     expect(database.objectStoreNames.contains('assetHoldings')).toBe(true)
     expect(database.objectStoreNames.contains('assetValuations')).toBe(true)
