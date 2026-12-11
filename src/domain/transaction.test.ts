@@ -56,7 +56,7 @@ describe('transaction labels and splits',()=>{
 })
 
 describe('debt transaction accounting', () => {
-  const allocation = { debtId: 'debt-1', direction: 'payable' as const, principalMinorUnits: 8000, interestMinorUnits: 1500, feeMinorUnits: 500 }
+  const allocation = { debtId: 'debt-1', stage: 'repayment' as const, direction: 'payable' as const, principalMinorUnits: 8000, interestMinorUnits: 1500, feeMinorUnits: 500 }
   it('recognizes only interest and fees while preserving the full cash movement', () => {
     const repayment = { ...base, amount: createMoney(10000, 'TRY'), debtAllocation: allocation }
     expect(() => validateTransaction(repayment)).not.toThrow()
