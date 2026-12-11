@@ -5,7 +5,7 @@
 ## Phase 0 — Foundation
 - [x] Confirm product naming and repository conventions.
 - [x] Finalize requirements and financial definitions.
-- [ ] Validate shared React + TypeScript app and Capacitor Android packaging.
+- [x] Validate shared React + TypeScript app, Capacitor Android packaging, and PWA on the target platforms (user confirmed Android and PWA testing).
 - [x] Confirm iPhone PWA installation path and test on target device (user verified successful use on iPhone and tablet).
 - [x] Finalize Android application ID as `com.deniz0706.compound` before the first distributed APK; keep it stable thereafter.
 - [x] Define release signing/key backup plan and monotonically increasing Android versionCode.
@@ -45,7 +45,7 @@
 - [x] Recurring income/expense templates with weekly, monthly, and yearly schedules, user-confirmed occurrence generation, skip/pause controls, and duplicate-safe atomic advancement.
 - [x] Show recurring expense projections in the payment calendar and recurring income/expense forecast; projections do not reserve money or mutate balances.
 - [x] Automatic installment payment reconciliation against card repayment transfers.
-- [x] Payment calendar and configurable reminders (configurable lead time and local time; physical-device validation remains open).
+- [x] Payment calendar and configurable reminders (configurable lead time and local time; Android/PWA testing completed).
 
 ### Cross-device and platform support
 - [x] Local-first persistence and offline-capable core flows (IndexedDB-backed financial flows).
