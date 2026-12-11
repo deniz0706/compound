@@ -122,16 +122,29 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
 
   const refreshPrices = async () => {
     setRefreshingPrices(true); setMessage('')
-    try { const count = await onRefreshPrices(); setMessage(count + ' varlığın fiyatı güncellendi. Eski değerlemeler geçmişte korundu.') }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Piyasa fiyatları alınamadı.') }
-    finally { setRefreshingPrices(false) }
+    try {
+      const count = await onRefreshPrices()
+      setMessage(count + ' varlığın fiyatı güncellendi. Değişmeyen fiyatlar için gereksiz geçmiş kaydı oluşturulmadı.')
+      try { localStorage.setItem('compound.assets.lastMarketRefreshAt', String(Date.now())) } catch { /* storage may be unavailable */ }
+      return true
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Piyasa fiyatları alınamadı.')
+      return false
+    } finally { setRefreshingPrices(false) }
   }
 
   useEffect(() => {
     if (autoRefreshStarted.current) return
-    if (!holdings.some(item => item.deleted_at === null && ['BTC', 'BITCOIN', 'ETH', 'ETHEREUM', 'SOL', 'SOLANA', 'GOLD:GRAM:24K', 'XAU:GRAM', 'XAG:GRAM', 'SILVER:GRAM'].includes(item.instrumentCode.trim().toUpperCase()))) return
+    if (!holdings.some(item => item.deleted_at === null && supportedMarketCode(item.instrumentCode))) return
     autoRefreshStarted.current = true
-    void refreshPrices()
+    const refreshIfDue = () => {
+      let lastRefresh = 0
+      try { lastRefresh = Number(localStorage.getItem('compound.assets.lastMarketRefreshAt') || 0) } catch { /* refresh on next visit */ }
+      if (!Number.isFinite(lastRefresh) || Date.now() - lastRefresh >= 24 * 60 * 60 * 1000) void refreshPrices()
+    }
+    refreshIfDue()
+    const interval = window.setInterval(refreshIfDue, 60 * 60 * 1000)
+    return () => window.clearInterval(interval)
   }, [])
 
   useEffect(() => {
