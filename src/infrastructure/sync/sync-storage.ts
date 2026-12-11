@@ -12,6 +12,8 @@ export const SYNCABLE_STORES = [
   'capitalGoals',
   'recurringTransactions',
   'exchangeRates',
+  'assetHoldings',
+  'assetValuations',
   'cardStatements'
 ] as const
 
