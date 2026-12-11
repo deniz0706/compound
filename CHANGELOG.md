@@ -1,13 +1,29 @@
 # COMPOUND — Changelog
 
+## Implementation checkpoint — debt accounting and net-worth integration — 2026-12-11
+
+- [x] Add transaction-level debt allocation metadata that distinguishes origination from repayment and splits principal, interest, and fees.
+- [x] Treat borrowed principal and lent principal as balance-sheet movements, not realized income or expense.
+- [x] Recognize only interest and fees from repayments in monthly dashboard cash flow, statistics, category breakdowns, and category budgets; full cash amounts still change account balances.
+- [x] Include outstanding payables as liabilities and receivables as assets in consolidated net worth and six-month historical net-worth calculations, using each period's principal repayments and applicable FX rates.
+- [x] Add atomic IndexedDB operations for creating a debt with its origination movement and posting a repayment with the updated debt record.
+- [x] Require exact transaction ID, direction, amount, currency, and allocation-component matches; protect debt-linked ledger movements from generic save, bulk import, and deletion paths.
+- [x] Validate origination and repayment links in backup restore and the read-only data audit.
+- [x] Add regression tests for principal recognition, budget treatment, net-worth treatment, and atomic repository posting.
+- [ ] Add the user-facing debt and receivable screens and repayment workflow.
+- [ ] Add dated repayment schedules and interest accrual/forecasting. Interest-rate metadata is stored but does not accrue automatically.
+
+**Behavior boundary:** This checkpoint implements the accounting and data layer, not a usable user-facing debt feature. Principal movements remain visible in account balances and net worth but do not inflate income or expense totals. Only repayment interest and fees affect realized income/expense statistics. Debt-linked transactions must be created/updated through the debt repository so ledger and debt records remain atomic.
+
+
 ## General debt and receivable foundation — 2026-12-11
 
 - Added a separate debt domain model for payables (money owed) and receivables (money lent), distinct from credit-card liabilities and scheduled bill obligations.
 - Captures counterparty, principal and currency, opening/due dates, optional annual interest assumption, fees, repayment allocations, outstanding principal, and settlement state.
 - Enforces safe integer arithmetic, currency consistency, unique linked ledger transaction IDs, repayment component totals, and exact reconciliation between principal, repayments, and remaining principal.
-- Added an IndexedDB v14 debts store, local repository with soft deletion and sync outbox writes, and added debts to the syncable record contract.
+- Added an IndexedDB v14 debts store, local repository with atomic origination/repayment writes and sync outbox entries, and added debts to the syncable record contract. Debt records cannot be deleted independently of their linked cash movements.
 - Bumped backup format/database versions to 6/14 while retaining import compatibility for format 5 and earlier supported backups; validates debt records and their linked ledger transaction references.
-- Not yet implemented: user-facing debt screens, repayment posting semantics that exclude principal from income/expense analytics, schedules, interest accrual, and net-worth dashboard integration. These remain open until ledger accounting semantics are completed; no debt feature is presented as usable yet.
+- User-facing debt screens, repayment schedules, and interest accrual/forecasting are still open. Annual interest is stored as an assumption only; no automatic accrual is calculated.
 - Verification: automated CI/build pending.
 
 
