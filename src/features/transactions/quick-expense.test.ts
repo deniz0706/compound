@@ -17,6 +17,11 @@ describe('quick expense defaults', () => {
   it('prefers the most recently used active cash or bank account', () => {
     expect(getQuickExpenseAccountId([account('cash', 'cash'), account('bank', 'bank')], [transaction('bank')])).toBe('bank')
   })
+  it('uses the last saved account even when its transaction is backdated', () => {
+    const older = { ...transaction('cash'), occurredAt: '2025-01-01T12:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z' }
+    const newer = { ...transaction('bank'), occurredAt: '2024-01-01T12:00:00.000Z', updated_at: '2026-12-11T10:00:00.000Z' }
+    expect(getQuickExpenseAccountId([account('cash', 'cash'), account('bank', 'bank')], [older, newer])).toBe('bank')
+  })
   it('ignores archived and credit accounts and falls back to the first active account', () => {
     expect(getQuickExpenseAccountId([account('archived', 'bank', new Date().toISOString()), account('card', 'credit'), account('cash', 'cash')], [transaction('card')])).toBe('cash')
   })
