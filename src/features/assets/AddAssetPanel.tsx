@@ -208,7 +208,7 @@ export function AddAssetPanel({ accounts, exchangeRates, onSubmit, onCancel }: P
     {selected && <div className="asset-detail">
       <div className="asset-detail-head">
         <div><b>{selected.name}</b><small>{selected.symbol}{selected.change24hPercent !== null ? ' · 24 saat ' + (selected.change24hPercent > 0 ? '+' : '') + selected.change24hPercent.toFixed(2) + '%' : ''}</small></div>
-        <strong>{loadingPrice ? 'Fiyat alınıyor…' : livePrice ? formatUsd(livePrice.price) : '—'}</strong>
+        <div className="asset-live-quote"><strong>{loadingPrice ? 'Fiyat alınıyor…' : livePrice ? formatUsd(livePrice.price) : '—'}</strong>{livePrice && (() => { const rate = findApplicableRate(exchangeRates, livePrice.currency, 'TRY'); if (!rate) return <small>TRY karşılığı için kayıtlı kur yok</small>; try { const converted = Math.round(livePrice.price * 100); return <small>≈ {formatMoney(convertMoney({ minorUnits: converted, currency: livePrice.currency }, rate))} / birim</small> } catch { return null } })()}</div>
       </div>
       <div className="asset-pills small" role="tablist" aria-label="Grafik aralığı">
         {(Object.keys(RANGE_LABELS) as PriceHistoryRange[]).map(item => <button type="button" key={item} role="tab" aria-selected={historyRange === item} className={'asset-pill' + (historyRange === item ? ' active' : '')} onClick={() => setHistoryRange(item)}>{RANGE_LABELS[item]}</button>)}
