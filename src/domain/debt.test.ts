@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinancialTransaction } from './transaction'
-import { calculateDebtNetWorthEffect, validateDebt, validateDebtRepaymentTransaction, type FinancialDebt } from './debt'
+import { calculateDebtNetWorthEffect, validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from './debt'
 
 const base: FinancialDebt = {
   id: 'debt-1', created_at: '2026-12-11T00:00:00.000Z', updated_at: '2026-12-11T00:00:00.000Z',
@@ -22,6 +22,17 @@ describe('general debts', () => {
     expect(calculateDebtNetWorthEffect([base, receivable], 'TRY')).toBe(0)
     expect(calculateDebtNetWorthEffect([base], 'USD')).toBe(0)
     expect(calculateDebtNetWorthEffect([base], 'TRY')).toBe(-70000)
+  })
+  it('requires the exact cash movement when a debt is originated', () => {
+    const origin: FinancialTransaction = {
+      id: 'tx-origin', created_at: '2026-01-01T12:00:00.000Z', updated_at: '2026-01-01T12:00:00.000Z',
+      deleted_at: null, owner_id: null, kind: 'income', amount: { minorUnits: 100000, currency: 'TRY' },
+      title: 'Kredi kullanımı', categoryId: null, accountId: 'bank-1', destinationAccountId: null,
+      occurredAt: '2026-01-01T12:00:00.000Z', note: null,
+      debtAllocation: { debtId: 'debt-1', stage: 'origination', direction: 'payable', principalMinorUnits: 100000, interestMinorUnits: 0, feeMinorUnits: 0 }
+    }
+    expect(() => validateDebtOriginationTransaction(base, origin)).not.toThrow()
+    expect(() => validateDebtOriginationTransaction(base, { ...origin, amount: { minorUnits: 90000, currency: 'TRY' } })).toThrow()
   })
   it('requires repayment ledger direction and sufficient linked amount', () => {
     const ledger: FinancialTransaction = {
