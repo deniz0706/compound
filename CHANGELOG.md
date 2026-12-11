@@ -1,5 +1,20 @@
 # COMPOUND — Changelog
 
+## Implementation checkpoint — personal debts and receivables workflow — 2026-12-11
+
+- [x] Add a dedicated “Borçlar & Alacaklar” navigation section separate from card statement obligations and payment reminders.
+- [x] Add creation for money borrowed and money lent, including counterparty, principal, account/currency, opening date, optional due date, optional annual interest assumption, and notes.
+- [x] Create the debt record and its principal-only cash movement atomically; borrowed principal enters the selected account without being counted as income, while lent principal leaves the account without being counted as expense.
+- [x] Add partial repayment and collection forms with explicit principal, interest, and fee allocation, account/date selection, and category selection for recognized interest/fees.
+- [x] Update the debt record and repayment ledger movement atomically; automatically mark the debt settled when principal reaches zero.
+- [x] Show outstanding principal, counterparty, due date, interest assumption, and repayment history.
+- [x] Keep debt records and linked ledger movements non-deletable through generic transaction paths so account balances, statistics, backup, and net-worth history cannot silently diverge.
+- [ ] Add repayment schedule generation, due-date reminders specific to each debt, and automatic interest accrual/forecasting.
+- [ ] Verify the full workflow in Android and iPhone PWA after CI/build passes.
+
+**Behavior boundary:** The user-facing workflow now exists, but interest accrual and installment schedules are not automated. The annual rate is informational. All principal movements remain balance-sheet movements; only repayment interest and fees are recognized as income/expense.
+
+
 ## Implementation checkpoint — debt accounting and net-worth integration — 2026-12-11
 
 - [x] Add transaction-level debt allocation metadata that distinguishes origination from repayment and splits principal, interest, and fees.
@@ -23,7 +38,7 @@
 - Enforces safe integer arithmetic, currency consistency, unique linked ledger transaction IDs, repayment component totals, and exact reconciliation between principal, repayments, and remaining principal.
 - Added an IndexedDB v14 debts store, local repository with atomic origination/repayment writes and sync outbox entries, and added debts to the syncable record contract. Debt records cannot be deleted independently of their linked cash movements.
 - Bumped backup format/database versions to 6/14 while retaining import compatibility for format 5 and earlier supported backups; validates debt records and their linked ledger transaction references.
-- User-facing debt screens, repayment schedules, and interest accrual/forecasting are still open. Annual interest is stored as an assumption only; no automatic accrual is calculated.
+- A user-facing debt and receivable workflow is now implemented. Repayment schedules and interest accrual/forecasting remain open; annual interest is stored as an assumption only and is not automatically accrued.
 - Verification: automated CI/build pending.
 
 
