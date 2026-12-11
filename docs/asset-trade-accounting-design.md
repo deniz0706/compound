@@ -46,6 +46,16 @@ The first domain contract now represents each trade as a linked principal row an
 - Generic transaction save, bulk save/import, and soft-delete reject trade-linked rows until a dedicated atomic trade repository operation exists. This prevents partially writing or deleting a trade through legacy paths.
 - Cross-row pairing, holding quantity history, account balance checks, atomic IndexedDB persistence, and compensating corrections remain repository-level work and are not yet implemented.
 
+## Atomic local trade persistence checkpoint
+
+The domain now validates a complete principal/fee pair. A non-zero fee requires exactly one separate fee expense row; zero fee forbids a fee row. Both rows must agree on trade/holding IDs, side, quantity, gross amount, fee amount, account, currency, and timestamp, and must use different transaction IDs.
+
+`IndexedDbAssetRepository.saveTrade` commits principal, optional fee, holding-account association, post-trade quantity valuation, and all matching sync-outbox records in one IndexedDB read-write transaction. It rejects duplicate trade IDs/record IDs, inactive or credit settlement accounts, account/holding mismatches, currency mismatches, out-of-order historical trades, invalid gross-versus-execution-price arithmetic, and sales beyond the latest held quantity. The operation is idempotency-protected by trade ID and transaction IDs.
+
+Generic transaction save/edit, bulk edit/import, import rollback, and soft-delete paths reject trade-linked records or attempts to strip their linkage. Tests cover complete pairing, mismatch rejection, duplicate retries, overselling, atomic writes, cash balance movement, and income/expense recognition.
+
+Current deliberate limitations: zero-quantity closed positions are not yet supported; historical/backdated trades are rejected rather than rewriting later valuation history; cross-currency settlement is unsupported; backup/restore whole-trade validation, sync server schema/RPC enforcement, and buy/sell UI remain open. The repository operation is implemented but not yet wired into the Assets screen.
+
 ## Accounting decision
 
 Represent a purchase or sale as a dedicated **asset trade** operation that atomically writes a principal ledger movement, an optional fee expense movement, and one holding quantity snapshot. Both ledger rows share a stable trade ID and are protected as one linked operation. The principal row changes cash but is excluded from realized income/expense, category spending, budgets, and savings-rate calculations. Fees are a separate ordinary expense row, so a sale's fee remains an expense even though its principal is a cash inflow. Any realized gain/loss is not inferred from market valuation and must be modelled explicitly in a later accounting decision.
