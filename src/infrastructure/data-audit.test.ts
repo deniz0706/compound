@@ -34,7 +34,7 @@ describe('auditLocalData', () => {
   beforeEach(async () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
-    const names = ['accounts','transactions','budgets','categories','obligations','allocationRules','capitalGoals','recurringTransactions','exchangeRates','cardStatements'] as const
+    const names = ['accounts','transactions','budgets','categories','obligations','debts','allocationRules','capitalGoals','recurringTransactions','exchangeRates','cardStatements'] as const
     const tx = db.transaction(names as never, 'readwrite')
     for (const name of names) await tx.objectStore(name as never).clear()
     await tx.done
@@ -46,7 +46,7 @@ describe('auditLocalData', () => {
     await db.put('accounts', account)
     await db.put('transactions', transaction)
     const report = await auditLocalData(new Date('2026-12-10T09:00:00.000Z'))
-    expect(report.recordsChecked).toBe(15)
+    expect(report.recordsChecked).toBe(16)
     expect(report.errors).toBe(0)
     expect(report.warnings).toBe(0)
     expect(await db.get('transactions', transaction.id)).toEqual(transaction)
