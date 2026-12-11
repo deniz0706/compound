@@ -1,5 +1,12 @@
 # COMPOUND — Changelog
 
+## UI checkpoint — dashboard responsive layout and account shortcut — 2026-12-11
+
+- Improved dashboard balance card, section headings, statistic cards, spendable balance strip, lower panels, and net-worth history text wrapping on narrow screens.
+- Made the “Tüm hesaplar” balance-card control a real button and wired it to the Accounts tab.
+- Added visible keyboard focus treatment and responsive spacing without changing financial calculations or account data.
+- Verification: source and documentation commits created; automated CI/build and target-device visual verification pending.
+
 ## UI checkpoint — show reciprocal exchange-rate direction — 2026-12-11
 
 - Updated exchange-rate history to show both the stored quote and its inverse for every currency pair.
