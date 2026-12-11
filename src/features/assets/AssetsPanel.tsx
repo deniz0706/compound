@@ -35,12 +35,6 @@ interface Props {
   onAddValuation: (valuation: AssetValuation) => Promise<void>
   onArchive: (id: string) => Promise<void>
   onTrade: (principal: FinancialTransaction, fee: FinancialTransaction | undefined, valuation: AssetValuation) => Promise<void>
-  /** Kept for compatibility with older App wiring. The panel now talks to the market providers itself. */
-  onRefreshPrices?: () => Promise<number>
-  onFetchMarketPrice?: (instrumentCode: string) => Promise<MarketPrice | null>
-  onSearchCrypto?: (query: string) => Promise<CryptoMarketInstrument[]>
-  onFetchCryptoHistory?: (instrumentId: string) => Promise<MarketHistoryPoint[]>
-  onFetchMetalHistory?: (symbol: 'xau' | 'silver') => Promise<MarketHistoryPoint[]>
 }
 
 const REFRESH_KEY = 'compound.assets.lastMarketRefreshAt'
