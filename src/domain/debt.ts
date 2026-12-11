@@ -96,7 +96,7 @@ export function validateDebtRepaymentTransaction(
   transaction: FinancialTransaction
 ): void {
   const expectedKind = debt.direction === 'payable' ? 'expense' : 'income'
-  if (transaction.deleted_at !== null || transaction.kind !== expectedKind ||
+  if (transaction.id !== repayment.transactionId || transaction.deleted_at !== null || transaction.kind !== expectedKind ||
       transaction.amount.currency !== debt.principal.currency ||
       transaction.amount.minorUnits !== repayment.amount.minorUnits ||
       transaction.debtAllocation?.debtId !== debt.id ||
@@ -112,7 +112,7 @@ export function validateDebtRepaymentTransaction(
 
 export function validateDebtOriginationTransaction(debt: FinancialDebt, transaction: FinancialTransaction): void {
   const expectedKind = debt.direction === 'payable' ? 'income' : 'expense'
-  if (transaction.deleted_at !== null || transaction.kind !== expectedKind ||
+  if (transaction.id !== debt.originTransactionId || transaction.deleted_at !== null || transaction.kind !== expectedKind ||
       transaction.amount.currency !== debt.principal.currency ||
       transaction.amount.minorUnits !== debt.principal.minorUnits ||
       transaction.debtAllocation?.debtId !== debt.id ||
