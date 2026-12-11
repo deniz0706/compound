@@ -239,3 +239,11 @@
 - Extracted backup export/restore and local data-audit state/actions into `src/app/useBackupManager.ts`; extracted sidebar navigation into `src/app/AppSidebar.tsx`.
 - Payment and wallet capabilities are now grouped in the same product destinations, but their domain records are not yet unified. In particular, `AssetHolding.accountId` remains informational; the net-worth calculation still treats holdings and account balances as independent contributions. This is explicitly open work, not a completed accounting fix.
 - Verification: source-level inspection only. Automated typecheck, tests, production build, and device checks have not been run in this environment.
+
+
+## XAU account / custody guard — 2026-12-11
+
+- Clarified `AssetHolding.accountId` as a custody-account reference: the linked account represents available cash, while the holding represents a separately valued instrument.
+- Excluded XAU-denominated balance accounts from the custody-account picker for standalone holdings. Bank gram-gold accounts are recorded directly as XAU account balances; physical gold and other standalone instruments remain holdings.
+- Added a consolidated-net-worth regression test proving an XAU bank account converts to TRY through a recorded XAU/TRY rate.
+- Verification status is tracked by the active GitHub Actions run; no device check has been performed.
