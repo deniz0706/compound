@@ -3,6 +3,7 @@ import type { FinancialTransaction } from '../../domain/transaction'
 import type { FinancialCategory } from '../../domain/category'
 import { createMoney, formatMoney } from '../../domain/money'
 import { localMonthKey } from '../../domain/date'
+import { getRecognizedTransactionAmountMinorUnits } from '../../domain/transaction'
 
 interface StatisticsPanelProps {
   transactions: FinancialTransaction[]
@@ -23,7 +24,7 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
     const currentRows = valid.filter(item => localMonthKey(new Date(item.occurredAt)) === monthKeys[5])
     const previousRows = valid.filter(item => localMonthKey(new Date(item.occurredAt)) === monthKeys[4])
     const sumKind = (rows: FinancialTransaction[], kind: 'income' | 'expense') =>
-      rows.filter(item => item.kind === kind).reduce((sum, item) => sum + item.amount.minorUnits, 0)
+      rows.filter(item => item.kind === kind).reduce((sum, item) => sum + getRecognizedTransactionAmountMinorUnits(item), 0)
     const monthly = monthKeys.map(month => {
       const rows = valid.filter(item => localMonthKey(new Date(item.occurredAt)) === month)
       return { month, income: sumKind(rows, 'income'), expense: sumKind(rows, 'expense') }
@@ -58,8 +59,8 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
     const totalExpense = sumKind(currentRows, 'expense')
     const previousExpense = sumKind(previousRows, 'expense')
     const previousIncome = sumKind(previousRows, 'income')
-    const expenseTransactions = currentRows.filter(item => item.kind === 'expense').sort((a, b) => b.amount.minorUnits - a.amount.minorUnits)
-    const incomeTransactions = currentRows.filter(item => item.kind === 'income').sort((a, b) => b.amount.minorUnits - a.amount.minorUnits)
+    const expenseTransactions = currentRows.filter(item => item.kind === 'expense' && getRecognizedTransactionAmountMinorUnits(item) > 0).sort((a, b) => getRecognizedTransactionAmountMinorUnits(b) - getRecognizedTransactionAmountMinorUnits(a))
+    const incomeTransactions = currentRows.filter(item => item.kind === 'income' && getRecognizedTransactionAmountMinorUnits(item) > 0).sort((a, b) => getRecognizedTransactionAmountMinorUnits(b) - getRecognizedTransactionAmountMinorUnits(a))
     const topExpenseTitles = new Map<string, { title: string; amount: number; count: number; category: string }>()
     for (const item of expenseTransactions) {
       const key = item.title.trim().toLocaleLowerCase('tr-TR') || 'İsimsiz işlem'
@@ -67,7 +68,7 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       const categoryName = categories.find(candidate => candidate.id === item.categoryId)?.name ?? 'Kategorisiz'
       topExpenseTitles.set(key, {
         title: existing?.title ?? item.title,
-        amount: (existing?.amount ?? 0) + item.amount.minorUnits,
+        amount: (existing?.amount ?? 0) + getRecognizedTransactionAmountMinorUnits(item),
         count: (existing?.count ?? 0) + 1,
         category: existing?.category ?? categoryName
       })
@@ -131,7 +132,7 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       <div className="panel-title"><div><h2>Tek tek harcamaların</h2><p>En yüksek tutardan başlayarak · {stats.expenseTransactions.length} işlem</p></div></div>
       {stats.expenseTransactions.length ? <div className="statistics-transaction-list">{stats.expenseTransactions.slice(0, 12).map(item => {
         const category = categories.find(candidate => candidate.id === item.categoryId)
-        return <div className="statistics-transaction-row" key={item.id}><div className="statistics-transaction-icon" style={{ background: (category?.color ?? '#87948a') + '22', color: category?.color ?? '#87948a' }}>↗</div><div className="statistics-ranked-main"><strong>{item.title || 'İsimsiz işlem'}</strong><small>{category?.name ?? 'Kategorisiz'} · {dateLabel(item.occurredAt)}</small></div><strong className="amount-negative">−{formatMoney(createMoney(item.amount.minorUnits, 'TRY'))}</strong></div>
+        return <div className="statistics-transaction-row" key={item.id}><div className="statistics-transaction-icon" style={{ background: (category?.color ?? '#87948a') + '22', color: category?.color ?? '#87948a' }}>↗</div><div className="statistics-ranked-main"><strong>{item.title || 'İsimsiz işlem'}</strong><small>{category?.name ?? 'Kategorisiz'} · {dateLabel(item.occurredAt)}</small></div><strong className="amount-negative">−{formatMoney(createMoney(getRecognizedTransactionAmountMinorUnits(item), 'TRY'))}</strong></div>
       })}</div> : <div className="statistics-empty">Harcamalarını kaydettiğinde burada hangi işlemle ne kadar harcadığını göreceksin.</div>}
       {stats.expenseTransactions.length > 12 ? <p className="statistics-footnote">En yüksek tutarlı 12 işlem gösteriliyor. Toplam {stats.expenseTransactions.length} gider kaydı var.</p> : null}
     </section>
