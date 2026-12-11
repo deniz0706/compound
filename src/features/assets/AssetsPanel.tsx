@@ -76,6 +76,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
   const [uSource, setUSource] = useState('Manuel giriş')
   const [uBusy, setUBusy] = useState(false)
   const [uFetching, setUFetching] = useState(false)
+  const [uAutoPriceReady, setUAutoPriceReady] = useState(false)
 
   const historyCache = useRef(new Map<string, { fetchedAt: number; points: MarketHistoryPoint[] }>())
   const latest = useRef({ holdings, valuations })
@@ -237,6 +238,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     setUQuantity(valuation ? String(quantityToNumber(valuation.quantityScaled)).replace('.', ',') : '1')
     setUPrice(valuation ? unitPriceToInput(valuation.unitPrice, valuation.unitPriceExtraDigits ?? 0) : '')
     setUCurrency(valuation?.unitPrice.currency ?? 'TRY')
+    setUAutoPriceReady(!supportedMarketCode(holding.instrumentCode))
     setUDate(localDateTimeString())
     setUSource('Manuel giriş')
     setMessage('')
@@ -256,12 +258,20 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
       setUCurrency(price.currency)
       setUSource(price.source.slice(0, 100))
       setUDate(localDateTimeString())
+      setUAutoPriceReady(true)
     } catch (error) {
+      setUAutoPriceReady(false)
       setMessage(error instanceof Error ? error.message : 'Piyasa fiyatı alınamadı.')
     } finally {
       setUFetching(false)
     }
   }
+
+  useEffect(() => {
+    if (!updatingId) return
+    const holding = active.find(item => item.id === updatingId)
+    if (holding && supportedMarketCode(holding.instrumentCode)) void fetchUpdatePrice(holding)
+  }, [updatingId])
 
   const submitUpdate = async (holding: AssetHolding, event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -378,14 +388,14 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
             <p>Alım veya satımdan sonraki toplam miktarı ve birim fiyatı gir. Eski kayıtlar silinmez.</p>
             <div className="form-row">
               <label>Toplam miktar<input inputMode="decimal" value={uQuantity} onChange={event => setUQuantity(event.target.value)} required/></label>
-              <label>Birim fiyat ({uCurrency})<input inputMode="decimal" value={uPrice} onChange={event => { setUPrice(event.target.value); setUSource('Manuel giriş') }} required/></label>
+              {auto ? <div className="asset-market-price-field"><span>Otomatik birim fiyat · {uCurrency}</span><strong>{uPrice || (uFetching ? 'Piyasa fiyatı alınıyor…' : 'Fiyat alınamadı')}</strong><small>Elle değiştirilemez</small></div> : <label>Birim fiyat ({uCurrency})<input inputMode="decimal" value={uPrice} onChange={event => { setUPrice(event.target.value); setUSource('Manuel giriş') }} required/></label>}
             </div>
             <div className="form-row">
               {auto ? <div><button type="button" className="secondary-button" onClick={() => void fetchUpdatePrice(holding)} disabled={uFetching}>{uFetching ? 'Fiyat alınıyor…' : 'Piyasa fiyatını getir'}</button></div> : <label>Para birimi<select value={uCurrency} onChange={event => setUCurrency(event.target.value)}><option value="TRY">TRY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>}
               <div className="budget-note"><b>Hesaplanan toplam</b><strong>{previewTotal}</strong><small>Miktar × birim fiyat</small></div>
             </div>
             <label>Tarih<input type="datetime-local" value={uDate} onChange={event => setUDate(event.target.value)} required/></label>
-            <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setUpdatingId('')}>Vazgeç</button><button className="primary-button" type="submit" disabled={uBusy}>{uBusy ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
+            <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setUpdatingId('')}>Vazgeç</button><button className="primary-button" type="submit" disabled={uBusy || (auto && (!uAutoPriceReady || uFetching))}>{uBusy ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
           </form>}
         </article>
       })}</div>
