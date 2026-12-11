@@ -17,7 +17,7 @@
 - Searchable crypto catalog with provider ID, symbol, image, USD quote, 24-hour change, and a seven-day chart is now implemented in the add flow.
 - Selecting 24k gram gold fetches its USD spot price and a five-trading-day chart automatically; existing 24k gram gold holdings fetch a fresh quote when opened for update.
 - Crypto, 24k gram gold, and gram silver spot prices are now stored in USD. Silver spot USD/oz is converted to USD/gram.
-- Manual crypto symbol entry and the misplaced crypto price button are removed from the add flow.
+- Manual crypto symbol entry and the misplaced crypto price button are removed from the add flow. Coins whose USD price cannot be represented within the current two-decimal asset-money precision are intentionally excluded from the picker rather than silently rounded; extending asset unit-price precision is a follow-up.
 - Tests added for catalogue search, USD quotes, crypto history, and gold history. GitHub Actions verification pending.
 - Remaining: saved holding cards need persistent daily change/charts; silver needs a guided picker/history; portfolio totals need USD and TRY conversions; daily refresh/caching/deduplication and secure provider access need implementation. Android/PWA device testing is still pending.
 
