@@ -1467,6 +1467,8 @@ function App() {
             setAnnualRate={setGrowthRate}
             years={growthYears}
             setYears={setGrowthYears}
+            annualInflation={growthInflation}
+            setAnnualInflation={setGrowthInflation}
           />}
 
           {incomeAllocationPrompt && <IncomeAllocationPrompt
