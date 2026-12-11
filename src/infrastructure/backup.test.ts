@@ -61,6 +61,30 @@ describe('compound backup', () => {
     expect(() => validateCompoundBackup(backup)).toThrow(/XAU/)
   })
 
+  it('rejects a backup containing an asset-trade principal without its declared fee row', async () => {
+    const db = await getDatabase()
+    const usdAccount = { ...account, id: 'trade-backup-account', openingBalance: createMoney(500000, 'USD') }
+    const holding = {
+      ...newRecordMetadata(), id: 'trade-backup-holding', name: 'Bitcoin',
+      kind: 'crypto' as const, instrumentCode: 'bitcoin', unit: 'BTC', purity: null, note: null
+    }
+    await db.put('accounts', usdAccount)
+    await db.put('assetHoldings', holding)
+    const backup = await createCompoundBackup()
+    backup.data.transactions.push({
+      ...newRecordMetadata(), id: 'trade-backup-principal', kind: 'expense' as const,
+      amount: createMoney(300000, 'USD'), title: 'Varlık alımı', categoryId: null,
+      accountId: usdAccount.id, destinationAccountId: null,
+      occurredAt: '2026-12-11T12:00:00.000Z', note: null,
+      assetTradeAllocation: {
+        tradeId: 'trade-backup-1', holdingId: holding.id, side: 'buy' as const,
+        role: 'principal' as const, quantityScaled: 2_000_000,
+        grossMinorUnits: 300000, feeMinorUnits: 500
+      }
+    })
+    expect(() => validateCompoundBackup(backup)).toThrow(/anapara-masraf eşleşmesi bozuk/)
+  })
+
   it('exports and validates actual card statements with their reconciled ledger transfers', async () => {
     const db = await getDatabase()
     const card = {
