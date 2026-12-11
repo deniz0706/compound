@@ -40,7 +40,7 @@ Valuation currency may differ from the prior snapshot's currency. A trade's exec
 
 1. **Duplicate review:** Detect and help resolve same-instrument manual holdings that may duplicate an account balance. Exact semantic deduplication requires user confirmation; matching labels alone is not safe.
 2. **Backdated trades:** Trades earlier than the latest valuation are rejected. Supporting them requires replaying later quantity snapshots or rebuilding the position history.
-3. **Cross-device integrity:** Add whole-trade pair validation to backup/restore, data audit, and remote sync/server-side schema/RPC conflict handling. Current backup validation covers XAU custody semantics but does not yet prove every principal/fee pair is complete remotely.
+3. **Cross-device integrity:** Backup validation and local data audit now reject missing/duplicate principal/fee rows and trade references to missing holdings. Remote sync still stores generic records independently; a dedicated atomic server-side trade RPC/contract and conflict handling are required before claiming whole-trade integrity across devices.
 4. **FX execution:** If the user pays from a different currency than the entered execution price, the trade must use an explicit dated conversion/settlement record. Current UI asks for execution price in the selected account's currency.
 5. **Realized gain/loss:** Principal is correctly excluded from income/expense; realized profit/loss is not calculated yet. It needs a cost-basis policy (FIFO, average cost, or explicit lots) before it can be reported honestly.
 
