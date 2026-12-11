@@ -1,5 +1,5 @@
 import type { Money } from './money'
-import { calculateAssetValue, MAX_UNIT_PRICE_EXTRA_DIGITS } from './asset'
+import type { FinancialTransaction } from './transaction'import { calculateAssetValue, MAX_UNIT_PRICE_EXTRA_DIGITS } from './asset'
 
 export type AssetTradeSide = 'buy' | 'sell'
 
@@ -70,8 +70,6 @@ export function validateAssetTradeInput(input: AssetTradeInput): void {
   }
 }
 
-
-import type { FinancialTransaction } from './transaction'
 
 /** Validates the complete ledger representation of one trade before persistence. */
 export function validateAssetTradeLedgerPair(
