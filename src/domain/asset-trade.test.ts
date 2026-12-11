@@ -90,7 +90,7 @@ describe('asset trade ledger pairing', () => {
   it('validates every complete trade group and rejects orphan or duplicate rows', () => {
     expect(() => validateAssetTradeLedger([principal, fee])).not.toThrow()
     expect(() => validateAssetTradeLedger([principal])).toThrow(/Masraf tutarı/)
-    expect(() => validateAssetTradeLedger([fee])).toThrow(/anapara/))
+    expect(() => validateAssetTradeLedger([fee])).toThrow(/anapara/)
     expect(() => validateAssetTradeLedger([principal, fee, { ...fee, id: 'fee-duplicate' }])).toThrow(/tek bir anapara/)
   })
   it('rejects a fee row reusing the principal transaction ID', () => {
