@@ -57,7 +57,7 @@ describe('calculateNetWorthHistory', () => {
       transaction('move-out', 'transfer', 3000, 'bank', '2026-12-07T12:00:00.000Z', 'savings')
     ], 'TRY', new Date('2026-12-10T12:00:00.000Z'), 2)
     expect(rows).toEqual([
-      { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000, missingCurrencies: [], complete: true },
+      { month: '2026-11', assetsMinorUnits: 12000, liabilitiesMinorUnits: 0, netWorthMinorUnits: 12000, missingCurrencies: [], missingAssets: [], complete: true },
       { month: '2026-12', assetsMinorUnits: 17000, liabilitiesMinorUnits: 2000, netWorthMinorUnits: 15000, missingCurrencies: [], complete: true }
     ])
   })
