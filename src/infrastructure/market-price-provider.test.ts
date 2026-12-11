@@ -6,6 +6,8 @@ describe('market price provider', () => {
     expect(supportedMarketCode('btc')).toBe('BTC')
     expect(supportedMarketCode('THYAO')).toBeNull()
     expect(supportedMarketCode('silver:gram')).toBe('XAG:GRAM')
+    expect(supportedMarketCode('Gümüş')).toBe('XAG:GRAM')
+    expect(supportedMarketCode('Silver')).toBe('XAG:GRAM')
   })
 
   it('fetches a TRY crypto quote and preserves provider observation time', async () => {
