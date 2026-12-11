@@ -19,7 +19,9 @@ describe('IndexedDbAssetRepository', () => {
     await closeDatabaseForTests()
     const db = await getDatabase()
     const tx = db.transaction(['accounts', 'transactions', 'assetHoldings', 'assetValuations', 'syncOutbox'], 'readwrite')
-    await tx.objectStore('accounts').clear()\n    await tx.objectStore('transactions').clear()\n    await tx.objectStore('assetHoldings').clear()
+    await tx.objectStore('accounts').clear()
+    await tx.objectStore('transactions').clear()
+    await tx.objectStore('assetHoldings').clear()
     await tx.objectStore('assetValuations').clear()
     await tx.objectStore('syncOutbox').clear()
     await tx.done
