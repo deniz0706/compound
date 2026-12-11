@@ -970,6 +970,7 @@ function App() {
             inAppReminders={inAppReminders}
             showInAppReminders={!Capacitor.isNativePlatform()}
             onOpenTransactions={() => setTab('transactions')}
+            onOpenAccounts={() => setTab('accounts')}
             onOpenGoals={() => setTab('goals')}
             onDeleteTransaction={deleteTransaction}
             onEditTransaction={editTransaction}
