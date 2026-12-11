@@ -93,3 +93,59 @@
 
 .asset-live-quote { display: grid; gap: 3px; text-align: right; }
 .asset-live-quote small { opacity: .72; font-size: .78rem; }
+
+
+/* Portfolio workspace redesign */
+.assets-page { gap: 20px; }
+.assets-page .section-heading-top { padding: 4px 0 2px; }
+.assets-page .section-heading-top h2 { font-size: clamp(1.45rem, 3vw, 1.9rem); margin-bottom: 5px; }
+.assets-page .section-heading-top p { max-width: 560px; line-height: 1.5; }
+.asset-overview {
+  overflow: hidden;
+  border-radius: 22px;
+  padding: clamp(18px, 3vw, 26px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #6887ff) 17%, var(--panel, #171923)), color-mix(in srgb, var(--accent, #6887ff) 5%, var(--panel, #171923)));
+  border: 1px solid color-mix(in srgb, var(--accent, #6887ff) 24%, transparent);
+  display: grid;
+  gap: 22px;
+}
+.asset-overview-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
+.asset-overview-main > div { min-width: 0; display: grid; gap: 7px; }
+.asset-eyebrow { font-size: .72rem; font-weight: 750; letter-spacing: .12em; opacity: .72; }
+.asset-overview-main strong { font-size: clamp(2rem, 5.5vw, 3.2rem); line-height: 1.05; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.asset-overview-main small { opacity: .7; }
+.asset-currency-select { display: grid; gap: 6px; min-width: 145px; font-size: .78rem; font-weight: 650; }
+.asset-currency-select select { min-width: 0; padding: 10px 34px 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: var(--surface, transparent); color: inherit; font: inherit; font-size: .95rem; }
+.asset-overview-secondary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.asset-overview-secondary > div { min-width: 0; display: grid; gap: 5px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, currentColor 5%, transparent); }
+.asset-overview-secondary span { font-size: .76rem; opacity: .7; }
+.asset-overview-secondary b { font-size: 1rem; overflow-wrap: anywhere; }
+.assets-page .asset-chart-card { padding: clamp(16px, 3vw, 24px); }
+.assets-page .asset-chart-card .panel-title { align-items: flex-start; }
+.assets-page .asset-chart-card .panel-title strong { font-size: clamp(1.15rem, 3vw, 1.55rem); text-align: right; }
+.assets-page .asset-pills[aria-label="Varlık türü filtresi"] { padding: 4px 0; gap: 7px; }
+.assets-page .assets-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.assets-page .asset-card { min-width: 0; padding: 17px; border: 1px solid color-mix(in srgb, currentColor 10%, transparent); background: var(--panel, transparent); transition: border-color .16s ease, transform .16s ease; }
+.assets-page .asset-card:hover { border-color: color-mix(in srgb, var(--accent, #6887ff) 38%, transparent); }
+.assets-page .asset-card .panel-title { min-width: 0; }
+.assets-page .asset-card .panel-title > div { min-width: 0; }
+.assets-page .asset-card .panel-title h3 { overflow-wrap: anywhere; }
+.assets-page .asset-card .panel-title p { line-height: 1.4; }
+.assets-page .asset-card .panel-title strong { max-width: 48%; font-variant-numeric: tabular-nums; }
+.assets-page .asset-card > .budget-note { line-height: 1.55; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 4%, transparent); }
+.assets-page .asset-account { padding-top: 2px; }
+.assets-page .asset-history summary { cursor: pointer; padding: 5px 0; font-size: .88rem; font-weight: 600; }
+.assets-page .asset-actions { flex-wrap: wrap; }
+.assets-page .asset-actions button { white-space: nowrap; }
+@media (max-width: 720px) {
+  .assets-page .assets-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .asset-overview-main { align-items: stretch; flex-direction: column; }
+  .asset-currency-select { max-width: 100%; }
+  .asset-overview-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asset-overview-secondary > div:last-child { grid-column: 1 / -1; }
+  .assets-page .asset-card .panel-title { display: flex; }
+  .assets-page .asset-card .panel-title strong { max-width: 52%; }
+  .assets-page .asset-card .asset-actions button { flex: 1 1 auto; justify-content: center; }
+}
