@@ -1,6 +1,6 @@
 # COMPOUND — Payment lifecycle consolidation
 
-**Status:** source audit complete; design decision recorded; no payment-data migration has been applied.
+**Status:** source audit complete; design decision recorded; Phase A domain contract added. No payment-data migration or persistence cutover has been applied.
 
 ## 1. What exists today
 
@@ -72,7 +72,8 @@ Do not rename the physical IndexedDB store or sync record type in the first migr
 ## 5. Migration sequence
 
 ### Phase A — domain contract and compatibility
-- Extend the current obligation record with optional typed origin, stable source key and settlement representation; legacy records without origin normalize to `manual`.
+- [x] Extend the current obligation domain record with optional typed origin, stable source identity and transaction-backed settlement representation; legacy records without origin are interpreted as `manual`.
+- [ ] Persist source identities, add the unique IndexedDB index, and implement collision-safe legacy normalization.
 - Add a unique IndexedDB index for generated source keys only after confirming legacy rows have no collisions. Keep manual legacy rows out of that index until normalized.
 - Keep the physical store and remote record type as `obligations`.
 - Add validators that distinguish manual confirmation from transaction-backed settlements.
