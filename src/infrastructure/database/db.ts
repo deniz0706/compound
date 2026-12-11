@@ -22,7 +22,8 @@ interface CompoundDB extends DBSchema {
   capitalGoals: { key: string; value: CapitalGoal; indexes: { 'by-updated-at': string } }
   allocationRules: { key: string; value: AllocationRule; indexes: { 'by-updated-at': string } }
   recurringTransactions: { key: string; value: RecurringTransaction; indexes: { 'by-updated-at': string; 'by-next-due-on': string } }
-  obligations: { key: string; value: FinancialObligation; indexes: { 'by-updated-at': string; 'by-due-on': string } }\n  debts: { key: string; value: FinancialDebt; indexes: { 'by-updated-at': string; 'by-due-on': string } }
+  obligations: { key: string; value: FinancialObligation; indexes: { 'by-updated-at': string; 'by-due-on': string } }
+  debts: { key: string; value: FinancialDebt; indexes: { 'by-updated-at': string; 'by-due-on': string } }
   exchangeRates: { key: string; value: ExchangeRate; indexes: { 'by-effective-at': string; 'by-pair': [string, string] } }
   syncOutbox: { key: string; value: SyncOutboxEntry; indexes: { 'by-created-at': string; 'by-record-id': string } }
   syncConflicts: { key: string; value: SyncConflictEntry; indexes: { 'by-detected-at': string; 'by-record-id': string } }
@@ -203,7 +204,12 @@ export function getDatabase(databaseName = DATABASE_NAME): Promise<IDBPDatabase<
           obligations.createIndex('by-due-on', 'dueOn')
         }
         if (oldVersion < 12) database.createObjectStore('categoryRules', { keyPath: 'id' })
-        if (oldVersion < 14) {\n          const debts = database.createObjectStore('debts', { keyPath: 'id' })\n          debts.createIndex('by-updated-at', 'updated_at')\n          debts.createIndex('by-due-on', 'dueOn')\n        }\n        if (oldVersion < 13) {
+        if (oldVersion < 14) {
+          const debts = database.createObjectStore('debts', { keyPath: 'id' })
+          debts.createIndex('by-updated-at', 'updated_at')
+          debts.createIndex('by-due-on', 'dueOn')
+        }
+        if (oldVersion < 13) {
           const statements = database.createObjectStore('cardStatements', { keyPath: 'id' })
           statements.createIndex('by-account', 'accountId')
           statements.createIndex('by-closing-date', 'closingDate')
