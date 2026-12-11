@@ -105,7 +105,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
 
   const active = holdings.filter(item => item.deleted_at === null)
   const latestRows = useMemo(() => active.map(holding => ({ holding, valuation: latestFor(holding, valuations) })), [active, valuations])
-  const latestUsdTry = [...exchangeRates].filter(rate => (rate.baseCurrency === 'USD' && rate.quoteCurrency === 'TRY') || (rate.baseCurrency === 'TRY' && rate.quoteCurrency === 'USD')).sort((a,b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
+  const latestUsdTry = [...exchangeRates].filter(rate => rate.deleted_at === null && ((rate.baseCurrency === 'USD' && rate.quoteCurrency === 'TRY') || (rate.baseCurrency === 'TRY' && rate.quoteCurrency === 'USD'))).sort((a,b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
   const portfolioTotals = latestRows.reduce((totals, row) => {
     if (!row.valuation) return totals
     const value = calculateAssetValuationValue(row.valuation)
@@ -246,7 +246,7 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
     </div>
     <div className="stat-grid">
       <article className="stat-card"><div className="stat-icon income"><Wallet size={18}/></div><span>Takip edilen varlık</span><strong>{active.length}</strong><small>Altın, hisse, fon ve diğerleri</small></article>
-      <article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · TRY</span><strong>{formatMoney({minorUnits:portfolioTotals.tryMinor,currency:'TRY'})}</strong><small>{latestUsdTry ? 'USD varlıklar güncel kayıtlı kurla çevrildi' : 'TRY varlıkların bilinen toplamı; USD dönüşümü için kur kaydı yok'}</small></article><article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · USD</span><strong>{formatMoney({minorUnits:portfolioTotals.usdMinor,currency:'USD'})}</strong><small>{latestUsdTry ? 'TRY varlıklar güncel kayıtlı kurla çevrildi' : 'USD varlıkların bilinen toplamı; TRY dönüşümü için kur kaydı yok'}</small></article>
+      <article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · TRY</span><strong>{formatMoney({minorUnits:portfolioTotals.tryMinor,currency:'TRY'})}</strong><small>{latestUsdTry ? 'Kayıtlı kur · ' + new Date(latestUsdTry.effectiveAt).toLocaleDateString('tr-TR') : 'USD dönüşümü için kayıtlı kur yok'}</small></article><article className="stat-card"><div className="stat-icon"><Coins size={18}/></div><span>Portföy toplamı · USD</span><strong>{formatMoney({minorUnits:portfolioTotals.usdMinor,currency:'USD'})}</strong><small>{latestUsdTry ? 'Kayıtlı kur · ' + new Date(latestUsdTry.effectiveAt).toLocaleDateString('tr-TR') : 'TRY dönüşümü için kayıtlı kur yok'}</small></article>
     </div>
 
     {showCreate && <form className="entry-form" onSubmit={event => void create(event)}>
@@ -284,6 +284,6 @@ export function AssetsPanel({ holdings, valuations, exchangeRates, onCreate, onA
           </form>}
         </article>
       })}</div>}
-    <p className="budget-note">Kripto varlıklar CoinGecko kataloğundan seçilir ve USD fiyatıyla izlenir; 24 saatlik değişim ve 7 günlük grafik gösterilir. Altın, gümüş, hisse, fon ve ziynet altını için fiyat kapsamı ayrı sağlayıcı doğrulamasına bağlıdır. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Bu bölüm yatırım hesabı değildir; aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
+    <p className="budget-note">Kripto varlıklar CoinGecko kataloğundan seçilir ve USD fiyatıyla izlenir; 24 saatlik değişim ve 7 günlük grafik gösterilir. Altın, gümüş, hisse, fon ve ziynet altını için fiyat kapsamı ayrı sağlayıcı doğrulamasına bağlıdır. Spot fiyatlar alış-satış makası ve kuyumcu/borsa primlerini içermez; fiyatın kaynağı ve gözlem zamanı geçmişte saklanır. Portföy toplamlarında USD ve TRY varlıkları en yeni kayıtlı USD/TRY kuruyla birbirine çevrilir; EUR ve diğer para birimleri bu iki toplamın dışında kalır. Aynı parayı hem hesap bakiyesinde hem varlık olarak kaydetmek toplam servetini iki kez sayabilir.</p>
   </div>
 }
