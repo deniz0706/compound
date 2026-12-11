@@ -100,7 +100,8 @@
 - [x] Calculate value from quantity × matching unit price using fixed-precision integer arithmetic; gold remains an asset instrument, not an ISO currency.
 - [x] Include valued holdings in current and six-month historical net worth, with FX conversion and stale-price/missing-price warnings.
 - [x] Persist holdings and valuations offline in IndexedDB v15; include them in backup v7, data audit, and sync outbox contracts.
-- [x] Simplify the portfolio UI around asset type, owned quantity, and total current value; derive unit price internally and show gold-specific presets only for gold.
+- [x] Simplify the portfolio UI around asset type, owned quantity, and unit price; calculate and display total current value automatically using exact quantity × unit-price arithmetic.
+- [x] Allow one-tap current unit-price lookup for supported BTC/ETH/SOL, 24k gram gold, and gram silver instruments during both creation and valuation updates; retain manual unit-price entry for unsupported instruments.
 - [ ] Link asset purchases and sales to ledger transfers so acquisition/disposal accounting is automatic and cannot double-count cash or investment accounts. Current manual holdings are standalone valuations; do not also include the same value in account balances.
 - [x] Add first automatic market-price adapters and refresh for BTC/ETH/SOL (CoinGecko TRY quotes), 24k gram gold (XAUS TRY/gram), and gram silver (XAUS USD/oz converted with the response FX rate to TRY/gram; reject stale FX); persist each provider observation as a dated valuation while retaining manual valuations.
 - [ ] Expand automatic coverage to BIST equities and investment funds only after selecting a licensed/reliable provider; add automatic feeds for 22k/coin retail gold separately from spot pricing.
