@@ -63,6 +63,12 @@ describe('debt transaction accounting', () => {
     expect(repayment.amount.minorUnits).toBe(10000)
     expect(getRecognizedTransactionAmountMinorUnits(repayment)).toBe(2000)
   })
+  it('does not recognize borrowed or lent principal as income or expense', () => {
+    const borrowed = { ...base, kind: 'income' as const, amount: createMoney(50000, 'TRY'), debtAllocation: { debtId: 'loan', stage: 'origination' as const, direction: 'payable' as const, principalMinorUnits: 50000, interestMinorUnits: 0, feeMinorUnits: 0 } }
+    const lent = { ...base, amount: createMoney(50000, 'TRY'), debtAllocation: { debtId: 'lent', stage: 'origination' as const, direction: 'receivable' as const, principalMinorUnits: 50000, interestMinorUnits: 0, feeMinorUnits: 0 } }
+    expect(getRecognizedTransactionAmountMinorUnits(borrowed)).toBe(0)
+    expect(getRecognizedTransactionAmountMinorUnits(lent)).toBe(0)
+  })
   it('rejects mismatched direction, amount, negative components, and category splits', () => {
     const repayment = { ...base, amount: createMoney(10000, 'TRY'), debtAllocation: allocation }
     expect(() => validateTransaction({ ...repayment, kind: 'income' })).toThrow()
