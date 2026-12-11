@@ -6,6 +6,8 @@ import { newRecordMetadata } from '../../domain/record'
 import type { AssetHolding, AssetValuation } from '../../domain/asset'
 import type { FinancialAccount } from '../../domain/account'
 import type { FinancialTransaction } from '../../domain/transaction'
+import { calculateAccountBalance } from '../../domain/account'
+import { getRecognizedTransactionAmountMinorUnits } from '../../domain/transaction'
 
 const holding: AssetHolding = { ...newRecordMetadata(), id: 'holding-gold', name: 'Gram altın 24 ayar', kind: 'gold', instrumentCode: 'gold:gram:24k', unit: 'gram', purity: '24 ayar', note: null }
 const account: FinancialAccount = { ...newRecordMetadata(), id: 'cash-trade', name: 'Nakit', type: 'cash', openingBalance: { minorUnits: 1_000_000, currency: 'TRY' }, institution: null }
@@ -82,6 +84,9 @@ describe('IndexedDbAssetRepository', () => {
     expect((await db.get('assetValuations', nextValuation.id))?.quantityScaled).toBe(2_000_000)
     expect((await db.get('assetHoldings', holding.id))?.accountId).toBe(account.id)
     expect((await db.getAll('syncOutbox')).filter(row => row.recordType === 'transactions')).toHaveLength(2)
+    expect(calculateAccountBalance(account, [principal, fee])).toBe(699500)
+    expect(getRecognizedTransactionAmountMinorUnits(principal)).toBe(0)
+    expect(getRecognizedTransactionAmountMinorUnits(fee)).toBe(500)
   })
 
   it('rejects duplicate trade IDs without creating additional records', async () => {
