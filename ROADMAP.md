@@ -142,7 +142,7 @@ Provider coverage and asset-price availability must be verified; do not promise 
 
 ## Ongoing quality and security
 - [ ] Threat modeling and privacy review before connected financial data.
-- [ ] Dependency and secret scanning where practical.
+- [x] Add scheduled dependency vulnerability reporting and repository-history secret scanning in GitHub Actions.
 - [x] Database migrations tested against realistic data.
 - [x] Financial calculation and sync regression tests.
 - [ ] Data export and account deletion process.
