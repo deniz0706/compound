@@ -774,7 +774,7 @@ function App() {
         ...metadata,
         kind: entryKind as TransactionKind,
         amount: parsed,
-        title: entryTitle.trim(),
+        title: entryTitle.trim() || (quickAddMode ? customCategories.find(category => category.id === entryCategory)?.name ?? 'Harcama' : ''),
         categoryId: entryKind === 'transfer' ? null : entryCategory || null,
         accountId: selected.id,
         destinationAccountId: destination?.id ?? null,
@@ -893,6 +893,35 @@ function App() {
   })
   const transactionPageResult = paginate(filteredTransactions,transactionPage,50)
 
+  function openQuickExpense() {
+    const activeAccounts = accounts.filter(account => account.archivedAt == null && account.type !== 'credit')
+    if (!activeAccounts.length) {
+      setTab('accounts')
+      setShowAccountForm(true)
+      setError('Hızlı harcama eklemek için önce nakit veya banka hesabı oluştur.')
+      return
+    }
+    const lastActiveAccount = activeAccounts.find(account => account.id === transactions[0]?.accountId) ?? activeAccounts[0]
+    setEditingTransactionId(null)
+    setQuickAddMode(true)
+    setEntryKind('expense')
+    setEntryDate(localDateString())
+    setEntryTitle('')
+    setEntryAmount('')
+    setEntryAccount(lastActiveAccount.id)
+    setEntryDestination('')
+    setEntryCategory('')
+    setEntryTags('')
+    setEntrySplitEnabled(false)
+    setEntrySplitCategory('')
+    setEntrySplitAmount('')
+    setInstallmentEnabled(false)
+    setError('')
+    setShowTransactionForm(true)
+    setShowAccountForm(false)
+    setTab('transactions')
+  }
+
   function openNewTransaction() {
     const activeAccounts = accounts.filter(account => account.archivedAt == null)
     if (!activeAccounts.length) {
@@ -971,6 +1000,7 @@ function App() {
             inAppReminders={inAppReminders}
             showInAppReminders={!Capacitor.isNativePlatform()}
             onOpenTransactions={() => setTab('transactions')}
+            onQuickExpense={openQuickExpense}
             selectedBalanceAccountId={selectedDashboardAccountId}
             onBalanceAccountChange={setSelectedDashboardAccountId}
             onOpenGoals={() => setTab('goals')}
