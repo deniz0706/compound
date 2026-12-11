@@ -33,6 +33,12 @@ export function StatisticsPanel({ transactions, categories }: StatisticsPanelPro
       const totals = new Map<string, number>()
       for (const item of currentRows) {
         if (item.kind !== kind) continue
+        if (item.debtAllocation) {
+          const id = item.categoryId ?? 'uncategorized'
+          const amount = getRecognizedTransactionAmountMinorUnits(item)
+          totals.set(id, (totals.get(id) ?? 0) + amount)
+          continue
+        }
         if (item.splits?.length) {
           for (const split of item.splits) {
             const id = split.categoryId ?? 'uncategorized'
