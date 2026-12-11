@@ -81,7 +81,7 @@ Do not rename the physical IndexedDB store or sync record type in the first migr
 
 ### Phase B — dry-run inventory and migration report
 - [x] Build a pure migration planner over accounts and a complete snapshot of the five payment source types. It does not write or mutate data.
-- [x] Report source counts, safe/review/excluded candidate totals, duplicate source keys, missing/incompatible account references, missing transaction references, legacy manual-paid records, and transfers shared by statement and installment reconciliation.
+- [x] Report source counts, candidate decisions, duplicate source keys, missing/incompatible account references, missing transaction references, legacy manual-paid records, repeated transfer references across any statement/installment records, and allocations exceeding the real transfer amount.
 - [x] Generate deterministic source keys; existing source keys are excluded on rerun. Regression tests cover repeat planning and pre-existing candidates.
 - [x] Never auto-match a manual obligation to a recurring occurrence from title/date/amount. Such overlaps are only flagged for review.
 - [x] Statement candidates use the bank-reported minimum due as their target and cap mapped transfer allocations at that target; any transfer also referenced by installment reconciliation forces review.
