@@ -60,12 +60,11 @@ export class IndexedDbAssetRepository {
     const latest = holdingValuations[0]
     if (!latest) throw new TypeError('Varlığın başlangıç miktarı/değerlemesi bulunamadı.')
     if (principal.occurredAt < latest.effectiveAt) throw new TypeError('Geçmiş tarihli varlık işlemi mevcut değerleme geçmişini bozacağı için kabul edilmedi.')
-    if (latest.unitPrice.currency !== principal.amount.currency) throw new TypeError('İşlem hesabı ve varlığın son değerleme para birimi eşleşmiyor.')
-    const nextQuantity = allocation.side === 'buy'
+        const nextQuantity = allocation.side === 'buy'
       ? latest.quantityScaled + allocation.quantityScaled
       : latest.quantityScaled - allocation.quantityScaled
-    if (!Number.isSafeInteger(nextQuantity) || nextQuantity < 0 || (allocation.side === 'sell' && nextQuantity === 0)) {
-      throw new RangeError('Satış miktarı mevcut varlık miktarını aşamaz; sıfır bakiye için varlık kapatma akışı henüz desteklenmiyor.')
+    if (!Number.isSafeInteger(nextQuantity) || nextQuantity < 0) {
+      throw new RangeError('Satış miktarı mevcut varlık miktarını aşamaz.')
     }
     const expectedGross = calculateAssetValue(
       allocation.quantityScaled,
@@ -76,11 +75,9 @@ export class IndexedDbAssetRepository {
         valuation.quantityScaled !== nextQuantity) {
       throw new TypeError('İşlem fiyatı, anapara ve işlem sonrası varlık miktarı birbiriyle uyuşmuyor.')
     }
-    const updatedHolding: AssetHolding = {
-      ...holding,
-      accountId: principal.accountId,
-      updated_at: principal.updated_at
-    }
+    const updatedHolding: AssetHolding = nextQuantity === 0
+      ? markDeleted({ ...holding, accountId: principal.accountId }, new Date(principal.occurredAt))
+      : { ...holding, accountId: principal.accountId, updated_at: principal.updated_at }
     await transactionStore.add(principal)
     if (fee) await transactionStore.add(fee)
     await holdingStore.put(updatedHolding)
@@ -96,7 +93,7 @@ export class IndexedDbAssetRepository {
   async createWithValuation(holding: AssetHolding, valuation: AssetValuation): Promise<void> {
     validateAssetHolding(holding)
     validateAssetValuation(valuation)
-    if (valuation.holdingId !== holding.id) throw new TypeError('İlk fiyat kaydı oluşturulan varlığa ait olmalı.')
+    if (valuation.holdingId !== holding.id || valuation.quantityScaled <= 0) throw new TypeError('İlk fiyat kaydı oluşturulan varlığa ait ve miktarı sıfırdan büyük olmalı.')
     const database = await getDatabase()
     const tx = database.transaction(['accounts', 'assetHoldings', 'assetValuations', 'syncOutbox'], 'readwrite')
     const holdings = tx.objectStore('assetHoldings')
@@ -112,6 +109,7 @@ export class IndexedDbAssetRepository {
 
   async addValuation(valuation: AssetValuation): Promise<void> {
     validateAssetValuation(valuation)
+    if (valuation.quantityScaled <= 0) throw new TypeError('Manuel değerleme miktarı sıfırdan büyük olmalı; sıfır bakiye yalnızca tam satışla oluşur.')
     const database = await getDatabase()
     const tx = database.transaction(['assetHoldings', 'assetValuations', 'syncOutbox'], 'readwrite')
     const holding = await tx.objectStore('assetHoldings').get(valuation.holdingId)
