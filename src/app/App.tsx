@@ -16,8 +16,6 @@ import { calculateBudgetSpent } from '../domain/budget'
 import { buildFinancialInsights } from '../domain/financial-insights'
 import { paginate } from '../domain/transaction-filters'
 import { useLocalReminders } from '../features/notifications/useLocalReminders'
-import type { FinancialDebt, DebtRepayment } from '../domain/debt'
-import type { AssetHolding, AssetValuation } from '../domain/asset'
 import { IndexedDbAccountRepository } from '../infrastructure/database/account-repository'
 import { IndexedDbTransactionRepository } from '../infrastructure/database/transaction-repository'
 import { IndexedDbCategoryRuleRepository } from '../infrastructure/database/category-rule-repository'
@@ -34,7 +32,6 @@ import { IndexedDbCapitalGoalRepository } from '../infrastructure/database/capit
 import { IndexedDbRecurringTransactionRepository } from '../infrastructure/database/recurring-transaction-repository'
 import { IndexedDbExchangeRateRepository } from '../infrastructure/database/exchange-rate-repository'
 import { IndexedDbInstallmentReconciliationRepository } from '../infrastructure/database/installment-reconciliation-repository'
-import { fetchSupportedMarketPrices, fetchCryptoMarketHistory, fetchMetalMarketHistory, searchCryptoMarkets, marketPriceToMinorUnits, supportedMarketCode } from '../infrastructure/market-price-provider'
 import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
@@ -765,39 +762,7 @@ function App() {
               await assetRepo.saveTrade(principal, fee, valuation)
               await reload()
             }}
-            onSearchCrypto={async (query: string) => searchCryptoMarkets(query)}
-            onFetchMetalHistory={async (symbol: 'xau' | 'silver') => fetchMetalMarketHistory(symbol)}
-            onFetchCryptoHistory={async (instrumentId: string) => fetchCryptoMarketHistory(instrumentId)}
-            onFetchMarketPrice={async (instrumentCode: string) => {
-              const code = supportedMarketCode(instrumentCode)
-              if (!code) return null
-              const prices = await fetchSupportedMarketPrices([code])
-              return prices.find(item => item.instrumentCode === code) ?? null
-            }}
-            onRefreshPrices={async () => {
-              const supported = assetHoldings.filter(item => item.deleted_at === null && supportedMarketCode(item.instrumentCode))
-              if (!supported.length) throw new Error('Otomatik fiyat desteği olan bir varlık bulunamadı. Şimdilik BTC, ETH, SOL, 24 ayar gram altın ve gram gümüş destekleniyor.')
-              const codes = [...new Set(supported.map(item => supportedMarketCode(item.instrumentCode) as string))]
-              const prices = await fetchSupportedMarketPrices(codes)
-              const latestByHolding = (holdingId: string) => assetValuations.filter(item => item.deleted_at === null && item.holdingId === holdingId).sort((a,b) => b.effectiveAt.localeCompare(a.effectiveAt))[0]
-              let updated = 0
-              for (const holding of supported) {
-                const latest = latestByHolding(holding.id)
-                const code = supportedMarketCode(holding.instrumentCode)
-                const price = prices.find(item => item.instrumentCode === code)
-                if (!latest || !price) continue
-                const nextMinorUnits = marketPriceToMinorUnits(price.price)
-                if (latest.unitPrice.currency === price.currency && latest.unitPrice.minorUnits === nextMinorUnits) continue
-                await assetRepo.addValuation({
-                  ...newRecordMetadata(), holdingId: holding.id, quantityScaled: latest.quantityScaled,
-                  unitPrice: { minorUnits: nextMinorUnits, currency: price.currency },
-                  effectiveAt: price.observedAt, sourceLabel: price.source
-                })
-                updated++
-              }
-              await reload()
-              return updated
-            }}
+
           />}
 
           {activeRoutes.includes('budgets') && !loading && <BudgetPanel
