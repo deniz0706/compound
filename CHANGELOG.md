@@ -1,3 +1,14 @@
+## Payment lifecycle source audit and migration design — 2026-12-11
+
+- Audited every current payment source: manual obligations, debt contracts/repayment allocations, saved card statements, transaction-embedded installment plans, and recurring templates.
+- Traced local write paths, IndexedDB v15 schema/migration coverage, backup format v7 validation/export/restore, sync outbox record types, and the Supabase record-type allowlist.
+- Confirmed that statement and installment reconciliation can reference the same real bank-to-card transfer as overlapping evidence; a future shared model must not add these references as two cash payments.
+- Recorded risks around statement minimum vs full balance, recurring occurrence idempotence, legacy manually-paid installments, manual confirmation vs ledger evidence, and record-level (non-atomic) cloud sync.
+- Chosen direction: generalize the existing `obligations` store and sync record type into the canonical dated payment-commitment lifecycle. Do not add another IndexedDB store or Supabase record type. Keep debt/statement/installment/recurring contracts for their unique domain facts during a compatibility period.
+- Added `docs/payment-lifecycle-consolidation.md` with migration phases, backup/sync compatibility requirements, and the regression test matrix. No payment records were migrated and no payment schema/runtime behavior changed in this checkpoint.
+- Corrected the roadmap's IndexedDB store count to 16 and separated the completed source audit from the still-open migration implementation.
+- Verification of preceding application code commit `d3ef5076fe47a4a898dd6525c12f6e3c266f9b2f`: 380 tests passed, TypeScript + production build + signed Android APK workflow passed, security scan passed, and PWA deployment passed in [workflow run 48848435225](https://github.com/deniz0706/compound/actions/runs/48848435225), [security run 48848434850](https://github.com/deniz0706/compound/actions/runs/48848434850), and [deployment run 48848434935](https://github.com/deniz0706/compound/actions/runs/48848434935).
+
 ## Asset trade atomic repository checkpoint — 2026-12-11
 
 - Added cross-row principal/fee pair validation: exactly one fee row is required for non-zero fees; linked rows must match trade/holding IDs, direction, quantity, gross and fee amounts, account, currency, and timestamp, and use distinct transaction IDs.
