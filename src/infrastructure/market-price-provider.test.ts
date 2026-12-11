@@ -50,9 +50,10 @@ describe('market price provider', () => {
 
   it('searches the CoinGecko catalogue and returns USD market identity and 24h change', async () => {
     const fetcher = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ coins: [{ id: 'bitcoin', name: 'Bitcoin', symbol: 'btc', large: 'https://img.test/btc.png' }] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 'bitcoin', current_price: 95000, price_change_percentage_24h: 2.5, market_cap: 1800000000000, image: 'https://img.test/btc.png' }]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ coins: [{ id: 'bitcoin', name: 'Bitcoin', symbol: 'btc', large: 'https://img.test/btc.png' }, { id: 'micro-token', name: 'Micro Token', symbol: 'micro' }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 'bitcoin', current_price: 95000, price_change_percentage_24h: 2.5, market_cap: 1800000000000, image: 'https://img.test/btc.png' }, { id: 'micro-token', current_price: 0.00001, price_change_percentage_24h: 5, market_cap: 1000000 }]), { status: 200 }))
     const results = await searchCryptoMarkets('bit', fetcher)
+    expect(results).toHaveLength(1)
     expect(results[0]).toMatchObject({ id: 'bitcoin', symbol: 'BTC', currentPriceUsd: 95000, change24hPercent: 2.5 })
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
