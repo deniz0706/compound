@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateAssetTradeAmounts, validateAssetTradeInput, validateAssetTradeLedgerPair, type AssetTradeInput } from './asset-trade'
+import { calculateAssetTradeAmounts, validateAssetTradeInput, validateAssetTradeLedgerPair, validateAssetTradeLedger, type AssetTradeInput } from './asset-trade'
 import type { FinancialTransaction } from './transaction'
 
 const base: AssetTradeInput = {
@@ -86,6 +86,12 @@ describe('asset trade ledger pairing', () => {
     expect(() => validateAssetTradeLedgerPair(principal, { ...fee, amount: { minorUnits: 500, currency: 'TRY' } })).toThrow()
     expect(() => validateAssetTradeLedgerPair(principal, { ...fee, occurredAt: '2026-12-12T12:00:00.000Z' })).toThrow()
     expect(() => validateAssetTradeLedgerPair(principal, { ...fee, amount: { minorUnits: 501, currency: 'USD' } })).toThrow()
+  })
+  it('validates every complete trade group and rejects orphan or duplicate rows', () => {
+    expect(() => validateAssetTradeLedger([principal, fee])).not.toThrow()
+    expect(() => validateAssetTradeLedger([principal])).toThrow(/masraf satırı/)
+    expect(() => validateAssetTradeLedger([fee])).toThrow(/anapara/)
+    expect(() => validateAssetTradeLedger([principal, fee, { ...fee, id: 'fee-duplicate' }])).toThrow(/tek bir anapara/)
   })
   it('rejects a fee row reusing the principal transaction ID', () => {
     expect(() => validateAssetTradeLedgerPair(principal, { ...fee, id: principal.id })).toThrow()
