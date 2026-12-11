@@ -24,6 +24,7 @@
 - [x] Add atomic IndexedDB operations for creating a debt with its origination movement and posting a repayment with the updated debt record.
 - [x] Require exact transaction ID, direction, amount, currency, and allocation-component matches; protect debt-linked ledger movements from generic save, bulk import, and deletion paths.
 - [x] Validate origination and repayment links in backup restore and the read-only data audit.
+- [x] Reject duplicate debt origination links and repayment dates earlier than the debt opening date.
 - [x] Add regression tests for principal recognition, budget treatment, net-worth treatment, and atomic repository posting.
 - [ ] Add the user-facing debt and receivable screens and repayment workflow.
 - [ ] Add dated repayment schedules and interest accrual/forecasting. Interest-rate metadata is stored but does not accrue automatically.
