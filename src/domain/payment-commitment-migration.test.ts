@@ -57,6 +57,29 @@ describe('payment commitment migration dry run', () => {
     expect(report.candidates.find(candidate => candidate.origin.kind === 'installment')?.reasons.join(' ')).toContain('ekstre mutabakatında')
   })
 
+  it('detects allocations that exceed one real transfer across statement and installment sources', () => {
+    const smallTransfer = { ...transfer, amount: { minorUnits: 10000, currency: 'TRY' as const } }
+    const report = buildPaymentCommitmentMigrationReport({
+      accounts: [bank, card], obligations: [], statements: [statement], debts: [],
+      transactions: [smallTransfer, purchase], recurringTemplates: [],
+      fromDate: '2026-12-01', throughDate: '2026-12-31'
+    })
+    expect(report.sharedTransferReferences).toContain('transfer-1')
+    expect(report.overallocatedTransferReferences).toContain('transfer-1')
+    expect(report.candidates.every(candidate => candidate.decision === 'review')).toBe(true)
+  })
+
+  it('detects a transfer allocated across multiple statements, not only cross-domain overlaps', () => {
+    const secondStatement = { ...statement, id: 'statement-2', closingDate: '2026-12-01', paymentDueDate: '2027-01-05' }
+    const report = buildPaymentCommitmentMigrationReport({
+      accounts: [bank, card], obligations: [], statements: [statement, secondStatement], debts: [],
+      transactions: [transfer], recurringTemplates: [],
+      fromDate: '2026-12-01', throughDate: '2026-12-31'
+    })
+    expect(report.sharedTransferReferences).toEqual(['transfer-1'])
+    expect(report.candidates.every(candidate => candidate.decision === 'review')).toBe(true)
+  })
+
   it('does not auto-match a recurring occurrence to a manual payment by title/date/amount', () => {
     const report = buildPaymentCommitmentMigrationReport({
       accounts: [bank, card], obligations: [manual], statements: [], debts: [], transactions: [],
