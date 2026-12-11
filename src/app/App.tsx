@@ -1498,7 +1498,8 @@ function App() {
             onApplyBackup={mode => void applyBackup(mode)}
             backupMessage={backupMessage}
           />}
-          {activeRoutes.includes('growth') && !loading && <GrowthSimulatorPanel
+          {activeRoutes.includes('growth') && !loading && <details className="advanced-planning-section"><summary>Uzun vadeli büyüme simülasyonu <span>İsteğe bağlı senaryo aracı</span></summary>
+            <GrowthSimulatorPanel
             initial={growthInitial}
             setInitial={setGrowthInitial}
             monthly={growthMonthly}
@@ -1511,7 +1512,8 @@ function App() {
             setAnnualInflation={setGrowthInflation}
             inflationMode={growthInflationMode}
             setInflationMode={setGrowthInflationMode}
-          />}
+          />
+          </details>}
 
           {incomeAllocationPrompt && <IncomeAllocationPrompt
             transaction={incomeAllocationPrompt}
