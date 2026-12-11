@@ -30,7 +30,7 @@ describe('asset trade accounting amounts', () => {
   it('supports fractional quantities and high precision token prices', () => {
     expect(calculateAssetTradeAmounts({
       ...base,
-      quantityScaled: 1_500_000,
+      quantityScaled: 1_500_000_000,
       executionUnitPrice: { minorUnits: 1234, currency: 'USD' },
       unitPriceExtraDigits: 6,
       fees: { minorUnits: 0, currency: 'USD' }
