@@ -56,6 +56,7 @@ import { CapitalGoalsPanel } from '../features/goals/CapitalGoalsPanel'
 import { SettingsPanel } from '../features/settings/SettingsPanel'
 import { BudgetPanel } from '../features/budgets/BudgetPanel'
 import { ObligationsPanel } from '../features/obligations/ObligationsPanel'
+import { PaymentTimeline } from '../features/payments/PaymentTimeline'
 import { DebtsPanel } from '../features/debts/DebtsPanel'
 import { AssetsPanel } from '../features/assets/AssetsPanel'
 import { AllocationPanel } from '../features/allocation/AllocationPanel'
@@ -1130,7 +1131,9 @@ function App() {
 
           </details>}
 
-                    {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
+                    {activeRoutes.includes('obligations') && !loading && <PaymentTimeline accounts={accounts} obligations={obligations} debts={debts} transactions={transactions} recurring={forecastRows} />}
+
+          {activeRoutes.includes('obligations') && !loading && <ObligationsPanel
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
