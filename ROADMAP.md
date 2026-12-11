@@ -92,11 +92,14 @@
 - [ ] Preserve history, settlement state, backup/restore, audit, and future sync compatibility.
 
 ### Gold and manually valued assets
-- [ ] Add manual gold and investment holdings with quantity and instrument/purity (e.g. gram 24k, gram 22k, quarter/half/full coin where supported).
-- [ ] Reuse the FX quote UX pattern for manual asset prices, with explicit unit, TRY price, source, effective date/time, and stale-price indication.
-- [ ] Calculate value from quantity × matching unit price; gold is an asset instrument, not an ISO currency. Never mix incompatible units/purities.
-- [ ] Include holdings in net worth without double-counting cash/account balances or investment purchase transfers.
-- [ ] Keep manual valuation usable offline; external price feeds remain a later enhancement.
+- [x] Add manual gold, equity, fund, crypto, and custom-asset holdings with instrument identity, unit, and optional purity.
+- [x] Add dated manual valuation snapshots containing quantity, unit price, price currency, source, and effective timestamp; preserve prior snapshots for historical reporting.
+- [x] Provide presets for 24k/22k gram gold and quarter/half/full/Cumhuriyet coins while keeping incompatible instruments and purities separate.
+- [x] Calculate value from quantity × matching unit price using fixed-precision integer arithmetic; gold remains an asset instrument, not an ISO currency.
+- [x] Include valued holdings in current and six-month historical net worth, with FX conversion and stale-price/missing-price warnings.
+- [x] Persist holdings and valuations offline in IndexedDB v15; include them in backup v7, data audit, and sync outbox contracts.
+- [ ] Link asset purchases and sales to ledger transfers so acquisition/disposal accounting is automatic and cannot double-count cash or investment accounts. Current manual holdings are standalone valuations; do not also include the same value in account balances.
+- [ ] Add supported automatic price feeds; manual valuation remains available offline.
 
 ### Inflation-aware growth simulation
 - [ ] Add an optional annual inflation assumption, separate from nominal investment return.
