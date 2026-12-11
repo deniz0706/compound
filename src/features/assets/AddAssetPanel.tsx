@@ -4,6 +4,8 @@ import {
   type AssetHolding, type AssetKind, type AssetValuation
 } from '../../domain/asset'
 import { formatMoney, type CurrencyCode } from '../../domain/money'
+import { convertMoney, type ExchangeRate } from '../../domain/exchange-rate'
+import { findApplicableRate } from '../../domain/consolidated-net-worth'
 import { newRecordMetadata } from '../../domain/record'
 import { localDateTimeString } from '../../domain/date'
 import {
@@ -16,6 +18,7 @@ export interface LinkableAccount { id: string; label: string }
 
 interface Props {
   accounts: LinkableAccount[]
+  exchangeRates: ExchangeRate[]
   onSubmit: (holding: AssetHolding, valuation: AssetValuation) => Promise<void>
   onCancel: () => void
 }
@@ -29,7 +32,7 @@ function formatUsd(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: value >= 1 ? 2 : 8 }).format(value)
 }
 
-export function AddAssetPanel({ accounts, onSubmit, onCancel }: Props) {
+export function AddAssetPanel({ accounts, exchangeRates, onSubmit, onCancel }: Props) {
   const [kind, setKind] = useState<AssetKind>('crypto')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<MarketInstrument[]>([])
@@ -109,7 +112,7 @@ export function AddAssetPanel({ accounts, onSubmit, onCancel }: Props) {
       const code = supportedMarketCode(instrument.code)
       const prices = code ? await fetchSupportedMarketPrices([code]) : []
       const price = prices.find(item => item.instrumentCode === code)
-      if (!price) throw new Error('Bu varlık için güncel fiyat bulunamadı. Birim fiyatı elle girebilirsin.')
+      if (!price) throw new Error('Piyasa fiyatı alınamadı. Biraz sonra tekrar dene; otomatik fiyatlı varlıklar elle fiyatla kaydedilemez.')
       const stored = marketPriceToUnitPrice(price.price, price.currency)
       setLivePrice(price)
       setCurrency(price.currency)
@@ -134,6 +137,7 @@ export function AddAssetPanel({ accounts, onSubmit, onCancel }: Props) {
     setBusy(true)
     try {
       if (market && !selected) throw new Error('Önce piyasadan bir varlık seç.')
+      if (market && !livePrice) throw new Error('Kaydetmeden önce güncel piyasa fiyatının alınması gerekiyor.')
       const quantityScaled = parseAssetQuantity(quantity)
       const parsed = parseUnitPriceInput(unitPriceInput, currency)
       const time = new Date(effectiveAt)
@@ -217,10 +221,10 @@ export function AddAssetPanel({ accounts, onSubmit, onCancel }: Props) {
     {showFields && <>
       <div className="form-row">
         <label>Miktar<input inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} placeholder="Örn. 10 veya 0,5" required/><small>{quantityHint}</small></label>
-        <label>Birim fiyat ({currency})<input inputMode="decimal" value={unitPriceInput} onChange={event => { setUnitPriceInput(event.target.value); setPriceEdited(true) }} placeholder="Örn. 2.500,00" required/></label>
+        {market ? <div className="asset-market-price-field"><span>Birim fiyat · {currency}</span><strong>{loadingPrice ? 'Piyasa fiyatı alınıyor…' : livePrice ? formatMoney({ minorUnits: Math.round(livePrice.price * 10 ** 8), currency: livePrice.currency }).replace(/(\.\d{2})\d+$/, '$1') : 'Fiyat alınamadı'}</strong><small>Otomatik piyasa fiyatı · elle değiştirilemez</small></div> : <label>Birim fiyat ({currency})<input inputMode="decimal" value={unitPriceInput} onChange={event => { setUnitPriceInput(event.target.value); setPriceEdited(true) }} placeholder="Örn. 2.500,00" required/></label>}
       </div>
       {!market && <label>Para birimi<select value={currency} onChange={event => setCurrency(event.target.value)}><option value="TRY">Türk lirası (₺)</option><option value="USD">ABD doları ($)</option><option value="EUR">Euro (€)</option></select></label>}
-      <div className="budget-note"><b>Hesaplanan toplam</b><strong>{totalPreview ? formatMoney(totalPreview) : '—'}</strong><small>Miktar × birim fiyat</small></div>
+      <div className="budget-note"><b>Hesaplanan toplam</b><strong>{totalPreview ? formatMoney(totalPreview) : '—'}</strong><small>Miktar × birim fiyat</small>{market && livePrice && (() => { const rate = findApplicableRate(exchangeRates, livePrice.currency, 'TRY'); if (!rate || !totalPreview) return <small>TRY karşılığı için güncel {livePrice.currency}/TRY kuru bulunamadı.</small>; try { return <small>Yaklaşık {formatMoney(convertMoney(totalPreview, rate))}</small> } catch { return null } })()}</div>
       <div className="form-row">
         <label>Bu fiyat hangi tarihe ait?<input type="datetime-local" value={effectiveAt} onChange={event => setEffectiveAt(event.target.value)} required/></label>
         <label>Bağlı hesap (isteğe bağlı)<select value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Hesaba bağlama</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.label}</option>)}</select></label>
@@ -232,7 +236,7 @@ export function AddAssetPanel({ accounts, onSubmit, onCancel }: Props) {
     {message && <p className="budget-note" role="status">{message}</p>}
     <div className="form-actions">
       <button type="button" className="secondary-button" onClick={onCancel}>Vazgeç</button>
-      <button className="primary-button" type="submit" disabled={busy || loadingPrice || !showFields}>{busy ? 'Kaydediliyor…' : 'Varlığı ekle'}</button>
+      <button className="primary-button" type="submit" disabled={busy || loadingPrice || !showFields || (market && !livePrice)}>{busy ? 'Kaydediliyor…' : 'Varlığı ekle'}</button>
     </div>
   </form>
 }
