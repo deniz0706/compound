@@ -7,7 +7,7 @@
 - Updated legacy normalization so a paid manual obligation acquires a manual confirmation timestamp based on its existing update timestamp, without fabricating a ledger transaction.
 - Added regression tests for shared-transfer overlap, missing transfer/account references, recurring/manual ambiguity, deterministic existing-key exclusion, debt review-only behavior and legacy manual-paid counts.
 - No generated commitments were persisted; no source contract, backup format or sync record type was changed in this checkpoint. The next gate is reviewing the report against a real backup before any write-through migration.
-- Verification: the preceding run [48850744402](https://github.com/deniz0706/compound/actions/runs/48850744402) passed the tests but exposed two strict-build issues in the first draft; those were corrected. Final verification for the current code is running.
+- Verification: final code commit `931df7cb97c2734fb53fa39a164878bf7521e518` passed 59 test files / 396 tests and TypeScript + production build in [run 48852024687](https://github.com/deniz0706/compound/actions/runs/48852024687). Security scan, including repository-history secret scanning, passed for the final documentation/code state in [run 48852062669](https://github.com/deniz0706/compound/actions/runs/48852062669). The final PWA deployment was still running at this changelog update.
 
 ## Payment commitment identity migration — 2026-12-11
 
