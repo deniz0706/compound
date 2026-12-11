@@ -1,5 +1,13 @@
 # COMPOUND — Changelog
 
+## UI checkpoint — Settings and archive responsive polish — 2026-12-11
+
+- Reworked the reminder settings card with a clearer heading, status treatment, readable explanatory copy, and vertically stacked controls on narrow screens.
+- Applied consistent spacing and content hierarchy to the local backup, integrity audit, and restore cards.
+- Replaced the archive's narrow icon-sized delete button styling with a dedicated text action that keeps “Kalıcı sil” on one line and uses a two-column action layout on small screens.
+- No financial data model or deletion semantics changed; permanent deletion still requires explicit confirmation.
+- Verification: source changes committed; automated CI/build and target-device visual verification are pending.
+
 Bu dosya, tamamlanan uygulama kontrol noktalarını ve doğrulama kayıtlarını kronolojik olarak tutar. Gelecek işler ve MVP kapsamı `ROADMAP.md` içindedir.
 
 ## Implementation checkpoint — 2026-12-09
