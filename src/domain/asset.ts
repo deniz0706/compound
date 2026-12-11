@@ -23,7 +23,7 @@ export interface AssetHolding extends RecordMetadata {
   unit: string
   purity: string | null
   note: string | null
-  /** Optional account where the asset is held. Informational only: it never changes account balances. */
+  /** Optional custody account for the instrument. The account balance remains cash; the holding is valued separately. */
   accountId?: string | null
 }
 
