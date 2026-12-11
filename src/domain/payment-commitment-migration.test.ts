@@ -59,7 +59,7 @@ describe('payment commitment migration dry run', () => {
 
   it('does not auto-match a recurring occurrence to a manual payment by title/date/amount', () => {
     const report = buildPaymentCommitmentMigrationReport({
-      obligations: [manual], statements: [], debts: [], transactions: [],
+      accounts: [bank, card], obligations: [manual], statements: [], debts: [], transactions: [],
       recurringTemplates: [recurring], fromDate: '2026-12-01', throughDate: '2026-12-31'
     })
     expect(report.candidates).toHaveLength(1)
@@ -69,7 +69,7 @@ describe('payment commitment migration dry run', () => {
 
   it('proposes an unambiguous recurring occurrence and preserves its stable source key', () => {
     const report = buildPaymentCommitmentMigrationReport({
-      obligations: [], statements: [], debts: [], transactions: [],
+      accounts: [bank, card], obligations: [], statements: [], debts: [], transactions: [],
       recurringTemplates: [recurring], fromDate: '2026-12-01', throughDate: '2026-12-31'
     })
     expect(report.candidates).toMatchObject([{
@@ -88,7 +88,7 @@ describe('payment commitment migration dry run', () => {
       repayments: [], note: null
     }
     const report = buildPaymentCommitmentMigrationReport({
-      obligations: [], statements: [], debts: [debt], transactions: [],
+      accounts: [bank, card], obligations: [], statements: [], debts: [debt], transactions: [],
       recurringTemplates: [], fromDate: '2026-12-01', throughDate: '2026-12-31'
     })
     expect(report.candidates[0].decision).toBe('review')
@@ -97,7 +97,7 @@ describe('payment commitment migration dry run', () => {
 
   it('reports missing statement transfer references instead of silently discarding them', () => {
     const report = buildPaymentCommitmentMigrationReport({
-      obligations: [], statements: [{ ...statement, payments: [{ ...statement.payments[0], transactionId: 'missing-transfer' }] }],
+      accounts: [bank, card], obligations: [], statements: [{ ...statement, payments: [{ ...statement.payments[0], transactionId: 'missing-transfer' }] }],
       debts: [], transactions: [], recurringTemplates: [], fromDate: '2026-12-01', throughDate: '2026-12-31'
     })
     expect(report.missingTransactionReferences).toContain('statement:statement-1:missing-transfer')
