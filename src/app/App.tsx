@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { AppSidebar, nav, type Tab } from './AppSidebar'
 import { useBackupManager } from './useBackupManager'
 import { Capacitor } from '@capacitor/core'
-import { buildCategoryLearningMap, matchCategoryRule, normalizeTitle, suggestCategory, type CategoryRule } from '../domain/categorization'
+import { buildCategoryLearningMap, matchCategoryRule, suggestCategory, type CategoryRule } from '../domain/categorization'
 import { Bell, ChevronRight, CircleHelp, Plus, X, Menu } from 'lucide-react'
 import { createMoney, formatMoney, getCurrencyFractionDigits, parseMoneyInput, type CurrencyCode } from '../domain/money'
 import { newRecordMetadata } from '../domain/record'
@@ -39,6 +39,7 @@ import { AccountsPanel } from '../features/accounts/AccountsPanel'
 import { OverviewPanel } from '../features/dashboard/OverviewPanel'
 import { TransactionEntrySheet } from '../features/transactions/TransactionEntrySheet'
 import { useTransactionEntryActions } from '../features/transactions/useTransactionEntryActions'
+import { useTransactionCategorizationActions } from '../features/transactions/useTransactionCategorizationActions'
 import { usePaymentActions } from '../features/payments/usePaymentActions'
 import { useCapitalGoalActions } from '../features/goals/useCapitalGoalActions'
 import { useBudgetActions } from '../features/budgets/useBudgetActions'
@@ -271,6 +272,17 @@ function App() {
     reload
   })
 
+  const { saveCategoryAutomationRule, applyRetroactiveRule, applyBulkCategory, deleteTransaction } = useTransactionCategorizationActions({
+    transactions, entryTitle, entryCategory, entryKind, retroactiveRule, retroactiveMatches,
+    setCategoryRules, setRetroactiveRule, setBulkExpenseCategory, setBulkIncomeCategory, setError,
+    saveRule: rule => categoryRuleRepo.save(rule),
+    findActiveRules: () => categoryRuleRepo.findActive(),
+    saveMany: items => transactionRepo.saveMany(items),
+    softDelete: id => transactionRepo.softDelete(id),
+    reload
+  })
+
+
   useEffect(() => {
     if (ruleSuggestion && !entryCategory && !editingTransactionId) setEntryCategory(ruleSuggestion.categoryId)
   }, [ruleSuggestion?.categoryId, entryCategory, editingTransactionId])
@@ -280,40 +292,6 @@ function App() {
   const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
   const dueRecurringItems = recurringItems.filter(item => item.status === 'active' && item.nextDueOn <= localDateString())
 
-  async function saveCategoryAutomationRule() {
-    if (!entryTitle.trim() || !entryCategory || entryKind === 'transfer') return
-    try {
-      const rule: CategoryRule = { id: crypto.randomUUID(), pattern: normalizeTitle(entryTitle), matchType: 'contains', kind: entryKind, categoryId: entryCategory, priority: 100, enabled: true, hitCount: 0 }
-      await categoryRuleRepo.save(rule)
-      setCategoryRules(await categoryRuleRepo.findActive())
-      setRetroactiveRule(rule)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Kural kaydedilemedi.') }
-  }
-
-  async function applyRetroactiveRule() {
-    if (!retroactiveRule || !retroactiveMatches.length) return
-    try {
-      await transactionRepo.saveMany(retroactiveMatches.map(item => ({ ...item, categoryId: retroactiveRule.categoryId, updated_at: new Date().toISOString() })))
-      await categoryRuleRepo.save({ ...retroactiveRule, hitCount: retroactiveRule.hitCount + retroactiveMatches.length })
-      setRetroactiveRule(null)
-      await reload()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Geçmiş işlemlere kural uygulanamadı.') }
-  }
-
-  async function applyBulkCategory(items: FinancialTransaction[], categoryId: string) {
-    try {
-      const now = new Date().toISOString()
-      await transactionRepo.saveMany(items.map(item => ({ ...item, categoryId, updated_at: now })))
-      setBulkExpenseCategory('')
-      setBulkIncomeCategory('')
-      await reload()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Toplu kategorilendirme başarısız.') }
-  }
-
-  async function deleteTransaction(id: string) {
-    await transactionRepo.softDelete(id)
-    await reload()
-  }
 
 
   const { saveAccount, deleteAccount, permanentlyDeleteAccount, restoreAccount } = useAccountActions({
