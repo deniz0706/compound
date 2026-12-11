@@ -10,6 +10,7 @@
 - Net worth adds account balances and separately valued holdings, converting each valuation through the applicable historical FX rate.
 - An XAU-denominated account already represents bank-held gold. It cannot be used as a portfolio holding's custody/settlement account.
 - A manually entered holding with no custody link can still semantically duplicate an XAU account if the user enters the same gold twice. Software cannot safely infer that two independent records represent the same real-world grams; data audit and user-facing duplicate review remain necessary.
+- Local data audit now emits a **warning, not an error**, when a positive XAU bank balance and an unlinked 24k gram-gold holding coexist. It asks the user to compare quantities and never deletes or merges either record automatically.
 
 ## Trade ledger contract
 
