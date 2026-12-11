@@ -55,6 +55,11 @@ describe('consolidated net worth', () => {
     const result = calculateConsolidatedNetWorth([account('cash', 'TRY', 100000)], [], [], 'TRY', new Date('2026-01-07T00:00:00.000Z'), [], [holding], [valuation])
     expect(result).toMatchObject({ assetsMinorUnits: 1725000, netWorthMinorUnits: 1725000, complete: true, staleCurrencies: [], staleAssets: ['gold:gram:24k'] })
   })
+  it('marks missing manual asset prices separately from missing FX rates', () => {
+    const holding: AssetHolding = { ...newRecordMetadata(new Date('2026-01-01T00:00:00.000Z')), id: 'stock', name: 'Example equity', kind: 'equity', instrumentCode: 'EXMP', unit: 'share', purity: null, note: null }
+    const result = calculateConsolidatedNetWorth([], [], [], 'TRY', new Date('2026-01-03T00:00:00.000Z'), [], [holding], [])
+    expect(result).toMatchObject({ complete: false, missingCurrencies: [], missingAssets: ['EXMP'], staleCurrencies: [], staleAssets: [] })
+  })
   it('uses inverse rates and never uses a future quote', () => {
     const old = rate('USD', 'TRY', 3_000_000_000, '2026-01-01T00:00:00.000Z')
     const future = rate('USD', 'TRY', 4_000_000_000, '2026-01-05T00:00:00.000Z')
