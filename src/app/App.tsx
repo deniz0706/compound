@@ -11,7 +11,6 @@ import type { FinancialTransaction, TransactionKind } from '../domain/transactio
 import type { RecurringTransaction } from '../domain/recurring-transaction'
 import type { CapitalGoalKind } from '../domain/capital-goal'
 import type { AllocationRule } from '../domain/allocation'
-import { buildAllocationTransfers } from '../domain/allocation-execution'
 import { SYSTEM_CATEGORIES, type CategoryKind } from '../domain/category'
 import { localDateNoonIso, localDateString, localDateTimeString, localMonthKey } from '../domain/date'
 import { calculateBudgetSpent } from '../domain/budget'
@@ -47,6 +46,7 @@ import { useBudgetActions } from '../features/budgets/useBudgetActions'
 import { useCategoryManagementActions } from '../features/categories/useCategoryManagementActions'
 import { useAccountActions } from '../features/accounts/useAccountActions'
 import { useExchangeRateActions } from '../features/exchange/useExchangeRateActions'
+import { useAllocationActions } from '../features/allocation/useAllocationActions'
 import { getQuickExpenseAccountId } from '../features/transactions/quick-expense'
 import { TransactionListPanel } from '../features/transactions/TransactionListPanel'
 import { TransactionToolsPanel } from '../features/transactions/TransactionToolsPanel'
@@ -187,6 +187,18 @@ function App() {
     reload
   })
 
+  const { saveAllocationRule, applyIncomeAllocationPrompt, executeAllocation } = useAllocationActions({
+    accounts, obligations, capitalGoals, allocationRule, incomeAllocationPrompt,
+    allocationAmount, allocationSourceAccount, allocationEmergencyGoal, allocationInvestmentGoal,
+    spendingPercent, emergencyPercent, investmentPercent, setAllocationRule,
+    setIncomeAllocationPrompt: value => setIncomeAllocationPrompt(value),
+    setAllocationAmount, setError,
+    saveRule: rule => allocationRepo.save(rule),
+    saveTransfers: transfers => transactionRepo.saveTransfers(transfers),
+    reload
+  })
+
+
 
   const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
 
@@ -268,83 +280,6 @@ function App() {
   const unassignedIncomes = transactions.filter(item => item.kind === 'income' && item.categoryId === null)
   const recentTitles = [...new Set(transactions.map(item => item.title.trim()).filter(Boolean))].slice(0, 20)
   const dueRecurringItems = recurringItems.filter(item => item.status === 'active' && item.nextDueOn <= localDateString())
-
-  async function saveAllocationRule(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const spending = Math.round(Number(spendingPercent) * 100)
-      const emergency = Math.round(Number(emergencyPercent) * 100)
-      const investment = Math.round(Number(investmentPercent) * 100)
-      if (![spending, emergency, investment].every(Number.isInteger) || spending < 0 || emergency < 0 || investment < 0 || spending + emergency + investment !== 10000) throw new Error('Yüzdelerin toplamı tam olarak %100 olmalı.')
-      const now = new Date()
-      const rule: AllocationRule = {
-        ...(allocationRule ?? { ...newRecordMetadata(now), id: 'default-try-allocation' }),
-        currency: 'TRY', spendingBasisPoints: spending, emergencyBasisPoints: emergency, investmentBasisPoints: investment,
-        updated_at: now.toISOString(), deleted_at: null
-      }
-      await allocationRepo.save(rule)
-      setAllocationRule(rule)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Dağılım kuralı kaydedilemedi.') }
-  }
-
-  async function applyIncomeAllocationPrompt() {
-    const income = incomeAllocationPrompt
-    if (!income) return
-    try {
-      const todayKey = localDateString()
-      const due = obligations
-        .filter(item => item.status === 'pending' && item.deleted_at === null &&
-          item.amount.currency === income.amount.currency && item.dueOn >= todayKey &&
-          item.dueOn.slice(0, 7) === localMonthKey())
-        .map(item => item.amount)
-      const source = accounts.find(item => item.id === income.accountId)
-      if (!source) throw new Error('Gelirin kaydedildiği kaynak hesap artık kullanılamıyor.')
-      const result = buildAllocationTransfers({
-        amount: income.amount,
-        obligations: due,
-        rule: allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 },
-        sourceAccount: source,
-        emergencyGoal: capitalGoals.find(item => item.id === allocationEmergencyGoal),
-        investmentGoal: capitalGoals.find(item => item.id === allocationInvestmentGoal),
-        accounts,
-        occurredAt: localDateNoonIso(todayKey),
-        note: 'Gelir sonrası dağılım önerisi kullanıcı onayıyla uygulandı.'
-      })
-      if (result.transfers.length) await transactionRepo.saveTransfers(result.transfers)
-      setIncomeAllocationPrompt(null)
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Gelir dağılımı uygulanamadı.')
-    }
-  }
-
-  async function executeAllocation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    try {
-      const amount = parseMoneyInput(allocationAmount, 'TRY')
-      if (amount.minorUnits <= 0) throw new Error('Dağıtılacak tutar sıfırdan büyük olmalı.')
-      const source = accounts.find(item => item.id === allocationSourceAccount)
-      if (!source) throw new Error('Geçerli bir kaynak hesabı seç.')
-      const result = buildAllocationTransfers({
-        amount,
-        rule: allocationRule ?? { spendingBasisPoints: 5000, emergencyBasisPoints: 2000, investmentBasisPoints: 3000 },
-        sourceAccount: source,
-        emergencyGoal: capitalGoals.find(item => item.id === allocationEmergencyGoal),
-        investmentGoal: capitalGoals.find(item => item.id === allocationInvestmentGoal),
-        accounts,
-        occurredAt: new Date().toISOString(),
-        note: 'Para dağılımı ekranından kullanıcı onayıyla oluşturuldu.'
-      })
-      if (!result.transfers.length) throw new Error('Acil durum ve yatırım yüzdeleri sıfır; aktarılacak hedef payı yok.')
-      await transactionRepo.saveTransfers(result.transfers)
-      setAllocationAmount('')
-      await reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Dağıtım transferleri oluşturulamadı.')
-    }
-  }
 
   async function saveCategoryAutomationRule() {
     if (!entryTitle.trim() || !entryCategory || entryKind === 'transfer') return
