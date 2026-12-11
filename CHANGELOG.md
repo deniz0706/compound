@@ -1,3 +1,10 @@
+## Asset market experience rewrite — 2026-12-11
+
+- Imported the supplied asset domain, portfolio, provider, and assets UI implementation from compound-assets.zip.
+- Added/updated tests for asset domain, portfolio calculations, and market-price provider.
+- Moved transactionMap creation immediately after transaction validation and before debt validation, fixing backup restore TDZ failure.
+- Verification: npm run typecheck and npm test passed in the import workflow.
+
 ## Implementation checkpoint — searchable USD crypto and metal market data — 2026-12-11
 
 - [x] Replace free-text crypto code entry with a CoinGecko catalogue search. Search results include canonical CoinGecko ID, name, symbol, logo, current USD price, market cap, and rolling 24-hour percentage change. The selected provider ID is stored in the existing instrumentCode field, so multiple assets with similar symbols remain distinct.

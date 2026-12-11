@@ -219,6 +219,7 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
       if (!destination || destination.openingBalance.currency !== row.amount.currency) throw new TypeError('Transfer hedef hesabı bulunamadı veya para birimi uyuşmuyor.')
     }
   })
+  const transactionMap = new Map((data.transactions as FinancialTransaction[]).map(item => [item.id, item]))
   validateRows<CategoryBudget>(data.budgets, 'Bütçe', row => { validateMoney(row.amount, 'Bütçe'); validateBudget(row); const category = categoryMap.get(row.categoryId); if (!category || category.kind !== 'expense') throw new TypeError('Bütçe kategorisi yedekte bulunamadı.') })
   const debtRepaymentAllocations = new Map<string, number>()
   const debtOriginIds = new Set<string>()
@@ -277,7 +278,6 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
   })
   validateRows<ExchangeRate>(data.exchangeRates, 'Döviz kuru', validateExchangeRate)
   const statementRows = validateRows<CardStatementRecord>(data.cardStatements, 'Kart ekstresi', validateCardStatementRecord)
-  const transactionMap = new Map((data.transactions as FinancialTransaction[]).map(item => [item.id, item]))
   const statementKeys = new Set<string>()
   const reconciledPaymentAmounts = new Map<string, number>()
   for (const statement of statementRows) {

@@ -151,3 +151,10 @@ Provider coverage and asset-price availability must be verified; do not promise 
 
 ## Deferred pending separate justification
 Payment initiation, brokerage/exchange trading, custody of funds, social features, and monetization/public multi-user launch requirements.
+
+## Asset market experience rewrite — 2026-12-11
+
+- [x] Replace the asset domain, portfolio calculations, and market-price provider with the supplied implementation.
+- [x] Add the searchable asset selection flow, saved-holding value charts, and responsive assets styling.
+- [x] Move backup transaction indexing before debt validation to prevent the restore TDZ failure.
+- [x] Verify with npm run typecheck and npm test in GitHub Actions.

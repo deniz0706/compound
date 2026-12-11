@@ -1,0 +1,59 @@
+.asset-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.asset-pills.small { margin: 8px 0; }
+.asset-pill {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.asset-pill.active { background: rgba(80, 120, 255, 0.16); border-color: rgba(80, 120, 255, 0.7); font-weight: 600; }
+
+.asset-picker { display: grid; gap: 8px; margin: 10px 0; }
+.asset-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  background: transparent;
+  color: inherit;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.asset-option span { display: flex; flex-direction: column; flex: 1; }
+.asset-option small { opacity: 0.7; }
+.asset-option img { border-radius: 50%; }
+.asset-option.active { border-color: rgba(80, 120, 255, 0.8); background: rgba(80, 120, 255, 0.1); }
+
+.asset-detail { border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 14px; padding: 12px; margin: 10px 0; display: grid; gap: 6px; }
+.asset-detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.asset-detail-head small { display: block; opacity: 0.7; }
+
+.asset-chart { margin: 8px 0 0; padding: 0; }
+.asset-chart svg { width: 100%; height: 120px; display: block; }
+.asset-chart.up { color: #1f9d55; }
+.asset-chart.down { color: #d64545; }
+.asset-chart figcaption { display: flex; justify-content: space-between; gap: 12px; opacity: 0.7; }
+.asset-chart-tooltip { min-height: 38px; display: flex; flex-direction: column; color: initial; }
+.asset-chart-tooltip small { opacity: 0.7; }
+.asset-chart-empty { padding: 18px 0; opacity: 0.7; font-size: 0.9rem; }
+.asset-chart-note { display: block; margin-top: 8px; opacity: 0.7; }
+
+.asset-change { margin: 6px 0 0; font-weight: 600; font-size: 0.9rem; }
+.asset-change.up { color: #1f9d55; }
+.asset-change.down { color: #d64545; }
+
+.asset-account { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 0.85rem; opacity: 0.9; }
+.asset-account select, .asset-account-filter select { flex: 1; min-width: 0; }
+.asset-account-filter { display: grid; gap: 4px; margin: 6px 0 12px; font-size: 0.85rem; }
+
+.asset-history-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 6px 0; border-top: 1px solid rgba(128, 128, 128, 0.2); }
+.asset-history-row small { grid-column: 1 / -1; opacity: 0.7; }
