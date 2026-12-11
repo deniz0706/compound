@@ -705,7 +705,6 @@ function App() {
             accounts={accounts}
             transactions={transactions}
             obligations={obligations}
-            forecastRows={forecastRows}
             showForm={showObligationForm}
             title={obligationTitle}
             amount={obligationAmount}
@@ -720,7 +719,6 @@ function App() {
             onCurrencyChange={setObligationCurrency}
             onDueOnChange={setObligationDueOn}
             onAccountChange={setObligationAccount}
-            onUpdateInstallment={(transaction, index, status) => void updateInstallmentStatus(transaction, index, status)}
             onReconcileInstallmentPayment={reconcileInstallmentPayment}
             onUnreconcileInstallmentPayment={unreconcileInstallmentPayment}
             onUpdateObligation={(item, status) => void updateObligationStatus(item, status)}
