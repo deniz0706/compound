@@ -34,7 +34,7 @@ export function PaymentTimeline({ accounts, obligations, debts, transactions, re
       if (active) setStatements([])
     })
     return () => { active = false }
-  }, [])
+  }, [accounts, obligations, debts, transactions])
 
   const items = useMemo(() => buildPaymentTimeline({
     accounts, obligations, debts, transactions, recurring, statements, today: localDateString()
