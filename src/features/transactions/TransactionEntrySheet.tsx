@@ -81,8 +81,8 @@ export function TransactionEntrySheet(props: Props) {
       {quickAddMode && !editingId && <div className="quick-add-heading"><span>Hızlı kayıt · {selectedAccount?.name ?? 'Hesap seçilmedi'}</span><button type="button" className="text-button" onClick={() => onQuickAddModeChange(false)}>Detayları aç</button></div>}<div className="kind-switch">
         <button type="button" className={kind === 'expense' ? 'selected expense-choice' : ''} onClick={() => onKindChange('expense')}><ArrowUpRight size={16} /> Gider</button>
         <button type="button" className={kind === 'income' ? 'selected income-choice' : ''} onClick={() => onKindChange('income')}><ArrowDownLeft size={16} /> Gelir</button>
-        <button type="button" className={kind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => onKindChange('transfer')}><ArrowLeftRight size={16} /> Transfer</button>
-      </div>}
+        {!quickAddMode && <button type="button" className={kind === 'transfer' ? 'selected transfer-choice' : ''} onClick={() => onKindChange('transfer')}><ArrowLeftRight size={16} /> Transfer</button>}
+      </div>
       <div className="form-row">
         <label className="money-entry-label">Tutar<div className="money-input-shell"><span>{selectedAccount?.openingBalance.currency ?? 'TRY'}</span><input className="money-entry-input" inputMode="decimal" value={amount} onChange={event => onAmountChange(event.target.value)} placeholder="0,00" required /></div></label>
         {!quickAddMode && <label>Hesap<select value={accountId} onChange={event => onAccountChange(event.target.value)} required><option value="">Hesap seç</option>{accounts.map(account => <option key={account.id} value={account.id} disabled={account.archivedAt != null}>{account.name}{account.archivedAt ? ' · Arşivli' : ''} ({account.openingBalance.currency})</option>)}</select></label>}
