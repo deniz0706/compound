@@ -43,6 +43,13 @@ describe('payment timeline', () => {
   it('does not duplicate a recurring forecast already represented by a manual obligation', () => {
     const rows = buildPaymentTimeline({ accounts: [account], obligations: [obligation], debts: [], transactions: [], recurring: [{ templateId: 'r', title: 'Kira', kind: 'expense', amount: obligation.amount, accountId: 'bank', destinationAccountId: null, dueOn: obligation.dueOn, frequency: 'monthly' }], statements: [], today: '2026-12-11' })
     expect(rows.filter(row => row.date === obligation.dueOn)).toHaveLength(1)
+    const paidRows = buildPaymentTimeline({
+      accounts: [account], obligations: [{ ...obligation, status: 'paid' }], debts: [], transactions: [],
+      recurring: [{ templateId: 'r', title: 'Kira', kind: 'expense', amount: obligation.amount, accountId: 'bank', destinationAccountId: null, dueOn: obligation.dueOn, frequency: 'monthly' }],
+      statements: [], today: '2026-12-11'
+    })
+    expect(paidRows).toHaveLength(1)
+    expect(paidRows[0].status).toBe('paid')
   })
 
   it('keeps paid and overdue states explicit and excludes cancelled obligations', () => {
