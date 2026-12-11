@@ -21,7 +21,7 @@ interface ExchangeRatesPanelProps {
   onDelete: (id: string) => void
 }
 
-const currencies = ['TRY', 'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD']
+const currencies = ['TRY', 'USD', 'EUR', 'XAU', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD']
 
 function formatRate(valueScaled: bigint): string {
   const whole = valueScaled / 100_000_000n
