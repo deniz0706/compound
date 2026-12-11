@@ -1,3 +1,10 @@
+## Automated security scanning — 2026-12-11
+
+- Added a weekly, push, pull-request, and manual GitHub Actions security workflow.
+- Runs `npm audit` against the locked dependency tree, publishes a severity summary, and uploads the full JSON report.
+- Scans repository history for accidentally committed secrets with Gitleaks.
+- Verification: first security workflow run pending.
+
 ## Asset precision and manual fallback audit — 2026-12-11
 
 - Confirmed asset unit prices support up to eight extra decimal digits beyond currency precision; legacy valuations without the optional precision field remain valid.
