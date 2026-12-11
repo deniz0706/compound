@@ -17,6 +17,7 @@
 
 ### Required simplification work
 - [ ] Payments: design one canonical scheduled-payment/commitment record for dated expected outflows, with typed origins and reconciliation links. Keep debt contracts and card statements only for contract/bank-specific facts that cannot be represented by the canonical payment record. Remove duplicate due-date/status/amount state where it can be derived safely. Recurring rules should generate canonical occurrences rather than create a second parallel forecast truth. Preserve card statement and debt history; do not flatten away accounting semantics.
+- [x] Payments: add a backwards-compatible domain contract for typed origins, stable source identity, transaction-backed settlements, and explicit manual confirmation. Legacy `FinancialObligation` references remain supported; persistence and migration are still open.
 - [x] Payments: inventory every write path, backup/import path, migration, sync contract, and calculation before migrating.
 - [ ] Payments: implement the backward-compatible commitment migration and reconciliation report from `docs/payment-lifecycle-consolidation.md`; never silently discard or auto-pay existing records.
 - [x] Payments UI: remove the second copies of card-statement dues, recurring income/expense forecasts, and installment schedule rows from `ObligationsPanel`; the chronological payment view is their single display. Keep actual-transfer/installment reconciliation controls in the management area.
