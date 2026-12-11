@@ -77,3 +77,38 @@ describe('debt transaction accounting', () => {
     expect(() => validateTransaction({ ...repayment, splits: [{ categoryId: null, amountMinorUnits: 5000 }, { categoryId: null, amountMinorUnits: 5000 }] })).toThrow()
   })
 })
+
+describe('asset trade transaction allocation', () => {
+  const principal = {
+    ...base,
+    kind: 'expense' as const,
+    amount: createMoney(300000, 'USD'),
+    categoryId: null,
+    assetTradeAllocation: {
+      tradeId: 'trade-1', holdingId: 'btc', side: 'buy' as const, role: 'principal' as const,
+      quantityScaled: 2_000_000, grossMinorUnits: 300000, feeMinorUnits: 500
+    }
+  }
+  it('keeps trade principal in cash movement but excludes it from recognized income/expense', () => {
+    expect(() => validateTransaction(principal)).not.toThrow()
+    expect(principal.amount.minorUnits).toBe(300000)
+    expect(getRecognizedTransactionAmountMinorUnits(principal)).toBe(0)
+  })
+  it('recognizes a separately linked trade fee as an ordinary expense', () => {
+    const fee = { ...principal, id: 'fee-1', amount: createMoney(500, 'USD'), title: 'Varlık işlem masrafı',
+      assetTradeAllocation: { ...principal.assetTradeAllocation, role: 'fee' as const } }
+    expect(() => validateTransaction(fee)).not.toThrow()
+    expect(getRecognizedTransactionAmountMinorUnits(fee)).toBe(500)
+  })
+  it('rejects principal rows with the wrong direction, amount, category, or split', () => {
+    expect(() => validateTransaction({ ...principal, kind: 'income' })).toThrow()
+    expect(() => validateTransaction({ ...principal, amount: createMoney(299999, 'USD') })).toThrow()
+    expect(() => validateTransaction({ ...principal, categoryId: 'food' })).toThrow()
+    expect(() => validateTransaction({ ...principal, splits: [{ categoryId: null, amountMinorUnits: 150000 }, { categoryId: null, amountMinorUnits: 150000 }] })).toThrow()
+  })
+  it('rejects zero-fee rows and trade rows imported as statement items', () => {
+    const fee = { ...principal, amount: createMoney(0, 'USD'), assetTradeAllocation: { ...principal.assetTradeAllocation, role: 'fee' as const, feeMinorUnits: 0 } }
+    expect(() => validateTransaction(fee)).toThrow()
+    expect(() => validateTransaction({ ...principal, importBatchId: 'batch', importHash: 'hash' })).toThrow()
+  })
+})
