@@ -152,6 +152,19 @@ describe('auditLocalData', () => {
     expect(report.issues.some(issue => issue.code === 'orphan-asset-valuation')).toBe(false)
   })
 
+  it('flags XAU balance accounts linked as portfolio custody accounts', async () => {
+    const db = await getDatabase()
+    const goldAccount: FinancialAccount = { ...account, id: 'audit-xau', name: 'Banka altın', openingBalance: { minorUnits: 2500, currency: 'XAU' } }
+    await db.put('accounts', goldAccount)
+    await db.put('assetHoldings', {
+      ...metadata, id: 'duplicate-gold', name: 'Gram altın', kind: 'gold',
+      instrumentCode: 'gold:gram:24k', unit: 'gram', purity: '24 ayar',
+      note: null, accountId: goldAccount.id
+    })
+    const report = await auditLocalData()
+    expect(report.issues.some(issue => issue.code === 'duplicate-xau-custody' && issue.recordId === 'duplicate-gold')).toBe(true)
+  })
+
   it('detects duplicate recurring occurrences and duplicate exchange snapshots', async () => {
     const db = await getDatabase()
     const recurringBase = {
