@@ -31,6 +31,11 @@ function latestFor(holding: AssetHolding, valuations: AssetValuation[]) {
     .sort((a,b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.updated_at.localeCompare(a.updated_at))[0]
 }
 
+function localDateTimeValue(iso: string) {
+  const date = new Date(iso)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 function quantityLabel(scaled: number, unit: string) {
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 }).format(scaled / ASSET_QUANTITY_SCALE) + ' ' + unit
 }
@@ -133,8 +138,8 @@ export function AssetsPanel({ holdings, valuations, onCreate, onAddValuation, on
       const price = await onFetchMarketPrice(supported)
       if (!price) throw new Error('Bu varlık için güncel fiyat bulunamadı.')
       const formatted = new Intl.NumberFormat('tr-TR', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(price.price)
-      if (target === 'create') { setUnitPriceInput(formatted); setCurrency(price.currency); setPriceSource(price.source); setSource(price.source) }
-      else { setUpdateUnitPrice(formatted); setUpdateCurrency(price.currency); setUpdatePriceSource(price.source); setUpdateSource(price.source) }
+      if (target === 'create') { setUnitPriceInput(formatted); setCurrency(price.currency); setPriceSource(price.source); setSource(price.source); setEffectiveAt(localDateTimeValue(price.observedAt)) }
+      else { setUpdateUnitPrice(formatted); setUpdateCurrency(price.currency); setUpdatePriceSource(price.source); setUpdateSource(price.source); setUpdateDate(localDateTimeValue(price.observedAt)) }
       setMessage('Birim fiyat güncellendi · ' + price.source + ' · ' + new Date(price.observedAt).toLocaleString('tr-TR'))
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Piyasa fiyatı alınamadı.') }
     finally { setFetching(false) }
