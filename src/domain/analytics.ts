@@ -33,6 +33,7 @@ export interface NetWorthHistoryPoint {
   liabilitiesMinorUnits: number
   netWorthMinorUnits: number
   missingCurrencies: string[]
+  missingAssets: string[]
   complete: boolean
 }
 
@@ -62,6 +63,7 @@ export function calculateNetWorthHistory(
     let assetsMinorUnits = 0
     let liabilitiesMinorUnits = 0
     const missing = new Set<string>()
+    const missingAssets = new Set<string>()
     const cutoffInstant = new Date(cutoffDate.getFullYear(), cutoffDate.getMonth(), cutoffDate.getDate(), 23, 59, 59, 999)
     for (const account of accounts) {
       if (account.deleted_at !== null || account.created_at.slice(0, 10) > cutoff) continue
@@ -104,7 +106,7 @@ export function calculateNetWorthHistory(
       const valuation = assetValuations
         .filter(item => item.deleted_at === null && item.holdingId === holding.id && item.effectiveAt.slice(0, 10) <= cutoff)
         .sort((a, b) => b.effectiveAt.localeCompare(a.effectiveAt) || b.updated_at.localeCompare(a.updated_at))[0]
-      if (!valuation) { missing.add('asset:' + holding.instrumentCode); continue }
+      if (!valuation) { missingAssets.add(holding.instrumentCode); continue }
       validateAssetValuation(valuation)
       const value = calculateAssetValuationValue(valuation)
       let converted = value.minorUnits
@@ -118,7 +120,7 @@ export function calculateNetWorthHistory(
     }
     const netWorthMinorUnits = assetsMinorUnits - liabilitiesMinorUnits
     if (!Number.isSafeInteger(netWorthMinorUnits)) throw new RangeError('Net worth exceeds the safe integer range.')
-    history.push({ month, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), complete: missing.size === 0 })
+    history.push({ month, assetsMinorUnits, liabilitiesMinorUnits, netWorthMinorUnits, missingCurrencies: [...missing].sort(), missingAssets: [...missingAssets].sort(), complete: missing.size === 0 && missingAssets.size === 0 })
   }
   return history
 }
