@@ -113,6 +113,8 @@
 - [x] Extend asset unit-price precision beyond the current two decimal places (backward-compatible model/backup support) so low-priced crypto tokens can be tracked without material rounding.
 - [ ] Link asset purchases and sales to ledger cash movements without counting trade principal as ordinary income/expense; preserve the single-counted net-worth model. Current manual holdings remain standalone valuations and their account link is informational only.
   - [ ] Implement the accounting and integrity model in `docs/asset-trade-accounting-design.md` (dedicated trade metadata, fees, buy/sell quantity changes, closed positions, atomic persistence, idempotency, and compensating corrections).
+    - [x] Inventory recognized income/expense calculations, account/net-worth consumers, transaction mutation paths, asset persistence, backup/audit, and sync integration points; findings are recorded in the design document.
+    - [ ] Add dedicated trade metadata and principal/fee pairing invariants with domain regression tests.
   - [ ] Update every income/expense, budget, savings-rate, category, cash-flow, and historical net-worth calculation to use recognized amounts consistently.
   - [ ] Extend backup/restore, data audit, generic edit/delete/import/undo protections, sync outbox, Supabase constraints/RPC, and conflict handling for linked trades.
   - [ ] Add buy/sell UI with account, quantity, execution price, fees, timestamp, and an explicit settlement preview.
