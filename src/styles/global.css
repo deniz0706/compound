@@ -705,3 +705,48 @@ table,.import-preview,.import-table-wrap{
 }
 
 .exchange-rate-directions{display:grid;gap:4px}.exchange-rate-directions b+ b{color:var(--muted);font-size:11px;font-weight:600}
+
+
+/* Dashboard responsive polish: prevent text collisions and make the balance shortcut usable. */
+.balance-card{min-width:0;overflow:hidden}
+.balance-top{min-width:0;gap:12px;flex-wrap:wrap;letter-spacing:clamp(.25px,.16vw,1.4px);line-height:1.5}
+.balance-top>span:first-child{min-width:0;flex:1 1 180px;white-space:normal;overflow-wrap:anywhere}
+.period-pill{flex:0 0 auto;min-height:34px;white-space:nowrap;cursor:pointer;background:rgba(216,239,217,.06);font:inherit;letter-spacing:0}
+.period-pill:focus-visible{outline:2px solid #a6d7a9;outline-offset:3px}
+.balance-value{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.balance-foot{min-width:0;align-items:flex-start;line-height:1.5;overflow-wrap:anywhere}
+.balance-foot .balance-dot{flex:0 0 6px;margin-top:4px}
+.section-heading,.panel-title{min-width:0;gap:12px}
+.section-heading>*,.panel-title>*{min-width:0}
+.section-heading p,.panel-title p{line-height:1.55;overflow-wrap:anywhere}
+.stat-card{min-width:0}
+.stat-card>span,.stat-card strong,.stat-card small{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.spendable-strip{min-width:0;gap:12px}
+.spendable-strip>div{min-width:0}
+.spendable-strip strong,.spendable-strip small{display:block;overflow-wrap:anywhere;line-height:1.45}
+.lower-grid{min-width:0}
+.lower-grid>.panel-card{min-width:0}
+.net-worth-history .panel-title>strong{min-width:0;overflow-wrap:anywhere;text-align:right}
+@media(max-width:640px){
+  .balance-card{height:auto;min-height:174px;padding:18px}
+  .balance-top{align-items:flex-start}
+  .balance-top>span:first-child{flex-basis:100%;font-size:9px}
+  .balance-value{margin-top:16px;font-size:clamp(25px,8vw,34px)}
+  .balance-foot{font-size:10px}
+  .section-heading{margin:23px 0 12px;align-items:flex-end}
+  .panel-title{align-items:flex-start;flex-wrap:wrap}
+  .panel-title>strong,.panel-title>.tool-count{margin-left:0}
+  .spendable-strip{align-items:flex-start;padding:15px}
+  .spendable-strip strong{font-size:clamp(18px,5vw,22px)}
+  .net-worth-chart{gap:6px}
+  .net-worth-column{font-size:10px}
+  .net-worth-column>b{font-size:9px;overflow-wrap:anywhere}
+}
+@media(max-width:390px){
+  .balance-card{padding:15px}
+  .balance-top>span:first-child{font-size:8px}
+  .period-pill{font-size:9px;padding:6px 8px}
+  .section-heading h2,.panel-title h2{font-size:13px}
+  .section-heading p,.panel-title p{font-size:10px}
+  .spendable-strip{flex-wrap:wrap}
+}
