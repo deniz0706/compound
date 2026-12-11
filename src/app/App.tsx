@@ -1330,6 +1330,7 @@ function App() {
           {tab === 'assets' && !loading && <AssetsPanel
             holdings={assetHoldings}
             valuations={assetValuations}
+            exchangeRates={exchangeRates}
             onCreate={async (holding: AssetHolding, valuation: AssetValuation) => {
               await assetRepo.createWithValuation(holding, valuation)
               await reload()
