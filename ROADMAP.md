@@ -1,5 +1,12 @@
 # COMPOUND — Roadmap
 
+
+## Product simplification
+- [x] Remove the fragile paste-in bank SMS parser and its UI; retain explicit transaction entry and CSV import.
+- [ ] Audit every remaining feature for user value, duplication, data-model complexity, and maintenance cost before deciding whether to keep, merge, redesign, or remove it.
+- [ ] Reduce navigation to a small set of user-facing destinations without deleting useful underlying capabilities.
+- [ ] Rework the account/asset/transaction model so balances and portfolio values are represented once.
+
 **Status:** Initial plan; scope may change after technical validation.
 
 ## Phase 0 — Foundation
