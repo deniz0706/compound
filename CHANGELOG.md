@@ -7,6 +7,7 @@
 - [x] Deflate monthly contributions at their respective contribution dates and show real contributions and real gain separately.
 - [x] Display nominal projected value, today's-TRY real value, nominal contributions/return, and inflation-adjusted contributions/real gain.
 - [x] Add regression coverage for zero inflation, zero return, equal return and inflation, multi-year purchasing power, and invalid inflation assumptions.
+- [x] Included in the passing GitHub Actions run: 53 test files / 305 tests and production build.
 - [ ] Validate the simulator's usability and labels on Android and iPhone PWA.
 
 **Behavior boundary:** Inflation is a user-entered scenario assumption, not a live inflation forecast. A zero default means no inflation adjustment until the user supplies an assumption. Results remain hypothetical and do not write to accounts or goals.
@@ -81,7 +82,7 @@
 - Extracted and tested last-used active cash/bank account selection and custom/built-in category-derived titles. Quick mode hides secondary tags/split fields, keeps the category optional, and disables the save button while the transaction is being persisted to prevent duplicate taps.
 - Closing the entry sheet without submitting writes nothing; successful quick entries use the same IndexedDB transaction repository and offline path as full entries.
 - Quick entry defaults to expense and today's date. Credit-card accounts are not selected as the default cash account.
-- Verification: implementation and docs committed; CI/build and device usability verification pending.
+- Verification: GitHub Actions passed 53 test files / 305 tests and the production TypeScript/Vite build. Physical 2–3 tap usability verification on Android and iPhone PWA remains pending.
 
 ## Product scope checkpoint — daily-use finance priorities — 2026-12-11
 
