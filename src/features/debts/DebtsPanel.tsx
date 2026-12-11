@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Plus, X } from 'lucide-react'
 import type { FinancialAccount } from '../../domain/account'
-import { calculateDebtInterestAccrued, type FinancialDebt, type DebtRepayment } from '../../domain/debt'
+import { buildDebtAmortizationSchedule, calculateDebtInterestAccrued, type FinancialDebt, type DebtRepayment } from '../../domain/debt'
 import type { FinancialTransaction } from '../../domain/transaction'
 import type { FinancialCategory } from '../../domain/category'
 import { createMoney, formatMoney, parseMoneyInput } from '../../domain/money'
@@ -37,6 +37,7 @@ export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: D
   const [repaymentAccountId, setRepaymentAccountId] = useState('')
   const [repaymentCategoryId, setRepaymentCategoryId] = useState('')
   const [repaymentDate, setRepaymentDate] = useState(localDateString())
+  const [scheduleMonths, setScheduleMonths] = useState('12')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -194,6 +195,21 @@ export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: D
           {debt.dueOn && debt.dueOn >= localDateString() && <div><span>Vade gününe tahmini faiz</span><b>{formatMoney(calculateDebtInterestAccrued(debt, debt.dueOn))}</b></div>}
           <small>Basit faiz tahminidir; son ödeme tarihinden sonra kalan anapara üzerinden hesaplanır. Sözleşmedeki bileşik faiz, ödeme planı ve banka masraflarının yerine geçmez.</small>
         </div>}
+        {debt.status === 'active' && debt.annualInterestBasisPoints !== null && <details className="debt-amortization">
+          <summary>Ödeme planı tahmini</summary>
+          <label className="debt-schedule-term">Aylık taksit sayısı
+            <input type="number" min="1" max="600" step="1" value={scheduleMonths} onChange={event => setScheduleMonths(event.target.value)} />
+          </label>
+          {(() => {
+            try {
+              const schedule = buildDebtAmortizationSchedule(debt, Number(scheduleMonths), debt.dueOn && debt.dueOn > localDateString() ? debt.dueOn : localDateString())
+              return <div className="debt-schedule-table"><div className="debt-schedule-row debt-schedule-head"><span># / Tarih</span><span>Taksit</span><span>Anapara</span><span>Faiz</span><span>Kalan</span></div>{schedule.map(row => <div className="debt-schedule-row" key={row.installmentNumber}><span>{row.installmentNumber} · {row.dueOn}</span><b>{formatMoney(row.payment)}</b><span>{formatMoney(row.principal)}</span><span>{formatMoney(row.interest)}</span><span>{formatMoney(row.remainingPrincipal)}</span></div>)}</div>
+            } catch (cause) {
+              return <p className="budget-note">{cause instanceof Error ? cause.message : 'Bu koşullarda ödeme planı hesaplanamadı.'}</p>
+            }
+          })()}
+          <small>Yaklaşık eşit aylık taksit; nominal yıllık faiz / 12 ve yuvarlanmış en küçük para birimleri kullanılır. Sözleşme faizi, vergi, sigorta ve masrafları içermez. Gerçek ödeme olarak kaydedilmez.</small>
+        </details>}
         {debt.repayments.length > 0 && <details className="debt-history"><summary>{debt.repayments.length} geri ödeme / tahsilat kaydı</summary>{debt.repayments.map(item => <div className="forecast-event-list" key={item.transactionId}><div><span>{item.paidOn}</span><b>{formatMoney(item.amount)}</b><strong>Anapara {formatMoney(createMoney(item.principalMinorUnits, item.amount.currency))} · Faiz/masraf {formatMoney(createMoney(item.interestMinorUnits + item.feeMinorUnits, item.amount.currency))}</strong></div></div>)}</details>}
         {debt.status === 'active' && <button className="secondary-button" onClick={() => { setRepayingDebtId(repayingDebtId === debt.id ? '' : debt.id); setRepaymentDate(localDateString()); setRepaymentPrincipal(''); setRepaymentInterest(''); setRepaymentFee('') }}>{debt.direction === 'payable' ? 'Geri ödeme kaydet' : 'Tahsilat kaydet'}</button>}
         {repayingDebtId === debt.id && <form className="entry-form" onSubmit={event => void postRepayment(debt, event)}>
@@ -204,6 +220,6 @@ export function DebtsPanel({ debts, accounts, categories, onCreate, onRepay }: D
           <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setRepayingDebtId('')}>Vazgeç</button><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Kaydediliyor…' : 'Hareketi kaydet'}</button></div>
         </form>}
       </article>)}</div>}
-    <p className="budget-note">Faiz oranı şu an bilgi amaçlı saklanır; otomatik faiz tahakkuku veya taksit takvimi henüz hesaplanmaz. Borç kaydı, bağlantılı hesap hareketleri ve net varlık geçmişini korumak için silinmez; geri ödemelerle kapatılır.</p>
+    <p className="budget-note">Faiz tahakkuku ve ödeme planları tahmindir; sözleşmeye dayalı otomatik tahsilat yapılmaz. Borç kaydı, bağlantılı hesap hareketleri ve net varlık geçmişini korumak için silinmez; geri ödemelerle kapatılır.</p>
   </div>
 }
