@@ -3,7 +3,6 @@ import type { FinancialAccount } from '../../domain/account'
 import { calculateAssetValue, validateAssetHolding, validateAssetValuation } from '../../domain/asset'
 import type { FinancialTransaction } from '../../domain/transaction'
 import { validateAssetTradeLedgerPair } from '../../domain/asset-trade'
-import { markDeleted } from '../../domain/record'
 import { createSyncOutboxEntry } from '../sync/indexeddb-sync-outbox'
 import { getDatabase } from './db'
 
@@ -76,7 +75,7 @@ export class IndexedDbAssetRepository {
       throw new TypeError('İşlem fiyatı, anapara ve işlem sonrası varlık miktarı birbiriyle uyuşmuyor.')
     }
     const updatedHolding: AssetHolding = nextQuantity === 0
-      ? markDeleted({ ...holding, accountId: principal.accountId }, new Date(principal.occurredAt))
+      ? { ...holding, accountId: principal.accountId, deleted_at: principal.occurredAt, updated_at: principal.updated_at }
       : { ...holding, accountId: principal.accountId, updated_at: principal.updated_at }
     await transactionStore.add(principal)
     if (fee) await transactionStore.add(fee)
