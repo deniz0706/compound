@@ -64,7 +64,11 @@ export function normalizePaymentCommitment(commitment: PaymentCommitment): Payme
   if (commitment.sourceKey && commitment.sourceKey !== sourceKey) {
     throw new TypeError('Payment commitment source key does not match its origin.')
   }
-  return { ...normalized, sourceKey }
+  return {
+    ...normalized,
+    sourceKey,
+    manualSettledAt: commitment.manualSettledAt ?? (normalized.origin.kind === 'manual' && commitment.status === 'paid' ? commitment.updated_at : null)
+  }
 }
 
 export function getPaymentCommitmentSettledMinorUnits(commitment: PaymentCommitment): number {
