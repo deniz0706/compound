@@ -1071,23 +1071,6 @@ function App() {
               retroactiveMatches={retroactiveMatches}
               onDismissRetroactiveRule={() => setRetroactiveRule(null)}
               onApplyRetroactiveRule={() => void applyRetroactiveRule()}
-              showCategoryForm={showCategoryForm}
-              editingCategoryId={editingCategoryId}
-              onToggleCategoryForm={toggleCategoryForm}
-              categoryName={categoryName}
-              onCategoryNameChange={setCategoryName}
-              categoryKind={categoryKind}
-              onCategoryKindChange={value => { setCategoryKind(value); setCategoryParentId('') }}
-              categoryParentId={categoryParentId}
-              onCategoryParentChange={setCategoryParentId}
-              categoryColor={categoryColor}
-              onCategoryColorChange={setCategoryColor}
-              categoryIcon={categoryIcon}
-              onCategoryIconChange={setCategoryIcon}
-              onSubmitCategory={saveCategory}
-              onEditCategory={editCategory}
-              onMergeCategory={id => void mergeCategory(id)}
-              onArchiveCategory={id => void deleteCategory(id)}
             />
           </>}
 
@@ -1368,6 +1351,24 @@ function App() {
             pendingBackup={pendingBackup}
             onApplyBackup={mode => void applyBackup(mode)}
             backupMessage={backupMessage}
+            categories={customCategories}
+            showCategoryForm={showCategoryForm}
+            editingCategoryId={editingCategoryId}
+            onToggleCategoryForm={toggleCategoryForm}
+            categoryName={categoryName}
+            onCategoryNameChange={setCategoryName}
+            categoryKind={categoryKind}
+            onCategoryKindChange={value => { setCategoryKind(value); setCategoryParentId('') }}
+            categoryParentId={categoryParentId}
+            onCategoryParentChange={setCategoryParentId}
+            categoryColor={categoryColor}
+            onCategoryColorChange={setCategoryColor}
+            categoryIcon={categoryIcon}
+            onCategoryIconChange={setCategoryIcon}
+            onSubmitCategory={saveCategory}
+            onEditCategory={editCategory}
+            onMergeCategory={id => void mergeCategory(id)}
+            onArchiveCategory={id => void deleteCategory(id)}
           />}
           {activeRoutes.includes('growth') && !loading && <details className="advanced-planning-section"><summary>Uzun vadeli büyüme simülasyonu <span>İsteğe bağlı senaryo aracı</span></summary>
             <GrowthSimulatorPanel
