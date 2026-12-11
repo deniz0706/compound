@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRecurringSoftReservations, calculateSpendableByCurrency, validateObligation, type FinancialObligation } from './obligation'
+import { calculateRecurringSoftReservations, calculateSpendableByCurrency, getPaymentCommitmentSettledMinorUnits, getPaymentCommitmentSourceKey, getPaymentCommitmentStatus, validateObligation, type FinancialObligation } from './obligation'
 
 const base: FinancialObligation = {
   id: 'obligation-1',
@@ -65,4 +65,39 @@ describe('financial obligations', () => {
       ]
     )).toThrow(RangeError)
   })
+
+  it('keeps legacy records manual and gives every source occurrence a stable identity', () => {
+    expect(getPaymentCommitmentSourceKey(base)).toBe('manual:obligation-1')
+    expect(getPaymentCommitmentSourceKey({ ...base, origin: { kind: 'card-statement', statementId: 'statement-1' } })).toBe('card-statement:statement-1')
+    expect(getPaymentCommitmentSourceKey({ ...base, origin: { kind: 'installment', purchaseTransactionId: 'purchase-1', installmentIndex: 2 } })).toBe('installment:purchase-1:2')
+    expect(getPaymentCommitmentSourceKey({ ...base, origin: { kind: 'debt', debtId: 'debt-1' } })).toBe('debt:debt-1')
+    expect(getPaymentCommitmentSourceKey({ ...base, origin: { kind: 'recurring', templateId: 'template-1', dueOn: '2026-12-15' } })).toBe('recurring:template-1:2026-12-15')
+  })
+
+  it('validates transaction-backed settlements separately from manual confirmation', () => {
+    const partial = {
+      ...base,
+      settlements: [{ transactionId: 'transfer-1', amount: { minorUnits: 500000, currency: 'TRY' as const }, paidAt: '2026-12-12T10:00:00.000Z' }]
+    }
+    expect(() => validateObligation(partial)).not.toThrow()
+    expect(getPaymentCommitmentSettledMinorUnits(partial)).toBe(500000)
+    expect(getPaymentCommitmentStatus(partial)).toBe('pending')
+    const settled = { ...partial, status: 'paid' as const, settlements: [{ ...partial.settlements[0], amount: { minorUnits: 1250000, currency: 'TRY' as const } }] }
+    expect(() => validateObligation(settled)).not.toThrow()
+    expect(getPaymentCommitmentStatus(settled)).toBe('paid')
+    expect(getPaymentCommitmentStatus({ ...base, status: 'paid' })).toBe('paid')
+    expect(() => validateObligation({ ...partial, settlements: [partial.settlements[0], partial.settlements[0]] })).toThrow(/same transaction/)
+    expect(() => validateObligation({ ...partial, settlements: [{ ...partial.settlements[0], amount: { minorUnits: 1250001, currency: 'TRY' as const } }] })).toThrow(/exceed/)
+    expect(() => validateObligation({ ...partial, origin: { kind: 'recurring', templateId: 'template-1', dueOn: '2026-02-30' } })).toThrow(/occurrence date/)
+  })
+
+  it('does not treat a manual confirmation as a bank transaction', () => {
+    const confirmed = { ...base, status: 'paid' as const, manualSettledAt: '2026-12-12T10:00:00.000Z' }
+    expect(() => validateObligation(confirmed)).not.toThrow()
+    expect(confirmed.settlements).toBeUndefined()
+    expect(getPaymentCommitmentSettledMinorUnits(confirmed)).toBe(0)
+    expect(getPaymentCommitmentStatus(confirmed)).toBe('paid')
+    expect(() => validateObligation({ ...confirmed, status: 'pending' as const })).toThrow(/must be marked paid/)
+  })
+
 })
