@@ -54,7 +54,7 @@ describe('payment commitment migration dry run', () => {
     expect(report.candidates.filter(candidate => candidate.decision === 'review')).toHaveLength(2)
     expect(report.candidates.find(candidate => candidate.origin.kind === 'card-statement')?.amountMinorUnits).toBe(20000)
     expect(report.candidates.find(candidate => candidate.origin.kind === 'card-statement')?.settlements[0].amount.minorUnits).toBe(10000)
-    expect(report.candidates.find(candidate => candidate.origin.kind === 'installment')?.reasons.join(' ')).toContain('ekstre mutabakatında')
+    expect(report.candidates.find(candidate => candidate.origin.kind === 'installment')?.reasons.join(' ')).toContain('başka bir ödeme kaydında')
   })
 
   it('detects allocations that exceed one real transfer across statement and installment sources', () => {
