@@ -86,7 +86,8 @@ Do not rename the physical IndexedDB store or sync record type in the first migr
 - [x] Never auto-match a manual obligation to a recurring occurrence from title/date/amount. Such overlaps are only flagged for review.
 - [x] Statement candidates use the bank-reported minimum due as their target and cap mapped transfer allocations at that target; any transfer also referenced by installment reconciliation forces review.
 - [x] Installment candidates preserve manual-paid legacy state separately from transfer-backed settlements. Debt due-date candidates remain review-only because the debt model has no contractual repayment schedule.
-- [ ] Review dry-run output against real user backup data before any live migration. No generated commitments have been written.
+- [x] Expose the dry-run report from a fully validated backup and show candidate decisions before the restore controls. The preview covers today through the next 90 days and is read-only; it does not change the backup or local database.
+- [ ] Review dry-run output against an actual user backup with the user before any live migration. No generated commitments have been written.
 
 ### Phase C — atomic write-through
 - Update each source repository so source mutation and its commitment mutation are written in the same IndexedDB transaction, with both sync-outbox entries.
