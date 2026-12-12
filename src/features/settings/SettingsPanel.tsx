@@ -3,6 +3,8 @@ import type { FinancialCategory, CategoryKind } from '../../domain/category'
 import { CategoryManager } from '../categories/CategoryManager'
 import type { CompoundBackup } from '../../infrastructure/backup'
 import type { DataAuditReport } from '../../infrastructure/data-audit'
+import type { PaymentCommitmentMigrationReport } from '../../domain/payment-commitment-migration'
+import { formatMoney } from '../../domain/money'
 import { IndexedDbSyncOutboxRepository } from '../../infrastructure/sync/indexeddb-sync-outbox'
 import type { SyncConflictEntry, SyncOutboxEntry } from '../../infrastructure/sync/sync-storage'
 
@@ -42,6 +44,7 @@ interface SettingsPanelProps {
   onInspectBackup: (event: ChangeEvent<HTMLInputElement>) => void
   backupFileName: string
   pendingBackup: CompoundBackup | null
+  paymentMigrationPreview: PaymentCommitmentMigrationReport | null
   onApplyBackup: (mode: 'merge' | 'replace') => void
   backupMessage: string
 }
@@ -70,7 +73,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
     localReminderStatus, localRemindersEnabled, isNativePlatform, onToggleReminders,
     reminderDaysBefore, reminderTime, onReminderDaysBeforeChange, onReminderTimeChange,
     backupBusy, onDownloadBackup, auditBusy, auditReport, onRunAudit, backupInputRef,
-    onInspectBackup, backupFileName, pendingBackup, onApplyBackup, backupMessage,
+    onInspectBackup, backupFileName, pendingBackup, paymentMigrationPreview, onApplyBackup, backupMessage,
     categories, showCategoryForm, editingCategoryId, onToggleCategoryForm,
     categoryName, onCategoryNameChange, categoryKind, onCategoryKindChange,
     categoryParentId, onCategoryParentChange, categoryColor, onCategoryColorChange,
@@ -158,6 +161,30 @@ export function SettingsPanel(props: SettingsPanelProps) {
         <article className="allocation-result"><span>Yedek kayıt sayısı</span><b>{Object.values(pendingBackup.data).reduce((sum, rows) => sum + rows.length, 0)}</b><small>{new Date(pendingBackup.exportedAt).toLocaleString('tr-TR')}</small></article>
         <article className="allocation-result"><span>Dosya sürümü</span><b>{pendingBackup.formatVersion}</b><small>Veri tabanı şeması {pendingBackup.databaseVersion}</small></article>
       </div>}
+      {pendingBackup && paymentMigrationPreview && <details className="advanced-planning-section payment-migration-preview">
+        <summary>Ödeme kayıtlarının birleştirme önizlemesi · salt okunur</summary>
+        <p className="budget-note">Bu rapor seçilen yedekteki ödeme kaynaklarını önümüzdeki 90 gün için inceler. Hiçbir kayıt değiştirilmez ve bu aşamada otomatik taşıma yapılmaz.</p>
+        <div className="allocation-results">
+          <article className="allocation-result"><span>Güvenli aday</span><b>{paymentMigrationPreview.summary.safe}</b><small>Kimliği ve bağlantıları tutarlı</small></article>
+          <article className="allocation-result"><span>İnceleme gerekli</span><b>{paymentMigrationPreview.summary.review}</b><small>Otomatik taşınmayacak</small></article>
+          <article className="allocation-result"><span>Mevcut / yinelenen</span><b>{paymentMigrationPreview.summary.excluded}</b><small>Yeni kayıt oluşturulmayacak</small></article>
+        </div>
+        {paymentMigrationPreview.duplicateSourceKeys.length > 0 && <p className="budget-note" role="alert">Yinelenen kaynak kimliği: {paymentMigrationPreview.duplicateSourceKeys.length}</p>}
+        {paymentMigrationPreview.missingAccountReferences.length > 0 && <p className="budget-note" role="alert">Eksik veya para birimi uyuşmayan hesap bağlantısı: {paymentMigrationPreview.missingAccountReferences.length}</p>}
+        {paymentMigrationPreview.missingTransactionReferences.length > 0 && <p className="budget-note" role="alert">Eksik veya geçersiz işlem bağlantısı: {paymentMigrationPreview.missingTransactionReferences.length}</p>}
+        {paymentMigrationPreview.sharedTransferReferences.length > 0 && <p className="budget-note" role="alert">Birden fazla ödeme kaydında kullanılan transfer: {paymentMigrationPreview.sharedTransferReferences.length}</p>}
+        {paymentMigrationPreview.overallocatedTransferReferences.length > 0 && <p className="budget-note" role="alert">Gerçek hareket tutarını aşan mutabakat: {paymentMigrationPreview.overallocatedTransferReferences.length}</p>}
+        {paymentMigrationPreview.candidates.length === 0
+          ? <p className="form-hint">Bu tarih aralığında yeni ödeme taahhüdü adayı bulunmadı.</p>
+          : <div className="audit-issues">{paymentMigrationPreview.candidates.slice(0, 12).map((candidate, index) => <article className="audit-issue" key={candidate.sourceKey + ':' + index}>
+            <div>
+              <b>{candidate.decision === 'safe' ? 'Güvenli aday' : candidate.decision === 'review' ? 'İnceleme gerekli' : 'Zaten mevcut'} · {candidate.title}</b>
+              <small>{candidate.dueOn} · {formatMoney({ minorUnits: candidate.amountMinorUnits, currency: candidate.currency })} · {candidate.origin.kind}</small>
+              {candidate.reasons.length > 0 && <small>{candidate.reasons.join(' ')}</small>}
+            </div>
+          </article>)}</div>}
+        {paymentMigrationPreview.candidates.length > 12 && <p className="form-hint">İlk 12 aday gösteriliyor; toplam {paymentMigrationPreview.candidates.length} aday bulundu.</p>}
+      </details>}
       {pendingBackup && <div className="form-actions">
         <button className="subtle-button" type="button" disabled={backupBusy} onClick={() => onApplyBackup('merge')}>Mevcut verilerle birleştir</button>
         <button className="secondary-button" type="button" disabled={backupBusy} onClick={() => onApplyBackup('replace')}>Mevcut veriyi değiştir</button>
