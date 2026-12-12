@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup } from './backup'
+import { buildBackupPaymentMigrationPreview, createCompoundBackup, restoreCompoundBackup, validateCompoundBackup } from './backup'
 import { closeDatabaseForTests, getDatabase } from './database/db'
 import { newRecordMetadata } from '../domain/record'
 import { createMoney } from '../domain/money'
@@ -44,6 +44,32 @@ describe('compound backup', () => {
     expect(validateCompoundBackup(backup)).toEqual(backup)
   })
 
+
+  it('previews payment migration from a validated backup without mutating it', async () => {
+    const db = await getDatabase()
+    await db.put('accounts', account)
+    const backup = await createCompoundBackup(new Date('2026-12-12T10:00:00.000Z'))
+    backup.data.recurringTransactions.push({
+      ...newRecordMetadata(new Date('2026-12-01T00:00:00.000Z')),
+      id: 'backup-rent-template', title: 'Kira', kind: 'expense' as const,
+      amount: createMoney(100000, 'TRY'), accountId: account.id, categoryId: null,
+      frequency: 'once' as const, interval: 1, nextDueOn: '2026-12-15',
+      anchorDay: 15, anchorMonth: 12, endDate: null, status: 'active' as const, note: null
+    })
+    const before = JSON.stringify(backup)
+    const report = buildBackupPaymentMigrationPreview(backup, '2026-12-01', '2026-12-31')
+    expect(report.candidates).toMatchObject([{
+      sourceKey: 'recurring:backup-rent-template:2026-12-15',
+      decision: 'safe', title: 'Kira', dueOn: '2026-12-15', amountMinorUnits: 100000
+    }])
+    expect(JSON.stringify(backup)).toBe(before)
+  })
+
+  it('rejects invalid backups before producing a payment migration preview', async () => {
+    const backup = await createCompoundBackup()
+    backup.data.recurringTransactions.push({ id: 'broken' })
+    expect(() => buildBackupPaymentMigrationPreview(backup, '2026-12-01', '2026-12-31')).toThrow()
+  })
 
   it('rejects backups that link portfolio holdings to XAU balance accounts', async () => {
     const db = await getDatabase()
