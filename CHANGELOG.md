@@ -5,7 +5,7 @@
 - The first 12 candidate rows show due date, amount, origin, decision and review reasons. The preview appears before the merge/replace actions and explicitly states that no migration or data mutation occurs.
 - Added tests proving the preview uses validated backup content, generates expected recurring candidates and does not mutate the input backup; invalid backup content is rejected before preview.
 - The actual restore behavior remains unchanged. This is not a live migration and does not yet change any canonical read path or payment source record.
-- Verification for this checkpoint is running.
+- Verification: code commit `11e5ef72768bbb872e2c3b3b5819a063ecbf42dd` passed 59 test files / 398 tests and the production build in [run 48940207990](https://github.com/deniz0706/compound/actions/runs/48940207990). The final documentation commit also passed verification in [run 48940261821](https://github.com/deniz0706/compound/actions/runs/48940261821) and the security scan, including repository-history secret scanning, in [run 48940261775](https://github.com/deniz0706/compound/actions/runs/48940261775). PWA deployment for that documentation commit was still running at this update.
 
 ## Payment commitment migration dry-run — 2026-12-11
 
