@@ -199,7 +199,7 @@ function App() {
 
 
 
-  const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
+  const { backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, paymentMigrationPreview, backupFileName, backupInputRef, runDataAudit, downloadBackup, inspectBackup, applyBackup } = backup
 
   const recurring = useRecurringTransactions({ accounts, recurringItems, loading, reload, setError })
 
@@ -889,6 +889,7 @@ function App() {
             onInspectBackup={event => void inspectBackup(event)}
             backupFileName={backupFileName}
             pendingBackup={pendingBackup}
+            paymentMigrationPreview={paymentMigrationPreview}
             onApplyBackup={mode => void applyBackup(mode)}
             backupMessage={backupMessage}
             categories={customCategories}
