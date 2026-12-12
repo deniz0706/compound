@@ -21,6 +21,7 @@
 - [x] Payments: persist source identity in the existing obligations store with a unique IndexedDB index; migrate legacy records to manual origins, and upgrade IndexedDB to v16 / backup format v8 while retaining the existing sync record type.
 - [x] Payments: inventory every write path, backup/import path, migration, sync contract, and calculation before migrating.
 - [x] Payments: implement a pure, deterministic dry-run migration/reconciliation report for manual obligations, statements, installment occurrences, debts and recurring expenses. It reports missing references, legacy manual-paid records, duplicate keys and cross-domain transfer overlap without writing data.
+- [x] Payments: run that report against a fully validated backup and show safe/review/excluded candidates before restore. Preview is read-only and limited to the next 90 days of recurring occurrences.
 - [ ] Payments: review dry-run output against a real backup and resolve ambiguous statement/installment overlaps before any generated commitments are persisted.
 - [x] Payments UI: remove the second copies of card-statement dues, recurring income/expense forecasts, and installment schedule rows from `ObligationsPanel`; the chronological payment view is their single display. Keep actual-transfer/installment reconciliation controls in the management area.
 - [x] Payments UI: remove the independent manual installment paid/pending toggle. Installment settlement is now driven by matching real bank-to-card transfers; legacy records already marked paid remain excluded from upcoming chronology.
