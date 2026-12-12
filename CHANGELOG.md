@@ -1,3 +1,12 @@
+## Backup-based payment migration preview — 2026-12-12
+
+- Added `buildBackupPaymentMigrationPreview` in the backup infrastructure. It validates the complete backup, then passes its account, obligation, statement, debt, transaction/installment and recurring-template records into the pure migration planner.
+- Selecting a backup in Settings now produces a read-only preview for today through the next 90 days. The preview summarizes safe, review-required and already-existing candidates; it also surfaces duplicate source identities, missing account/transaction links, repeated transfer references and overallocated transfer evidence.
+- The first 12 candidate rows show due date, amount, origin, decision and review reasons. The preview appears before the merge/replace actions and explicitly states that no migration or data mutation occurs.
+- Added tests proving the preview uses validated backup content, generates expected recurring candidates and does not mutate the input backup; invalid backup content is rejected before preview.
+- The actual restore behavior remains unchanged. This is not a live migration and does not yet change any canonical read path or payment source record.
+- Verification for this checkpoint is running.
+
 ## Payment commitment migration dry-run — 2026-12-11
 
 - Added `buildPaymentCommitmentMigrationReport`, a pure planner over account, obligation, statement, debt, transaction/installment and recurring-template snapshots. It does not write to IndexedDB or mutate source records.
