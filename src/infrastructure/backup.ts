@@ -5,7 +5,7 @@ import { validateAccount, type FinancialAccount } from '../domain/account'
 import { validateTransaction, type FinancialTransaction } from '../domain/transaction'
 import { validateBudget, type CategoryBudget } from '../domain/budget'
 import { validateCategory, createSystemCategories, SYSTEM_CATEGORIES, type FinancialCategory, type CategoryKind } from '../domain/category'
-import { getPaymentCommitmentSourceKey, normalizePaymentCommitment, validateObligation, type FinancialObligation } from '../domain/obligation'
+import { getPaymentCommitmentSourceKey, normalizePaymentCommitment, validateObligation, type FinancialObligation, type PaymentCommitment } from '../domain/obligation'
 import { validateDebt, validateDebtOriginationTransaction, validateDebtRepaymentTransaction, type FinancialDebt } from '../domain/debt'
 import { validateAllocationRule, type AllocationRule } from '../domain/allocation'
 import { validateCapitalGoal, type CapitalGoal } from '../domain/capital-goal'
@@ -15,6 +15,7 @@ import { validateAssetHolding, validateAssetValuation, type AssetHolding, type A
 import { validateCategoryRule, type CategoryRule } from '../domain/categorization'
 import { localDateString } from '../domain/date'
 import { validateAssetTradeLedger } from '../domain/asset-trade'
+import { buildPaymentCommitmentMigrationReport, type PaymentCommitmentMigrationReport } from '../domain/payment-commitment-migration'
 
 export const BACKUP_FORMAT_VERSION = 8
 export const BACKUP_DATABASE_VERSION = 16
@@ -400,6 +401,28 @@ export function validateCompoundBackup(value: unknown): CompoundBackup {
     }
   }
   return backupValue as unknown as CompoundBackup
+}
+
+/**
+ * Builds a read-only payment migration preview from a fully validated backup.
+ * The preview never changes the backup or writes to the local database.
+ */
+export function buildBackupPaymentMigrationPreview(
+  input: CompoundBackup,
+  fromDate: string,
+  throughDate: string
+): PaymentCommitmentMigrationReport {
+  const backup = validateCompoundBackup(input)
+  return buildPaymentCommitmentMigrationReport({
+    accounts: backup.data.accounts as FinancialAccount[],
+    obligations: backup.data.obligations as PaymentCommitment[],
+    statements: backup.data.cardStatements as CardStatementRecord[],
+    debts: backup.data.debts as FinancialDebt[],
+    transactions: backup.data.transactions as FinancialTransaction[],
+    recurringTemplates: backup.data.recurringTransactions as RecurringTransaction[],
+    fromDate,
+    throughDate
+  })
 }
 
 export async function createCompoundBackup(now = new Date()): Promise<CompoundBackup> {
