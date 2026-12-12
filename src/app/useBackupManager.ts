@@ -2,7 +2,8 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
+import { buildBackupPaymentMigrationPreview, createCompoundBackup, restoreCompoundBackup, validateCompoundBackup, type CompoundBackup } from '../infrastructure/backup'
+import type { PaymentCommitmentMigrationReport } from '../domain/payment-commitment-migration'
 import { auditLocalData, type DataAuditReport } from '../infrastructure/data-audit'
 import { localDateString } from '../domain/date'
 
@@ -12,6 +13,7 @@ export function useBackupManager(reload: () => Promise<void>) {
   const [auditReport, setAuditReport] = useState<DataAuditReport | null>(null)
   const [backupMessage, setBackupMessage] = useState('')
   const [pendingBackup, setPendingBackup] = useState<CompoundBackup | null>(null)
+  const [paymentMigrationPreview, setPaymentMigrationPreview] = useState<PaymentCommitmentMigrationReport | null>(null)
   const [backupFileName, setBackupFileName] = useState('')
   const backupInputRef = useRef<HTMLInputElement>(null)
 
@@ -87,6 +89,7 @@ export function useBackupManager(reload: () => Promise<void>) {
   async function inspectBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     setPendingBackup(null)
+    setPaymentMigrationPreview(null)
     setBackupFileName('')
     setBackupMessage('')
     if (!file) return
@@ -94,6 +97,10 @@ export function useBackupManager(reload: () => Promise<void>) {
     try {
       const parsed: unknown = JSON.parse(await file.text())
       const validated = validateCompoundBackup(parsed)
+      const throughDate = new Date()
+      throughDate.setDate(throughDate.getDate() + 90)
+      const migrationPreview = buildBackupPaymentMigrationPreview(validated, localDateString(), localDateString(throughDate))
+      setPaymentMigrationPreview(migrationPreview)
       setPendingBackup(validated)
       setBackupFileName(file.name)
       const count = Object.values(validated.data).reduce((sum, rows) => sum + rows.length, 0)
@@ -114,6 +121,7 @@ export function useBackupManager(reload: () => Promise<void>) {
     try {
       const result = await restoreCompoundBackup(pendingBackup, mode)
       setPendingBackup(null)
+      setPaymentMigrationPreview(null)
       setBackupFileName('')
       setBackupMessage(result.imported + ' kayıt başarıyla geri yüklendi.')
       await reload()
@@ -122,7 +130,7 @@ export function useBackupManager(reload: () => Promise<void>) {
     } finally { setBackupBusy(false) }
   }
   return {
-    backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, backupFileName, backupInputRef,
+    backupBusy, auditBusy, auditReport, backupMessage, pendingBackup, paymentMigrationPreview, backupFileName, backupInputRef,
     runDataAudit, downloadBackup, inspectBackup, applyBackup
   }
 }
